@@ -10,10 +10,26 @@ Live site: **https://racing-line-simulator.pages.dev**
 
 ```sh
 npm install
-npm run dev      # local dev server
-npm run build    # production build into dist/
-npm run preview  # serve the production build locally
+npm run dev            # local dev server
+npm run build          # production build into dist/
+npm run preview        # serve the production build locally
 ```
+
+## Checks
+
+Every pull request runs these in GitHub Actions (`.github/workflows/ci.yml`). Run them locally before pushing:
+
+```sh
+npm run lint           # oxlint: file/function size limits, import rules, required doc comments
+npm run typecheck      # TypeScript strict type check
+npm test               # Vitest unit, property (fast-check) and component tests
+npm run test:coverage  # same, with the 90% line coverage gate on src/core
+npm run test:e2e       # Playwright on phone portrait, phone landscape, tablet and desktop
+npm run size           # initial download must stay under 500 KB gzipped (run after build)
+npm run check          # everything above except E2E, in order
+```
+
+The first time you run E2E tests locally, install the browser with `npx playwright install chromium`.
 
 ## Hosting
 

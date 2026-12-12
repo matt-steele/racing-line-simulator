@@ -1,8 +1,64 @@
 {
   "$schema": "./node_modules/oxlint/configuration_schema.json",
-  "plugins": ["react", "typescript", "oxc"],
+  "plugins": ["react", "typescript", "oxc", "unicorn", "jsdoc", "import", "vitest"],
+  "jsPlugins": [{ "name": "jsdoc-js", "specifier": "eslint-plugin-jsdoc" }],
+  "categories": {
+    "correctness": "error"
+  },
+  "ignorePatterns": ["dist", "coverage", "playwright-report", "test-results", "node_modules"],
   "rules": {
     "react/rules-of-hooks": "error",
-    "react/only-export-components": ["warn", { "allowConstantExport": true }]
-  }
+    "react/only-export-components": ["warn", { "allowConstantExport": true }],
+
+    // NFR-11: Small, single-purpose modules and functions.
+    "max-lines": ["error", { "max": 250, "skipBlankLines": true, "skipComments": true }],
+    "max-lines-per-function": ["error", { "max": 50, "skipBlankLines": true, "skipComments": true }],
+    "max-params": ["error", { "max": 4 }],
+    "max-depth": ["error", { "max": 3 }],
+    "complexity": ["error", { "max": 12 }],
+    "import/no-cycle": "error",
+
+    // NFR-13: Every function has a doc comment with a description, parameters and return value.
+    "jsdoc-js/require-jsdoc": [
+      "error",
+      {
+        "publicOnly": false,
+        "require": {
+          "FunctionDeclaration": true,
+          "FunctionExpression": true,
+          "ArrowFunctionExpression": true,
+          "MethodDefinition": true,
+          "ClassDeclaration": true
+        },
+        "contexts": ["TSInterfaceDeclaration", "TSTypeAliasDeclaration", "TSMethodSignature", "TSPropertySignature"],
+        "checkConstructors": false
+      }
+    ],
+    "jsdoc-js/require-description": ["error", { "contexts": ["any"] }],
+    "jsdoc/require-param": "error",
+    "jsdoc/require-param-description": "error",
+    "jsdoc/require-returns-description": "error",
+    "jsdoc/check-tag-names": ["error", { "definedTags": ["remarks", "category", "requirement"] }]
+  },
+  "overrides": [
+    {
+      // why: Tests are allowed long describe blocks and inline callbacks without doc comments.
+      "files": ["**/*.test.ts", "**/*.test.tsx", "**/*.spec.ts", "e2e/**", "src/test/**"],
+      "rules": {
+        "max-lines-per-function": "off",
+        "jsdoc-js/require-jsdoc": "off",
+        "jsdoc-js/require-description": "off",
+        "jsdoc/require-param": "off",
+        "jsdoc/require-returns-description": "off"
+      }
+    },
+    {
+      // why: Config files and scripts are tooling, not app code.
+      "files": ["*.config.ts", "scripts/**"],
+      "rules": {
+        "jsdoc-js/require-jsdoc": "off",
+        "jsdoc-js/require-description": "off"
+      }
+    }
+  ]
 }
