@@ -67,7 +67,7 @@ describe('widest-arc line (LINE-1)', () => {
   })
 
   it('is shorter than the centreline through a corner (it cuts the inside)', () => {
-    const { geometry, line } = run({ elements: [straight('a'), corner('b', { speedClass: 'hairpin', turnDeg: 180 }), straight('c')] })
+    const { geometry, line } = run({ elements: [straight('a'), corner('b', { tightness: 1, turnDeg: 180 }), straight('c')] })
     expect(line.lengthM).toBeLessThan(geometry.totalLengthM)
   })
 })

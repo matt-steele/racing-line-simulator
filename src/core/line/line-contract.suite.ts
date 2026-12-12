@@ -80,7 +80,7 @@ export function describeLineContract(generator: LineGenerator): void {
     })
 
     it('has no curvature jumps at element joins on a typical track (LINE-2)', () => {
-      const { geometry, line } = run({ elements: [straight('a'), corner('b'), straight('c'), corner('d', { direction: 'right', speedClass: 'hairpin' }), straight('e')] })
+      const { geometry, line } = run({ elements: [straight('a'), corner('b'), straight('c'), corner('d', { direction: 'right', tightness: 1 }), straight('e')] })
       // Track curvature jumps at every corner start and end; the line must not.
       const joins = geometry.elements.slice(1).map((e) => e.startS)
       for (let i = 1; i < line.points.length; i++) {

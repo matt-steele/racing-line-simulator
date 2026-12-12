@@ -442,6 +442,19 @@ button:disabled {
   font-weight: 700;
 }
 
+.spectrum {
+  padding-bottom: 0.6rem;
+}
+
+.spectrum-ends {
+  display: flex;
+  justify-content: space-between;
+  margin-top: -0.35rem;
+  font-size: 0.72rem;
+  color: var(--muted);
+  letter-spacing: 0.02em;
+}
+
 .slider {
   width: 100%;
   height: var(--tap);

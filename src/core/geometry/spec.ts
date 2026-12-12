@@ -11,15 +11,6 @@ import type { Meters } from '@core/units'
 /** Which way a corner turns. */
 export type TurnDirection = 'left' | 'right'
 
-/** Rough corner speed, which sets its default radius (TRK-4). */
-export type SpeedClass = 'hairpin' | 'medium' | 'fast'
-
-/** How the radius changes through a corner (TRK-4). "decreasing" tightens toward the exit. */
-export type RadiusProgression = 'constant' | 'decreasing' | 'increasing'
-
-/** How the track width changes through a corner (TRK-4). */
-export type WidthProfile = 'constant' | 'narrowing' | 'widening'
-
 /** Single-apex or double-apex corner (TRK-4, LINE-4). */
 export type ApexType = 'single' | 'multi'
 
@@ -54,14 +45,23 @@ export interface CornerSpec extends ElementSpecBase {
   readonly kind: 'corner'
   /** Which way it turns. */
   readonly direction: TurnDirection
-  /** Speed class, which sets the default radius. */
-  readonly speedClass: SpeedClass
+  /**
+   * Corner speed on a smooth scale that sets the default radius:
+   * 0 is a fast sweeper, 0.5 a medium corner and 1 a hairpin.
+   */
+  readonly tightness: number
   /** Degrees of turn, 0 to 180. */
   readonly turnDeg: number
-  /** How the radius changes from entry to exit. */
-  readonly radiusProgression: RadiusProgression
-  /** How the width changes from entry to exit. */
-  readonly widthProfile: WidthProfile
+  /**
+   * How the radius changes from entry to exit, from -1 to 1.
+   * -1 is fully decreasing (tightens toward the exit), 0 constant, 1 fully increasing (opens up).
+   */
+  readonly radiusChange: number
+  /**
+   * How the width changes from entry to exit, from -1 to 1.
+   * -1 narrows to 70% of the set width, 0 stays constant, 1 widens to 130%.
+   */
+  readonly widthChange: number
   /** One apex or two. */
   readonly apexType: ApexType
 }

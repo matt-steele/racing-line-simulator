@@ -2,7 +2,7 @@
 import { describe, expect, it } from 'vitest'
 import { chicane, corner, straight } from '@test/track-arbitraries'
 import { arcIntegratorGeometry } from './builder'
-import { defaultLengthM } from './defaults'
+import { defaultCornerRadius, defaultLengthM } from './defaults'
 import { lengthRangeM, minimumLengthM } from './limits'
 import { describeGeometryContract } from './geometry-contract.suite'
 import type { CornerSpec, TrackGeometry, TrackSpec } from '.'
@@ -19,9 +19,9 @@ describe('corner attributes visibly change the geometry (TRK-4)', () => {
   const base = withCorner({})
   const cases: [string, Partial<CornerSpec>][] = [
     ['direction', { direction: 'right' }],
-    ['speed class', { speedClass: 'fast' }],
+    ['corner speed', { tightness: 0 }],
     ['degrees of turn', { turnDeg: 45 }],
-    ['radius progression', { radiusProgression: 'decreasing' }],
+    ['radius progression', { radiusChange: -1 }],
     ['apex type', { apexType: 'multi' }],
   ]
   for (const [name, extra] of cases) {
@@ -35,13 +35,28 @@ describe('corner attributes visibly change the geometry (TRK-4)', () => {
   }
 
   it('changing width profile changes the width at the exit', () => {
-    expect(endOf(withCorner({ widthProfile: 'narrowing' })).halfWidthM).toBeCloseTo(0.7 * 4, 6)
-    expect(endOf(withCorner({ widthProfile: 'widening' })).halfWidthM).toBeCloseTo(1.3 * 4, 6)
+    expect(endOf(withCorner({ widthChange: -1 })).halfWidthM).toBeCloseTo(0.7 * 4, 6)
+    expect(endOf(withCorner({ widthChange: 1 })).halfWidthM).toBeCloseTo(1.3 * 4, 6)
     expect(endOf(base).halfWidthM).toBeCloseTo(4, 6)
   })
 
+  it('the width slider blends smoothly: halfway gives half the change', () => {
+    expect(endOf(withCorner({ widthChange: -0.5 })).halfWidthM).toBeCloseTo(0.85 * 4, 6)
+    expect(endOf(withCorner({ widthChange: 0.5 })).halfWidthM).toBeCloseTo(1.15 * 4, 6)
+  })
+
+  it('the radius slider blends smoothly: a half setting tightens less than a full one', () => {
+    const ratio = (radiusChange: number) => {
+      const inCorner = withCorner({ radiusChange }).samples.filter((p) => p.elementIndex === 1)
+      return Math.abs(inCorner[inCorner.length - 1]!.curvature) / Math.abs(inCorner[1]!.curvature)
+    }
+    expect(ratio(-0.5)).toBeGreaterThan(1.2)
+    expect(ratio(-0.5)).toBeLessThan(ratio(-1))
+    expect(ratio(0)).toBeCloseTo(1, 6)
+  })
+
   it('a decreasing-radius corner tightens: curvature is higher at the exit than the entry', () => {
-    const g = withCorner({ radiusProgression: 'decreasing' })
+    const g = withCorner({ radiusChange: -1 })
     const inCorner = g.samples.filter((p) => p.elementIndex === 1)
     expect(Math.abs(inCorner[inCorner.length - 1]!.curvature)).toBeGreaterThan(Math.abs(inCorner[1]!.curvature) * 2)
   })
@@ -99,10 +114,23 @@ describe('dynamic length (TRK-3)', () => {
     }
   })
 
+  it('the corner speed slider gives a radius that shrinks steadily from fast to hairpin', () => {
+    let previous = Infinity
+    for (let t = 0; t <= 1.0001; t += 0.05) {
+      const r = defaultCornerRadius({ tightness: t, widthM: 8 })
+      expect(r).toBeLessThan(previous)
+      previous = r
+    }
+    // The three anchor points keep the radii the old speed classes had.
+    expect(defaultCornerRadius({ tightness: 0, widthM: 8 })).toBeCloseTo(50, 9)
+    expect(defaultCornerRadius({ tightness: 0.5, widthM: 8 })).toBeCloseTo(25, 9)
+    expect(defaultCornerRadius({ tightness: 1, widthM: 8 })).toBeCloseTo(10.4, 9)
+  })
+
   it('a faster corner is longer', () => {
-    const hairpin = defaultLengthM(corner('x', { speedClass: 'hairpin' }))
-    const medium = defaultLengthM(corner('x', { speedClass: 'medium' }))
-    const fast = defaultLengthM(corner('x', { speedClass: 'fast' }))
+    const hairpin = defaultLengthM(corner('x', { tightness: 1 }))
+    const medium = defaultLengthM(corner('x', { tightness: 0.5 }))
+    const fast = defaultLengthM(corner('x', { tightness: 0 }))
     expect(hairpin).toBeLessThan(medium)
     expect(medium).toBeLessThan(fast)
   })
@@ -118,13 +146,13 @@ describe('dynamic length (TRK-3)', () => {
 
 describe('fold limit', () => {
   it('a corner squeezed shorter than its minimum is built at the minimum', () => {
-    const spec = corner('x', { speedClass: 'hairpin', turnDeg: 180, widthM: 20, apexType: 'multi', radiusProgression: 'increasing', lengthM: 5 })
+    const spec = corner('x', { tightness: 1, turnDeg: 180, widthM: 20, apexType: 'multi', radiusChange: 1, lengthM: 5 })
     const g = build({ elements: [spec] })
     expect(g.elements[0]!.lengthM).toBeCloseTo(minimumLengthM(spec), 9)
   })
 
   it('the inside edge never folds: radius stays above the half width everywhere', () => {
-    const spec = corner('x', { speedClass: 'hairpin', turnDeg: 180, widthM: 20, apexType: 'multi', radiusProgression: 'increasing', widthProfile: 'widening' })
+    const spec = corner('x', { tightness: 1, turnDeg: 180, widthM: 20, apexType: 'multi', radiusChange: 1, widthChange: 1 })
     for (const p of build({ elements: [spec, straight('y')] }).samples) {
       expect(Math.abs(p.curvature) * p.halfWidthM).toBeLessThan(1 / 1.5 + 1e-6)
     }
