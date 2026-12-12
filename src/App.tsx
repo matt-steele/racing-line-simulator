@@ -1,3 +1,12 @@
+/**
+ * Root component of the app.
+ *
+ * For now it shows a placeholder card with the build it came from, so a
+ * preview link can be checked on a phone. Later milestones replace the body
+ * with the track builder and simulator shell.
+ *
+ * @returns The placeholder page.
+ */
 function App() {
   return (
     <main className="placeholder">
