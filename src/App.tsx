@@ -1,11 +1,11 @@
 /**
- * The app shell: header, track view and builder panel (M1).
+ * The app shell: header, track view and editor panel (M1, PREF-5).
  *
  * @module App
  */
 import { TrackView } from '@render'
-import { useDefaultLine, useScenarioStore, useTrackGeometry } from '@state'
-import { ElementEditor, SequencePanel, UnitsToggle } from '@ui'
+import { useDefaultLine, useScenarioStore, useTrackGeometry, useUiStore } from '@state'
+import { EditorPanel } from '@ui'
 
 /**
  * Root component of the app.
@@ -24,23 +24,17 @@ function App() {
   const selectedId = useScenarioStore((s) => s.selectedId)
   const units = useScenarioStore((s) => s.units)
   const select = useScenarioStore((s) => s.select)
+  const paneOpen = useUiStore((s) => s.paneOpen)
   const selectedIndex = elements.findIndex((e) => e.id === selectedId)
   return (
     <div className="app">
       <header className="app-header">
         <img src="/favicon.svg" width="32" height="32" alt="" />
         <h1>Racing Line Simulator</h1>
-        <UnitsToggle />
       </header>
-      <main className="app-main">
+      <main className={paneOpen ? 'app-main' : 'app-main app-main-collapsed'}>
         <TrackView geometry={geometry} line={line} selectedIndex={selectedIndex} units={units} onSelect={(i) => select(elements[i]?.id ?? null)} />
-        <aside className="panel">
-          <SequencePanel geometry={geometry} />
-          <ElementEditor />
-          <p className="build">
-            Build: {__BUILD_BRANCH__} @ {__BUILD_COMMIT__}
-          </p>
-        </aside>
+        <EditorPanel geometry={geometry} />
       </main>
     </div>
   )
