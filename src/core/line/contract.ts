@@ -40,7 +40,11 @@ export interface LineHandle {
   readonly kind: HandleKind
   /** Index of the corner feature this handle belongs to. */
   readonly cornerIndex: number
-  /** Centreline distance of the handle, in metres. */
+  /**
+   * Centreline distance of the handle, in metres. The first entry and last exit
+   * may lie before 0 or past the track's end when the track starts or ends
+   * mid-transition; such handles are not drawn.
+   */
   readonly trackS: Meters
   /** Signed offset from the centreline, in metres. Positive is left. */
   readonly offsetM: Meters
