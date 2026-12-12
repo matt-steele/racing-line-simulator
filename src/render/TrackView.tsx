@@ -8,6 +8,7 @@ import { useRef, type PointerEvent as ReactPointerEvent } from 'react'
 import type { TrackGeometry } from '@core/geometry'
 import type { RacingLine } from '@core/line'
 import { elementAtPoint, screenToWorld } from './hit-test'
+import { KerbLayer } from './KerbLayer'
 import { RacingLineLayer } from './RacingLineLayer'
 import { ScaleBar } from './ScaleBar'
 import { SelectionLayer } from './SelectionLayer'
@@ -85,6 +86,7 @@ export function TrackView({ geometry, line, selectedIndex, units, onSelect }: Tr
       <svg ref={svgRef} className="track-svg" role="img" aria-label="Track map" data-testid="track-svg" {...tap} onPointerCancel={handlers.onPointerUp}>
         <g data-testid="world" transform={svgTransform(view)}>
           <TrackSurfaceLayer data={geometry} pxPerMeter={px} />
+          <KerbLayer data={{ geometry, line }} pxPerMeter={px} />
           <SelectionLayer data={{ geometry, selectedIndex }} pxPerMeter={px} />
           <RacingLineLayer data={{ geometry, line }} pxPerMeter={px} />
         </g>
