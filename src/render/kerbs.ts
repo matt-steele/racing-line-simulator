@@ -3,7 +3,8 @@
  * edge, the way real circuits place them (VIZ-6).
  *
  * Apex kerbs sit on the inside of a corner; entry and exit kerbs sit on the
- * outside at turn-in and track-out, and are wider than apex kerbs.
+ * outside at turn-in and track-out. Every kerb starts at the track edge and
+ * extends off the track; entry and exit kerbs reach farther off it than apex kerbs.
  *
  * @module render/kerbs
  */
@@ -19,8 +20,8 @@ export interface KerbSpan {
   readonly toS: Meters
   /** +1 for the left edge, -1 for the right edge. */
   readonly side: 1 | -1
-  /** Kerb width across the track, metres. */
-  readonly widthM: Meters
+  /** How far the kerb reaches outward from the track edge, metres. */
+  readonly reachM: Meters
 }
 
 /** The line counts as close to the edge when its centre is within this distance of it, metres. */
@@ -29,10 +30,13 @@ const NEAR_EDGE_M = 1.6
 /** A kerb reaches at most this far either side of its handle, metres. */
 const REACH_M = 8
 
-/** Width of an apex kerb on the inside of a corner, metres. */
+/** Apex kerbs run this many times the length of the stretch where the line hugs the edge. */
+export const APEX_LENGTH_FACTOR = 3
+
+/** How far an apex kerb reaches off the track, metres. */
 export const APEX_KERB_M = 0.8
 
-/** Width of an entry or exit kerb: 1.75 times an apex kerb (real circuits use 1.5 to 2 times). */
+/** How far an entry or exit kerb reaches off the track: 1.75 times an apex kerb (real circuits use 1.5 to 2 times). */
 export const EDGE_KERB_M = APEX_KERB_M * 1.75
 
 /**
@@ -84,13 +88,17 @@ function kerbAt(geometry: TrackGeometry, points: readonly LinePoint[], handle: L
   let to = centre
   while (from > 0 && within(from - 1)) from--
   while (to < points.length - 1 && within(to + 1)) to++
-  // Step 3: apex kerbs are narrow; entry and exit kerbs are wide.
-  const widthM = handle.kind === 'apex' ? APEX_KERB_M : EDGE_KERB_M
-  return { fromS: points[from]!.trackS, toS: points[to]!.trackS, side, widthM }
+  const fromS = points[from]!.trackS
+  const toS = points[to]!.trackS
+  if (handle.kind !== 'apex') return { fromS, toS, side, reachM: EDGE_KERB_M }
+  // Step 3: apex kerbs stretch to three times that length about its middle, within the track.
+  const middle = (fromS + toS) / 2
+  const half = ((toS - fromS) * APEX_LENGTH_FACTOR) / 2
+  return { fromS: Math.max(0, middle - half), toS: Math.min(geometry.totalLengthM, middle + half), side, reachM: APEX_KERB_M }
 }
 
 /**
- * Joins kerbs on the same edge that overlap, keeping the wider width.
+ * Joins kerbs on the same edge that overlap, keeping the farther reach.
  *
  * @param spans - Kerbs, in any order.
  * @returns Non-overlapping kerbs, sorted by start.
@@ -105,7 +113,7 @@ function mergeSpans(spans: readonly KerbSpan[]): KerbSpan[] {
       out.push(span)
       continue
     }
-    out[out.indexOf(overlapping)] = { ...overlapping, toS: Math.max(overlapping.toS, span.toS), widthM: Math.max(overlapping.widthM, span.widthM) }
+    out[out.indexOf(overlapping)] = { ...overlapping, toS: Math.max(overlapping.toS, span.toS), reachM: Math.max(overlapping.reachM, span.reachM) }
   }
   return out
 }
