@@ -4,6 +4,7 @@
  * @module ui/ShapeFields
  */
 import { degToRad } from '@core/units'
+import type { ReactNode } from 'react'
 import { effectiveLengthM, type ChicaneSpec, type CornerSpec } from '@core/geometry'
 import { formatLength, type DisplayUnits } from '@render'
 import { changeLabel, speedLabel } from './describe'
@@ -40,26 +41,31 @@ export interface CornerFieldsProps {
   readonly units: DisplayUnits
   /** Applies a change. */
   readonly onPatch: (patch: Partial<CornerSpec>) => void
+  /** The width field, placed between Radius and Width Change (PREF-7). */
+  readonly widthField: ReactNode
 }
 
 /**
- * Corner fields: direction, degrees, corner speed, radius change, width change and apex type.
+ * Corner fields in the fixed order (PREF-7): Left/Right, Apex, Degrees, Speed,
+ * Radius, Width and Width Change.
  *
  * @param props - See {@link CornerFieldsProps}.
  * @param props.spec - The corner being edited.
  * @param props.units - Display units.
  * @param props.onPatch - Applies a change.
+ * @param props.widthField - The width field to place before Width Change.
  * @returns The corner controls.
  */
-export function CornerFields({ spec, units, onPatch }: CornerFieldsProps) {
+export function CornerFields({ spec, units, onPatch, widthField }: CornerFieldsProps) {
   // One control per TRK-4 attribute; each change redraws the track immediately.
   // Moving the speed slider returns the length to auto, so the new radius always shows.
   return (
     <>
       <SegmentedControl label="Direction" value={spec.direction} onChange={(direction) => onPatch({ direction })} options={[{ value: 'left', label: 'Left' }, { value: 'right', label: 'Right' }]} />
-      <SliderControl label="Degrees of turn" value={spec.turnDeg} onChange={(turnDeg) => onPatch({ turnDeg })} min={0} max={180} step={5} unit="°" />
+      <SegmentedControl label="Apex" value={spec.apexType} onChange={(apexType) => onPatch({ apexType })} options={[{ value: 'single', label: 'Single' }, { value: 'multi', label: 'Double' }]} />
+      <SliderControl label="Degrees" value={spec.turnDeg} onChange={(turnDeg) => onPatch({ turnDeg })} min={0} max={180} step={5} unit="°" />
       <SpectrumSlider
-        label="Corner speed"
+        label="Speed"
         value={spec.tightness}
         onChange={(tightness) => onPatch({ tightness, lengthM: undefined })}
         min={0}
@@ -79,8 +85,9 @@ export function CornerFields({ spec, units, onPatch }: CornerFieldsProps) {
         endLabel="Increasing"
         readout={changeLabel(spec.radiusChange, RADIUS_WORDS)}
       />
+      {widthField}
       <SpectrumSlider
-        label="Width through corner"
+        label="Width Change"
         value={spec.widthChange}
         onChange={(widthChange) => onPatch({ widthChange })}
         min={-1}
@@ -90,7 +97,6 @@ export function CornerFields({ spec, units, onPatch }: CornerFieldsProps) {
         endLabel="Widens"
         readout={changeLabel(spec.widthChange, WIDTH_WORDS)}
       />
-      <SegmentedControl label="Apex" value={spec.apexType} onChange={(apexType) => onPatch({ apexType })} options={[{ value: 'single', label: 'Single' }, { value: 'multi', label: 'Double' }]} />
     </>
   )
 }

@@ -26,15 +26,17 @@ export function ElementEditor() {
   const spec = elements[index]
   if (!spec) return <p className="hint">Tap a piece of track, or swipe to a card above, to edit it.</p>
   // Step 2: every field patches this one element.
+  // Fields follow the fixed order (PREF-7); corners slot the width in before Width Change.
   const onPatch = (patch: Partial<TrackElementSpec>) => updateElement(spec.id, patch)
+  const widthField = <WidthField spec={spec} units={units} onPatch={onPatch} />
   return (
     <section className="panel-section editor" aria-label={`Edit element ${index + 1}`}>
       <h2 className="editor-title">
         <ElementIcon spec={spec} /> {KIND_LABELS[spec.kind]} <span className="editor-index">#{index + 1}</span>
       </h2>
-      {spec.kind === 'corner' && <CornerFields spec={spec} units={units} onPatch={onPatch} />}
+      {spec.kind === 'corner' && <CornerFields spec={spec} units={units} onPatch={onPatch} widthField={widthField} />}
       {spec.kind === 'chicane' && <ChicaneFields spec={spec} onPatch={onPatch} />}
-      <WidthField spec={spec} units={units} onPatch={onPatch} />
+      {spec.kind !== 'corner' && widthField}
       <LengthField spec={spec} units={units} onPatch={onPatch} />
       <OrderField id={spec.id} index={index} count={elements.length} />
     </section>
