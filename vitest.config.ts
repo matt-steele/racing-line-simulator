@@ -3,6 +3,8 @@ import { defineConfig } from 'vitest/config'
 
 // Unit, property and component tests (NFR-10). E2E tests live in e2e/ and run with Playwright.
 export default defineConfig({
+  // Resolves the @core/*, @render, @ui and @state aliases from tsconfig.app.json.
+  resolve: { tsconfigPaths: true },
   plugins: [react()],
   define: {
     __BUILD_BRANCH__: JSON.stringify('test'),
@@ -17,7 +19,7 @@ export default defineConfig({
       reporter: ['text-summary', 'html'],
       // The physics core must stay at or above 90% line coverage (NFR-10).
       include: ['src/core/**/*.ts'],
-      exclude: ['src/core/**/*.test.ts', 'src/core/**/*.contract.ts'],
+      exclude: ['src/core/**/*.test.ts', 'src/core/**/*.suite.ts'],
       thresholds: { lines: 90 },
     },
   },

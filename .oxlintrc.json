@@ -18,6 +18,17 @@
     "complexity": ["error", { "max": 12 }],
     "import/no-cycle": "error",
 
+    // NFR-12: talk to other categories only through their entry point, never their internal files.
+    "no-restricted-imports": [
+      "error",
+      {
+        "patterns": [
+          { "group": ["../*", "../**"], "message": "Import other folders through their alias (@core/<category>, @render, @ui, @state), not a relative path." },
+          { "group": ["@core/*/*", "!@core/*/*.suite"], "message": "Import a category through its entry point, for example @core/geometry, not its internal files (NFR-12). Contract suites (*.suite) are the exception." }
+        ]
+      }
+    ],
+
     // NFR-13: Every function has a doc comment with a description, parameters and return value.
     "jsdoc-js/require-jsdoc": [
       "error",
@@ -26,11 +37,20 @@
         "require": {
           "FunctionDeclaration": true,
           "FunctionExpression": true,
-          "ArrowFunctionExpression": true,
+          "ArrowFunctionExpression": false,
           "MethodDefinition": true,
           "ClassDeclaration": true
         },
-        "contexts": ["TSInterfaceDeclaration", "TSTypeAliasDeclaration", "TSMethodSignature", "TSPropertySignature"],
+        // Named arrow functions at module level are documented like any function. Small inline
+        // lambdas inside a function are covered by that function's step-by-step comments.
+        "contexts": [
+          "Program > VariableDeclaration > VariableDeclarator > ArrowFunctionExpression",
+          "ExportNamedDeclaration > VariableDeclaration > VariableDeclarator > ArrowFunctionExpression",
+          "TSInterfaceDeclaration",
+          "TSTypeAliasDeclaration",
+          "TSInterfaceBody > TSMethodSignature",
+          "TSInterfaceBody > TSPropertySignature"
+        ],
         "checkConstructors": false
       }
     ],
@@ -42,8 +62,31 @@
   },
   "overrides": [
     {
+      // NFR-10: the physics core is pure TypeScript with no UI imports.
+      "files": ["src/core/**"],
+      "rules": {
+        "no-restricted-imports": [
+          "error",
+          {
+            "paths": [
+              { "name": "react", "message": "The physics core must not import UI code (NFR-10)." },
+              { "name": "react-dom", "message": "The physics core must not import UI code (NFR-10)." },
+              { "name": "@render", "message": "The physics core must not import rendering code (NFR-10)." },
+              { "name": "@ui", "message": "The physics core must not import UI code (NFR-10)." },
+              { "name": "@state", "message": "The physics core must not import app state (NFR-10)." }
+            ],
+            "patterns": [
+              { "group": ["../*", "../**"], "message": "Import other folders through their alias, not a relative path." },
+              { "group": ["@core/*/*", "!@core/*/*.suite"], "message": "Import a category through its entry point (NFR-12). Contract suites (*.suite) are the exception." },
+              { "group": ["react/*", "react-dom/*", "@testing-library/*"], "message": "The physics core must not import UI code (NFR-10)." }
+            ]
+          }
+        ]
+      }
+    },
+    {
       // why: Tests are allowed long describe blocks and inline callbacks without doc comments.
-      "files": ["**/*.test.ts", "**/*.test.tsx", "**/*.spec.ts", "e2e/**", "src/test/**"],
+      "files": ["**/*.test.ts", "**/*.test.tsx", "**/*.suite.ts", "**/*.spec.ts", "e2e/**", "src/test/**"],
       "rules": {
         "max-lines-per-function": "off",
         "jsdoc-js/require-jsdoc": "off",

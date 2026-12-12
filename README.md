@@ -6,6 +6,33 @@ It is a static React + Vite + TypeScript app with no backend. It installs as a P
 
 Live site: **https://racing-line-simulator.pages.dev**
 
+- Requirements and plan: [Racing Line Simulator: Requirements and Plan](https://docs.google.com/document/d/1AIlZYEjW07tTlM65ehOj4SpvQZB-m4hGiKMxdCIfgbU/edit)
+- Task tracker: [project tracker sheet](https://docs.google.com/spreadsheets/d/1BDr05COBBJ1oBBJ7eISdLcp7ycWeyZgWCrwU2cgBBCg/edit)
+
+## Module map
+
+The code is split by category (NFR-11). Each category has one entry point (`index.ts`) and one typed contract (`contract.ts`). Code in another category imports only the entry point, through its alias, so any implementation can be swapped without touching its callers (NFR-12). Lint enforces both rules.
+
+| Folder | Alias | What lives here | Contract |
+| --- | --- | --- | --- |
+| `src/core/units` | `@core/units` | SI unit types and angle helpers | (shared types) |
+| `src/core/contract` | `@core/contract` | The one contract every physics component implements | `PhysicsComponent<Input, Output>` |
+| `src/core/geometry` | `@core/geometry` | Track spec in, sampled centreline, edges and corners out (TRK) | `TrackGeometryBuilder` |
+| `src/core/vehicle` | `@core/vehicle` | Car types and baselines loaded from `presets/vehicles.json` (CAR) | `VehicleParams` |
+| `src/core/line` | `@core/line` | Racing line through the track (LINE) | `LineGenerator` |
+| `src/core/solver` | `@core/solver` | Speed along a line (SIM, from M2) | `SpeedSolver` |
+| `src/core/scoring` | `@core/scoring` | Run versus optimal (SCORE, from M4) | `Scorer` |
+| `src/render` | `@render` | SVG drawing layers for the track view (VIZ) | `LayerProps<Data>` |
+| `src/ui` | `@ui` | Editor controls and panels | `ControlProps<Value>` |
+| `src/state` | `@state` | The single serializable scenario store | (from M1) |
+
+Rules of the road:
+
+- `src/core` is pure TypeScript: no React, DOM, rendering, UI or state imports (NFR-10). All units inside it are SI.
+- Every physics component passes the shared contract suite (`describePhysicsContract`) plus its category's own suite.
+- Files stay under 250 lines and functions under 50 (NFR-11).
+- Every function, interface and type has a doc comment covering purpose, inputs, outputs and units, and every function body is commented step by step (NFR-13).
+
 ## Develop
 
 ```sh
