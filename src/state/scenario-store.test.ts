@@ -21,6 +21,16 @@ describe('scenario store', () => {
     expect(state().selectedId).toBe('e4')
   })
 
+  it('starts a new element at the exit width of a narrowing or widening corner (TRK-8)', () => {
+    state().updateElement('e2', { widthM: 10, widthChange: -1 })
+    state().addElement('straight')
+    expect(state().track.elements[2]!.widthM).toBeCloseTo(7, 9)
+    state().updateElement('e2', { widthChange: 0.5 })
+    state().select('e2')
+    state().addElement('corner')
+    expect(state().track.elements[2]!.widthM).toBeCloseTo(11.5, 9)
+  })
+
   it('adds at the end when nothing is selected', () => {
     state().select(null)
     state().addElement('corner')

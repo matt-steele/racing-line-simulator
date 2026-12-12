@@ -7,7 +7,7 @@
  * @module state/scenario-store
  */
 import { create } from 'zustand'
-import type { TrackElementKind, TrackElementSpec, TrackSpec } from '@core/geometry'
+import { exitWidthM, type TrackElementKind, type TrackElementSpec, type TrackSpec } from '@core/geometry'
 import { createElement } from './element-factory'
 
 /** Display units (PREF-1). The simulation is always SI. */
@@ -75,10 +75,11 @@ export const useScenarioStore = create<ScenarioState & ScenarioActions>()((set) 
   ...INITIAL_STATE,
   addElement: (kind) =>
     set((state) => {
-      // Insert after the selection, matching its width so the track stays even.
+      // Insert after the selection, starting at the width the element before it ends at (TRK-8).
       const elements = state.track.elements
       const at = state.selectedId ? elements.findIndex((e) => e.id === state.selectedId) + 1 : elements.length
-      const widthM = elements[at - 1]?.widthM ?? 8
+      const before = elements[at - 1]
+      const widthM = before ? exitWidthM(before) : 8
       const id = `e${state.nextId}`
       const next = [...elements.slice(0, at), createElement(kind, id, widthM), ...elements.slice(at)]
       return { track: { elements: next }, selectedId: id, nextId: state.nextId + 1 }
