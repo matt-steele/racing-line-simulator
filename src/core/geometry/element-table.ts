@@ -10,7 +10,7 @@
  */
 import type { Meters } from '@core/units'
 import type { Pose } from './contract'
-import { effectiveLengthM } from './defaults'
+import { effectiveLengthM } from './limits'
 import { curvatureShape, widthMultiplier, type CurvatureShape } from './shapes'
 import type { TrackElementSpec } from './spec'
 import { clampWidth } from './width'

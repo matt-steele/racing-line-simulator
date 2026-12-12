@@ -2,7 +2,8 @@
 import { describe, expect, it } from 'vitest'
 import { chicane, corner, straight } from '@test/track-arbitraries'
 import { arcIntegratorGeometry } from './builder'
-import { defaultLengthM, lengthRangeM } from './defaults'
+import { defaultLengthM } from './defaults'
+import { lengthRangeM, minimumLengthM } from './limits'
 import { describeGeometryContract } from './geometry-contract.suite'
 import type { CornerSpec, TrackGeometry, TrackSpec } from '.'
 
@@ -111,6 +112,21 @@ describe('dynamic length (TRK-3)', () => {
       const range = lengthRangeM(element)
       expect(range.min).toBeLessThanOrEqual(defaultLengthM(element))
       expect(range.max).toBeGreaterThanOrEqual(defaultLengthM(element))
+    }
+  })
+})
+
+describe('fold limit', () => {
+  it('a corner squeezed shorter than its minimum is built at the minimum', () => {
+    const spec = corner('x', { speedClass: 'hairpin', turnDeg: 180, widthM: 20, apexType: 'multi', radiusProgression: 'increasing', lengthM: 5 })
+    const g = build({ elements: [spec] })
+    expect(g.elements[0]!.lengthM).toBeCloseTo(minimumLengthM(spec), 9)
+  })
+
+  it('the inside edge never folds: radius stays above the half width everywhere', () => {
+    const spec = corner('x', { speedClass: 'hairpin', turnDeg: 180, widthM: 20, apexType: 'multi', radiusProgression: 'increasing', widthProfile: 'widening' })
+    for (const p of build({ elements: [spec, straight('y')] }).samples) {
+      expect(Math.abs(p.curvature) * p.halfWidthM).toBeLessThan(1 / 1.5 + 1e-6)
     }
   })
 })

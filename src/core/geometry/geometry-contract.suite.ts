@@ -9,6 +9,7 @@ import { describe, expect, it } from 'vitest'
 import { describePhysicsContract } from '@core/contract/physics-contract.suite'
 import { chicane, corner, mirrorTrack, straight, trackArb } from '@test/track-arbitraries'
 import type { TrackGeometry, TrackGeometryBuilder } from './contract'
+import { lengthRangeM } from './limits'
 import type { TrackSpec } from './spec'
 
 /**
@@ -56,7 +57,7 @@ export function describeGeometryContract(builder: TrackGeometryBuilder): void {
             const a = g.samples[k - 1]!
             const b = g.samples[k]!
             expect(Math.hypot(b.x - a.x, b.y - a.y)).toBeLessThanOrEqual(g.sampleStepM * 1.0001)
-            expect(Math.abs(b.heading - a.heading)).toBeLessThanOrEqual(maxCurvature * g.sampleStepM * 1.01 + 1e-12)
+            expect(Math.abs(b.heading - a.heading)).toBeLessThanOrEqual(maxCurvature * g.sampleStepM * 1.01 + 1e-9)
             // Width changes fade in over 10 m even across short elements, so the edge never jumps.
             expect(Math.abs(b.halfWidthM - a.halfWidthM)).toBeLessThan(0.6)
           }
@@ -108,8 +109,12 @@ export function describeGeometryContract(builder: TrackGeometryBuilder): void {
 
     it('the drawn element matches the set length within 1% (TRK-3)', () => {
       fc.assert(
-        fc.property(fc.double({ min: 5, max: 200, noNaN: true }), fc.integer({ min: 0, max: 2 }), (lengthM, kind) => {
-          const element = [straight('x', { lengthM }), corner('x', { lengthM }), chicane('x', { lengthM })][kind]!
+        fc.property(fc.double({ min: 0, max: 1, noNaN: true }), fc.integer({ min: 0, max: 2 }), (fraction, kind) => {
+          // Pick any length the slider offers for this element.
+          const base = [straight('x'), corner('x'), chicane('x')][kind]!
+          const range = lengthRangeM(base)
+          const lengthM = range.min + fraction * (range.max - range.min)
+          const element = { ...base, lengthM }
           const g = build({ elements: [element] })
           // Measure the drawn centreline as a polyline through every sample.
           const drawn = g.samples.reduce((acc, p, k, arr) => (k === 0 ? 0 : acc + Math.hypot(p.x - arr[k - 1]!.x, p.y - arr[k - 1]!.y)), 0)

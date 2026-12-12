@@ -79,26 +79,3 @@ export function defaultLengthM(spec: TrackElementSpec): Meters {
   // A zero-degree corner would have zero length, so keep a floor.
   return Math.max(MIN_ELEMENT_LENGTH_M, length)
 }
-
-/**
- * Range the length slider offers for an element.
- *
- * @param spec - The element.
- * @returns Smallest and largest length in metres.
- */
-export function lengthRangeM(spec: TrackElementSpec): { min: Meters; max: Meters } {
-  // A third to three times the default covers tight to sweeping versions.
-  const base = defaultLengthM(spec)
-  return { min: Math.max(MIN_ELEMENT_LENGTH_M, base / 3), max: Math.max(base * 3, 20) }
-}
-
-/**
- * The length an element is actually built at: the slider value if set, else the default.
- *
- * @param spec - The element.
- * @returns Length in metres.
- */
-export function effectiveLengthM(spec: TrackElementSpec): Meters {
-  // Respect the slider, but never below the floor.
-  return Math.max(MIN_ELEMENT_LENGTH_M, spec.lengthM ?? defaultLengthM(spec))
-}
