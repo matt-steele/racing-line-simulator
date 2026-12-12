@@ -64,3 +64,25 @@ jobs:
           name: playwright-report
           path: playwright-report
           retention-days: 7
+
+  api-docs:
+    name: API docs
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version-file: .nvmrc
+          cache: npm
+          cache-dependency-path: |
+            package-lock.json
+            tools/api-docs/package-lock.json
+      # TypeDoc reads the app's types (React, Vite), so the app's packages must be installed too.
+      - run: npm ci
+      # NFR-13: build HTML API docs from the doc comments; download them from the run's Artifacts.
+      - run: npm run docs
+      - uses: actions/upload-artifact@v4
+        with:
+          name: api-docs
+          path: api-docs
+          retention-days: 14
