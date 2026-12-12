@@ -13,6 +13,7 @@
     "allowImportingTsExtensions": true,
     "verbatimModuleSyntax": true,
     "moduleDetection": "force",
+    "resolveJsonModule": true,
     "noEmit": true,
     "jsx": "react-jsx",
 
@@ -29,8 +30,9 @@
       "@core/*": ["./src/core/*"],
       "@render": ["./src/render"],
       "@ui": ["./src/ui"],
-      "@state": ["./src/state"]
+      "@state": ["./src/state"],
+      "@presets/*": ["./presets/*"]
     }
   },
-  "include": ["src"]
+  "include": ["src", "presets/*.json"]
 }

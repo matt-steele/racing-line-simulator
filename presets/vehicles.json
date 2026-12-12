@@ -1,0 +1,45 @@
+{
+  "$comment": "Vehicle baselines (CAR-4). Edit any value; CI checks every number against its allowed range and unit. Keep each unit exactly as written. Values marked placeholder are first guesses to be replaced after testing and research.",
+  "version": 1,
+  "vehicles": {
+    "kart": {
+      "label": "Kart",
+      "status": "placeholder",
+      "mass": { "value": 165, "unit": "kg", "note": "Kart plus driver." },
+      "power": { "value": 15, "unit": "kW", "note": "Peak engine power. Low, so a kart is slow on straights." },
+      "grip": { "value": 1.5, "unit": "mu", "note": "Tyre friction coefficient (lateral g at the limit with no downforce)." },
+      "drag": { "value": 0.65, "unit": "m2", "note": "Drag coefficient times frontal area (CdA). Upright driver, lots of drag." },
+      "downforce": { "value": 0, "unit": "m2", "note": "Lift coefficient times area (ClA). Karts make no downforce." },
+      "length": { "value": 1.8, "unit": "m", "note": "Overall length, for the wireframe car." },
+      "width": { "value": 1.4, "unit": "m", "note": "Overall width. Half of this keeps the line off the track edge." },
+      "wheelbase": { "value": 1.05, "unit": "m", "note": "Front axle to rear axle, for the steering estimate." },
+      "steeringRatio": { "value": 1.5, "unit": "ratio", "note": "Steering wheel degrees per road wheel degree. Karts are very direct." }
+    },
+    "coupe": {
+      "label": "Coupe",
+      "status": "placeholder",
+      "mass": { "value": 1400, "unit": "kg", "note": "Car plus driver." },
+      "power": { "value": 300, "unit": "kW", "note": "Peak engine power." },
+      "grip": { "value": 1.1, "unit": "mu", "note": "Tyre friction coefficient (lateral g at the limit with no downforce)." },
+      "drag": { "value": 0.7, "unit": "m2", "note": "Drag coefficient times frontal area (CdA)." },
+      "downforce": { "value": 0.3, "unit": "m2", "note": "Lift coefficient times area (ClA). A little from the splitter and wing." },
+      "length": { "value": 4.5, "unit": "m", "note": "Overall length, for the wireframe car." },
+      "width": { "value": 1.85, "unit": "m", "note": "Overall width. Half of this keeps the line off the track edge." },
+      "wheelbase": { "value": 2.7, "unit": "m", "note": "Front axle to rear axle, for the steering estimate." },
+      "steeringRatio": { "value": 14, "unit": "ratio", "note": "Steering wheel degrees per road wheel degree." }
+    },
+    "openWheel": {
+      "label": "Open-wheel",
+      "status": "placeholder",
+      "mass": { "value": 650, "unit": "kg", "note": "Car plus driver." },
+      "power": { "value": 450, "unit": "kW", "note": "Peak engine power." },
+      "grip": { "value": 1.6, "unit": "mu", "note": "Tyre friction coefficient (lateral g at the limit with no downforce)." },
+      "drag": { "value": 1.1, "unit": "m2", "note": "Drag coefficient times frontal area (CdA). Wings add drag." },
+      "downforce": { "value": 3.5, "unit": "m2", "note": "Lift coefficient times area (ClA). Lots, so it is fastest in fast corners." },
+      "length": { "value": 5.0, "unit": "m", "note": "Overall length, for the wireframe car." },
+      "width": { "value": 1.9, "unit": "m", "note": "Overall width. Half of this keeps the line off the track edge." },
+      "wheelbase": { "value": 3.0, "unit": "m", "note": "Front axle to rear axle, for the steering estimate." },
+      "steeringRatio": { "value": 10, "unit": "ratio", "note": "Steering wheel degrees per road wheel degree." }
+    }
+  }
+}

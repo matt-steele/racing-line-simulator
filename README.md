@@ -18,6 +18,7 @@ The code is split by category (NFR-11). Each category has one entry point (`inde
 | `src/core/units` | `@core/units` | SI unit types and angle helpers | (shared types) |
 | `src/core/contract` | `@core/contract` | The one contract every physics component implements | `PhysicsComponent<Input, Output>` |
 | `src/core/geometry` | `@core/geometry` | Track spec in, sampled centreline, edges and corners out (TRK) | `TrackGeometryBuilder` |
+| `src/core/vehicle` | `@core/vehicle` | Car types and baselines loaded from `presets/vehicles.json` (CAR) | `VehicleParams` |
 | `src/core/line` | `@core/line` | Racing line through the track (LINE) | `LineGenerator` |
 | `src/core/solver` | `@core/solver` | Speed along a line (SIM, from M2) | `SpeedSolver` |
 | `src/core/scoring` | `@core/scoring` | Run versus optimal (SCORE, from M4) | `Scorer` |
