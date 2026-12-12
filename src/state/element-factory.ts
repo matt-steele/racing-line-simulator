@@ -14,7 +14,7 @@ import { DEFAULT_TIGHTNESS, type TrackElementKind, type TrackElementSpec } from 
  * @returns The new element, with its length left dynamic (TRK-3).
  */
 export function createElement(kind: TrackElementKind, id: string, widthM: number): TrackElementSpec {
-  // Corners start as a medium 90° right-hander; chicanes as a medium left-right.
+  // Corners start as a medium 120° right-hander; chicanes as a medium left-right.
   if (kind === 'corner') {
     return {
       id,
@@ -22,7 +22,7 @@ export function createElement(kind: TrackElementKind, id: string, widthM: number
       widthM,
       direction: 'right',
       tightness: DEFAULT_TIGHTNESS,
-      turnDeg: 90,
+      turnDeg: 120,
       radiusChange: 0,
       widthChange: 0,
       apexType: 'single',

@@ -51,7 +51,7 @@ const cornerArb = fc
     widthM: width,
     direction: fc.constantFrom('left', 'right'),
     tightness: fc.double({ min: 0, max: 1, noNaN: true }),
-    turnDeg: fc.double({ min: 0, max: 180, noNaN: true }),
+    turnDeg: fc.double({ min: 0, max: 270, noNaN: true }),
     radiusChange: fc.double({ min: -1, max: 1, noNaN: true }),
     widthChange: fc.double({ min: -1, max: 1, noNaN: true }),
     apexType: fc.constantFrom('single', 'multi'),

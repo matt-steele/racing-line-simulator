@@ -6,7 +6,7 @@ import { addAnchor, deleteAnchor } from './map-anchors'
 
 const view = { scale: 2, tx: 100, ty: 100 }
 
-/** Geometry for the starting track: straight, 90° right corner, straight. */
+/** Geometry for the starting track: straight, 120° right corner, straight. */
 function startingGeometry() {
   useScenarioStore.setState(INITIAL_STATE)
   return renderHook(() => useTrackGeometry()).result.current
@@ -19,7 +19,7 @@ describe('map anchors', () => {
     const endPx = { x: end.x * view.scale + view.tx, y: -end.y * view.scale + view.ty }
     const at = addAnchor(g, view)
     expect(Math.hypot(at.x - endPx.x, at.y - endPx.y)).toBeCloseTo(34, 6)
-    // The last straight heads down the screen after a right turn from heading east.
+    // The last straight heads down the screen after a 120° right turn from heading east.
     expect(at.y).toBeGreaterThan(endPx.y)
   })
 

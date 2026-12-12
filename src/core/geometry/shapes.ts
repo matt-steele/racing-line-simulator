@@ -29,6 +29,9 @@ export interface CurvatureShape {
   readonly lobeFraction: number
 }
 
+/** Most a single corner can turn, in degrees (TRK-4). */
+export const MAX_TURN_DEG = 270
+
 /** Largest size of a radius or width change, as a fraction either way of the constant value. */
 const MAX_CHANGE = 1
 
@@ -79,7 +82,7 @@ function cornerShape(spec: CornerSpec): CurvatureShape {
   // Right turns are mirror images: the same weights with a negative total turn.
   const sign = spec.direction === 'left' ? 1 : -1
   return {
-    totalTurn: sign * degToRad(Math.min(180, Math.max(0, spec.turnDeg))),
+    totalTurn: sign * degToRad(Math.min(MAX_TURN_DEG, Math.max(0, spec.turnDeg))),
     weight: (u) => radiusChangeWeight(spec.radiusChange, u) * apexWeight(spec.apexType, u),
     signed: false,
     lobeTurn: 0,
