@@ -10,7 +10,7 @@ import { DEFAULT_TIGHTNESS, type TrackElementKind, type TrackElementSpec } from 
  *
  * @param kind - Straight, corner or chicane.
  * @param id - Unique id for the element.
- * @param widthM - Track width in metres, usually the previous element's width so the track stays even.
+ * @param widthM - Track width in metres, usually the exit width of the element before it (TRK-8).
  * @returns The new element, with its length left dynamic (TRK-3).
  */
 export function createElement(kind: TrackElementKind, id: string, widthM: number): TrackElementSpec {
