@@ -5,7 +5,7 @@
   "categories": {
     "correctness": "error"
   },
-  "ignorePatterns": ["dist", "coverage", "playwright-report", "test-results", "node_modules"],
+  "ignorePatterns": ["dist", "api-docs", "coverage", "playwright-report", "test-results", "node_modules"],
   "rules": {
     "react/rules-of-hooks": "error",
     "react/only-export-components": ["warn", { "allowConstantExport": true }],
