@@ -45,10 +45,10 @@ function clampScale(scale: number): number {
  *
  * @param bounds - Track bounds in metres.
  * @param size - Viewport size in pixels.
- * @param paddingPx - Space to leave around the track, in pixels.
+ * @param paddingPx - Space to leave around the track, in pixels; wide enough for the on-map + and X buttons.
  * @returns A centred view.
  */
-export function fitView(bounds: Bounds, size: ViewportSize, paddingPx = 24): ViewTransform {
+export function fitView(bounds: Bounds, size: ViewportSize, paddingPx = 52): ViewTransform {
   // Step 1: the largest scale that fits both width and height.
   const w = Math.max(1, bounds.maxX - bounds.minX)
   const h = Math.max(1, bounds.maxY - bounds.minY)

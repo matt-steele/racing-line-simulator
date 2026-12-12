@@ -1,0 +1,35 @@
+// Map button anchors: the + sits past the track's open end and the red X sits outside the selected element (PREF-6).
+import { describe, expect, it } from 'vitest'
+import { renderHook } from '@testing-library/react'
+import { INITIAL_STATE, useScenarioStore, useTrackGeometry } from '@state'
+import { addAnchor, deleteAnchor } from './map-anchors'
+
+const view = { scale: 2, tx: 100, ty: 100 }
+
+/** Geometry for the starting track: straight, 90° right corner, straight. */
+function startingGeometry() {
+  useScenarioStore.setState(INITIAL_STATE)
+  return renderHook(() => useTrackGeometry()).result.current
+}
+
+describe('map anchors', () => {
+  it('puts the + just past the open end, in the direction of travel', () => {
+    const g = startingGeometry()
+    const end = g.samples.at(-1)!
+    const endPx = { x: end.x * view.scale + view.tx, y: -end.y * view.scale + view.ty }
+    const at = addAnchor(g, view)
+    expect(Math.hypot(at.x - endPx.x, at.y - endPx.y)).toBeCloseTo(34, 6)
+    // The last straight heads down the screen after a right turn from heading east.
+    expect(at.y).toBeGreaterThan(endPx.y)
+  })
+
+  it('puts the red X outside the corner, clear of the track', () => {
+    const g = startingGeometry()
+    const corner = g.elements[1]!
+    const mid = g.samples[Math.round((corner.startS + corner.lengthM / 2) / g.sampleStepM)]!
+    const midPx = { x: mid.x * view.scale + view.tx, y: -mid.y * view.scale + view.ty }
+    const at = deleteAnchor(g, view, 1)!
+    expect(Math.hypot(at.x - midPx.x, at.y - midPx.y)).toBeCloseTo(mid.halfWidthM * view.scale + 26, 0)
+    expect(deleteAnchor(g, view, 9)).toBeNull()
+  })
+})

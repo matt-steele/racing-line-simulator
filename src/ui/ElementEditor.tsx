@@ -24,7 +24,7 @@ export function ElementEditor() {
   const updateElement = useScenarioStore((s) => s.updateElement)
   const index = elements.findIndex((e) => e.id === selectedId)
   const spec = elements[index]
-  if (!spec) return <p className="hint">Tap a piece of track, or swipe to a card above, to edit it.</p>
+  if (!spec) return <p className="hint">Tap a piece of track to edit it, or + at the end of the track to add one.</p>
   // Step 2: every field patches this one element.
   // Fields follow the fixed order (PREF-7); corners slot the width in before Width Change.
   const onPatch = (patch: Partial<TrackElementSpec>) => updateElement(spec.id, patch)

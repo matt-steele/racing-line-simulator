@@ -21,6 +21,18 @@ export function screenToWorld(view: ViewTransform, px: number, py: number): Vec2
 }
 
 /**
+ * Converts world metres to a viewport pixel, the inverse of {@link screenToWorld}.
+ *
+ * @param view - Current view.
+ * @param point - World point, metres.
+ * @returns Pixel position from the viewport's top-left corner.
+ */
+export function worldToScreen(view: ViewTransform, point: Vec2): Vec2 {
+  // screenX = x·scale + tx and screenY = -y·scale + ty.
+  return { x: point.x * view.scale + view.tx, y: -point.y * view.scale + view.ty }
+}
+
+/**
  * Index of the track element under a world point.
  *
  * @param geometry - The track.

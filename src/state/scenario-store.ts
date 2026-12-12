@@ -30,7 +30,7 @@ export interface ScenarioState {
 
 /** The store's actions. */
 export interface ScenarioActions {
-  /** Appends a new element after the selected one (or at the end) and selects it. */
+  /** Appends a new element at the open end of the track and selects it. */
   addElement(kind: TrackElementKind): void
   /** Removes an element, unless the track would drop below the minimum. */
   removeElement(id: string): void
@@ -77,13 +77,12 @@ export const useScenarioStore = create<ScenarioState & ScenarioActions>()((set) 
   ...INITIAL_STATE,
   addElement: (kind) =>
     set((state) => {
-      // Insert after the selection, starting at the width the element before it ends at (TRK-8).
+      // Add at the open end of the track (the map's + button), starting at the width the last element ends at (TRK-8).
       const elements = state.track.elements
-      const at = state.selectedId ? elements.findIndex((e) => e.id === state.selectedId) + 1 : elements.length
-      const before = elements[at - 1]
+      const before = elements.at(-1)
       const widthM = before ? exitWidthM(before) : 8
       const id = `e${state.nextId}`
-      const next = [...elements.slice(0, at), createElement(kind, id, widthM), ...elements.slice(at)]
+      const next = [...elements, createElement(kind, id, widthM)]
       return { track: { elements: next }, selectedId: id, nextId: state.nextId + 1 }
     }),
   removeElement: (id) =>
