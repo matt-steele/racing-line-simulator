@@ -1,11 +1,12 @@
 /**
- * The app shell: header, track view and editor panel (M1, PREF-5).
+ * The app shell: header with its menu, the track view and, in track editor
+ * mode, the editor panel (M1, PREF-5).
  *
  * @module App
  */
 import { TrackView } from '@render'
 import { useDefaultLine, useScenarioStore, useTrackGeometry, useUiStore } from '@state'
-import { EditorPanel } from '@ui'
+import { AppMenu, EditorPanel, TrackSettings } from '@ui'
 
 /**
  * Root component of the app.
@@ -24,17 +25,20 @@ function App() {
   const selectedId = useScenarioStore((s) => s.selectedId)
   const units = useScenarioStore((s) => s.units)
   const select = useScenarioStore((s) => s.select)
-  const paneOpen = useUiStore((s) => s.paneOpen)
-  const selectedIndex = elements.findIndex((e) => e.id === selectedId)
+  const editorOn = useUiStore((s) => s.editorOn)
+  // Step 3: with editor mode off, the map shows no selection and taps do nothing.
+  const selectedIndex = editorOn ? elements.findIndex((e) => e.id === selectedId) : -1
+  const onSelect = (i: number) => editorOn && select(elements[i]?.id ?? null)
   return (
     <div className="app">
       <header className="app-header">
         <img src="/favicon.svg" width="32" height="32" alt="" />
         <h1>Racing Line Simulator</h1>
+        <AppMenu />
       </header>
-      <main className={paneOpen ? 'app-main' : 'app-main app-main-collapsed'}>
-        <TrackView geometry={geometry} line={line} selectedIndex={selectedIndex} units={units} onSelect={(i) => select(elements[i]?.id ?? null)} />
-        <EditorPanel geometry={geometry} />
+      <main className={editorOn ? 'app-main' : 'app-main app-main-full'}>
+        <TrackView geometry={geometry} line={line} selectedIndex={selectedIndex} units={units} onSelect={onSelect} overlay={editorOn && <TrackSettings />} />
+        {editorOn && <EditorPanel geometry={geometry} />}
       </main>
     </div>
   )

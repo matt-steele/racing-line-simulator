@@ -65,17 +65,29 @@ test('swiping the element strip selects the card in the middle (PREF-6)', async 
   await expect(strip.getByRole('button', { name: /Straight/ }).first()).toHaveAttribute('aria-pressed', 'true')
 })
 
-test('the toolbar switches sub-menus and closes the pane for a full-screen track (PREF-5)', async ({ page }) => {
+test('the header menu turns track editor mode off for a full-screen track (PREF-5)', async ({ page }) => {
   await page.waitForTimeout(300)
-  const before = (await page.getByTestId('track-svg').boundingBox())!
-  await page.getByRole('button', { name: 'Close pane' }).click()
-  await expect(page.getByRole('tabpanel')).toHaveCount(0)
-  await expect.poll(async () => (await page.getByTestId('track-svg').boundingBox())!.height * (await page.getByTestId('track-svg').boundingBox())!.width).toBeGreaterThan(before.height * before.width * 1.2)
-  // The layout survives a reload.
+  const area = async () => {
+    const box = (await page.getByTestId('track-svg').boundingBox())!
+    return box.width * box.height
+  }
+  const before = await area()
+  await page.getByRole('button', { name: 'Menu' }).click()
+  await page.getByRole('menuitemcheckbox', { name: 'Track editor' }).click()
+  await expect(page.getByRole('complementary', { name: 'Track editor' })).toHaveCount(0)
+  await expect(page.getByRole('button', { name: 'Track settings' })).toHaveCount(0)
+  await expect.poll(area).toBeGreaterThan(before * 1.2)
+  // The mode survives a reload.
   await page.reload()
-  await expect(page.getByRole('button', { name: 'Open pane' })).toBeVisible()
-  await page.getByRole('tab', { name: 'Track' }).click()
-  await expect(page.getByRole('radio', { name: 'ft · mph' })).toBeVisible()
+  await expect(page.getByTestId('track-surface')).toBeVisible()
+  await expect(page.getByRole('complementary', { name: 'Track editor' })).toHaveCount(0)
+})
+
+test('the editor pane leaves most of a phone screen to the track (PREF-5)', async ({ page }, info) => {
+  test.skip(!info.project.name.includes('portrait'), 'Phone portrait only')
+  const viewport = page.viewportSize()!
+  const pane = (await page.getByRole('complementary', { name: 'Track editor' }).boundingBox())!
+  expect(pane.height).toBeLessThanOrEqual(viewport.height * 0.41)
 })
 
 test('corner attributes redraw the track (TRK-4)', async ({ page }) => {
@@ -88,7 +100,7 @@ test('corner attributes redraw the track (TRK-4)', async ({ page }) => {
 
 test('switches between metric and imperial (PREF-1)', async ({ page }) => {
   const widthReadout = page.locator('label', { hasText: 'Track width' }).locator('output')
-  await page.getByRole('tab', { name: 'Track' }).click()
+  await page.getByRole('button', { name: 'Track settings' }).click()
   await expect(widthReadout).toHaveText('8.0 m')
   await page.getByRole('radio', { name: 'ft · mph' }).click()
   await expect(widthReadout).toHaveText('26 ft')

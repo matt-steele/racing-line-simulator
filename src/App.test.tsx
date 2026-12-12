@@ -34,22 +34,23 @@ describe('App', () => {
 
   it('switches every length readout to feet', () => {
     render(<App />)
-    // The element's own width shows under Elements; units live in the Track sub-menu (PREF-5).
+    // The element's own width shows in its attributes; units live behind the map's gear (TRK-2).
     const readout = () => screen.getByText('Width', { exact: true }).parentElement!.querySelector('output')!
     expect(readout()).toHaveTextContent('8.0 m')
-    fireEvent.click(screen.getByRole('tab', { name: 'Track' }))
+    fireEvent.click(screen.getByRole('button', { name: 'Track settings' }))
     fireEvent.click(screen.getByRole('radio', { name: 'ft · mph' }))
-    fireEvent.click(screen.getByRole('tab', { name: 'Elements' }))
     expect(readout()).toHaveTextContent('26 ft')
     expect(screen.queryAllByText(/\d m$/)).toHaveLength(0)
   })
 
-  it('sets every element at once from a width preset in the Track menu (TRK-2)', () => {
+  it('sets every element at once from a width preset behind the gear (TRK-2)', () => {
     render(<App />)
-    fireEvent.click(screen.getByRole('tab', { name: 'Track' }))
-    const chip = screen.getByRole('button', { name: /Indoor kart circuit/ })
-    expect(chip.querySelector('[aria-label="Kart circuit"]')).not.toBeNull()
-    fireEvent.click(chip)
+    fireEvent.click(screen.getByRole('button', { name: 'Track settings' }))
+    const card = screen.getByRole('region', { name: 'Track settings' })
+    // One flat list, each title saying auto or kart.
+    expect(card.querySelectorAll('.chip')).toHaveLength(5)
+    expect(card).toHaveTextContent('FIA Grade 1 (auto)')
+    fireEvent.click(screen.getByRole('button', { name: /Indoor circuit \(kart\)/ }))
     expect(useScenarioStore.getState().track.elements.map((e) => e.widthM)).toEqual([5, 5, 5])
   })
 
@@ -67,18 +68,18 @@ describe('App', () => {
     expect(screen.getByRole('button', { name: 'Remove element 1' })).toBeDisabled()
   })
 
-  it('shows one sub-menu at a time and closes the pane (PREF-5)', () => {
+  it('turns track editor mode off for a full-screen track, and back on (PREF-5)', () => {
     render(<App />)
-    expect(screen.getByTestId('sequence')).toBeInTheDocument()
-    fireEvent.click(screen.getByRole('tab', { name: 'Track' }))
-    expect(screen.queryByTestId('sequence')).not.toBeInTheDocument()
-    expect(screen.getByRole('radio', { name: 'ft · mph' })).toBeInTheDocument()
-    fireEvent.click(screen.getByRole('button', { name: 'Close pane' }))
-    expect(screen.queryByRole('tabpanel')).not.toBeInTheDocument()
-    expect(useUiStore.getState().paneOpen).toBe(false)
-    // Tapping a tab reopens the pane on that tab.
-    fireEvent.click(screen.getByRole('tab', { name: 'Elements' }))
-    expect(screen.getByTestId('sequence')).toBeInTheDocument()
+    expect(screen.getByRole('complementary', { name: 'Track editor' })).toBeInTheDocument()
+    fireEvent.click(screen.getByRole('button', { name: 'Menu' }))
+    fireEvent.click(screen.getByRole('menuitemcheckbox', { name: 'Track editor' }))
+    // Off: no pane, no gear and no selection on the map.
+    expect(useUiStore.getState().editorOn).toBe(false)
+    expect(screen.queryByRole('complementary', { name: 'Track editor' })).not.toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: 'Track settings' })).not.toBeInTheDocument()
+    expect(screen.queryByTestId('selected-element')).not.toBeInTheDocument()
+    fireEvent.click(screen.getByRole('menuitemcheckbox', { name: 'Track editor' }))
+    expect(screen.getByRole('button', { name: 'Track settings' })).toBeInTheDocument()
   })
 
   it('moves the selected element from the attributes pane (TRK-1)', () => {

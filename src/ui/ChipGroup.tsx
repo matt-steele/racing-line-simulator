@@ -3,7 +3,6 @@
  *
  * @module ui/ChipGroup
  */
-import type { ReactNode } from 'react'
 import type { ControlProps } from './contract'
 
 /** One chip. */
@@ -16,8 +15,6 @@ export interface Chip {
   readonly value: number
   /** Small secondary text, for example the width in the chosen units. */
   readonly detail: string
-  /** Optional icon shown before the label, for example a car or kart. */
-  readonly icon?: ReactNode
 }
 
 /** Extra props for the chip group. */
@@ -37,12 +34,11 @@ export interface ChipGroupExtra {
  * @returns The chips.
  */
 export function ChipGroup({ value, onChange, label, chips }: ControlProps<number> & ChipGroupExtra) {
-  // One wrapping row; each chip carries its own icon instead of a group heading.
+  // One wrapping row of chips.
   return (
     <div className="chip-group chip-row" role="group" aria-label={label}>
       {chips.map((chip) => (
         <button key={chip.id} type="button" aria-pressed={Math.abs(chip.value - value) < 1e-9} className="chip" onClick={() => onChange(chip.value)}>
-          {chip.icon}
           <span>{chip.label}</span> <small>{chip.detail}</small>
         </button>
       ))}

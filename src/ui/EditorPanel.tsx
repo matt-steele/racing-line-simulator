@@ -1,33 +1,30 @@
 /**
- * The editor panel: toolbar plus the open sub-menu (PREF-5).
+ * The editor panel shown in track editor mode: the element browser pinned on
+ * top, with the selected element's attributes scrolling underneath (PREF-5, PREF-6).
  *
  * @module ui/EditorPanel
  */
 import type { TrackGeometry } from '@core/geometry'
-import { useUiStore } from '@state'
-import { ElementsPane } from './ElementsPane'
-import { MenuBar } from './MenuBar'
-import { TrackPane } from './TrackPane'
+import { ElementEditor } from './ElementEditor'
+import { SequencePanel } from './SequencePanel'
 
 /**
  * The editor panel.
  *
- * @param props - Current geometry, passed to the Elements pane.
+ * @param props - Current geometry, for each element's built length.
  * @param props.geometry - The track geometry.
- * @returns The toolbar and, when the pane is open, the chosen sub-menu.
+ * @returns The pinned browser and the scrolling attributes.
  */
 export function EditorPanel({ geometry }: { geometry: TrackGeometry }) {
-  // Only one sub-menu shows at a time; a closed pane shows just the toolbar.
-  const tab = useUiStore((s) => s.tab)
-  const paneOpen = useUiStore((s) => s.paneOpen)
+  // Two stacked areas: only the lower one scrolls.
   return (
-    <aside className="panel">
-      <MenuBar />
-      {paneOpen && (
-        <div id="editor-pane" className="pane" role="tabpanel" aria-labelledby={`tab-${tab}`}>
-          {tab === 'track' ? <TrackPane /> : <ElementsPane geometry={geometry} />}
-        </div>
-      )}
+    <aside className="panel" aria-label="Track editor">
+      <div className="pane-pinned">
+        <SequencePanel geometry={geometry} />
+      </div>
+      <div className="pane-scroll">
+        <ElementEditor />
+      </div>
     </aside>
   )
 }

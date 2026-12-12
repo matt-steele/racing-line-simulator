@@ -1,27 +1,24 @@
 /**
  * Track-wide width: one slider and one-tap presets that set every element at
- * once (TRK-2). Each preset shows a car or kart icon.
+ * once (TRK-2). Preset titles say whether they are auto or kart circuits.
  *
  * @module ui/GlobalWidthField
  */
-import { WIDTH_LIMITS, WIDTH_PRESET_GROUPS } from '@core/geometry'
+import { WIDTH_LIMITS, WIDTH_PRESETS } from '@core/geometry'
 import { formatLength, fromDisplayLength, lengthUnit, toDisplayLength, type DisplayUnits } from '@render'
 import { useScenarioStore } from '@state'
 import { ChipGroup, type Chip } from './ChipGroup'
 import { SliderControl } from './SliderControl'
-import { VehicleIcon } from './VehicleIcon'
 
 /**
- * Every width preset as a chip with its vehicle icon, labelled in the chosen units.
+ * Every width preset as a chip, with its width in the chosen units.
  *
  * @param units - Display units.
- * @returns The chips, car presets first.
+ * @returns The chips, widest first.
  */
 function presetChips(units: DisplayUnits): Chip[] {
-  // Flatten the groups; the icon replaces the old group heading.
-  return WIDTH_PRESET_GROUPS.flatMap((group) =>
-    group.presets.map((p) => ({ id: p.id, label: p.label, value: p.widthM, detail: formatLength(p.widthM, units), icon: <VehicleIcon vehicle={group.vehicle} /> })),
-  )
+  // One flat list; the title already says auto or kart.
+  return WIDTH_PRESETS.map((p) => ({ id: p.id, label: p.label, value: p.widthM, detail: formatLength(p.widthM, units) }))
 }
 
 /**
