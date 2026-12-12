@@ -4,3 +4,4 @@
  * @module core/line
  */
 export type * from './contract'
+export { widestArcLine } from './generator'
