@@ -9,6 +9,7 @@ import { computeBounds } from './edges'
 import { buildElementTable, type ElementTable } from './element-table'
 import { elementCornerFeatures } from './features'
 import { resampleTrack, type PlacedTable } from './sampler'
+import { blendWidthJoins } from './width-blend'
 import type { TrackSpec } from './spec'
 
 /** Spacing of the output samples, in metres. */
@@ -36,15 +37,14 @@ function poseAt(table: ElementTable, index: number): Pose {
  * @returns The track geometry.
  */
 function computeGeometry(spec: TrackSpec): TrackGeometry {
-  // Step 1: place each element where the previous one ended, carrying heading and width across the join.
+  // Step 1: place each element where the previous one ended, carrying heading across the join.
   const placed: PlacedTable[] = []
   const elements: ElementGeometry[] = []
   const corners: CornerFeature[] = []
   let start = ORIGIN
   let startS = 0
-  let previousHalfWidth: number | undefined
   spec.elements.forEach((element, index) => {
-    const table = buildElementTable(element, start, previousHalfWidth)
+    const table = buildElementTable(element, start)
     const end = poseAt(table, table.steps)
     placed.push({ table, startS })
     elements.push({ index, id: element.id, kind: element.kind, startS, lengthM: table.lengthM, start, end })
@@ -52,9 +52,9 @@ function computeGeometry(spec: TrackSpec): TrackGeometry {
     // Step 2: the next element starts exactly at this one's end.
     start = end
     startS += table.lengthM
-    previousHalfWidth = table.halfWidth[table.steps]
   })
-  // Step 3: resample evenly and measure the bounds.
+  // Step 3: fade width changes across joins, then resample evenly and measure the bounds.
+  blendWidthJoins(placed)
   const { samples, stepM } = resampleTrack(placed, SAMPLE_STEP_M)
   return { samples, sampleStepM: stepM, elements, corners, totalLengthM: startS, bounds: computeBounds(samples) }
 }

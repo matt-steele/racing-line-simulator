@@ -57,13 +57,23 @@ export function describeGeometryContract(builder: TrackGeometryBuilder): void {
             const b = g.samples[k]!
             expect(Math.hypot(b.x - a.x, b.y - a.y)).toBeLessThanOrEqual(g.sampleStepM * 1.0001)
             expect(Math.abs(b.heading - a.heading)).toBeLessThanOrEqual(maxCurvature * g.sampleStepM * 1.01 + 1e-12)
-            // Width changes blend in over up to 10 m, so on elements that long the edge never jumps.
-            const long = g.elements[b.elementIndex]!.lengthM >= 10
-            expect(long ? Math.abs(b.halfWidthM - a.halfWidthM) : 0).toBeLessThan(1)
+            // Width changes fade in over 10 m even across short elements, so the edge never jumps.
+            expect(Math.abs(b.halfWidthM - a.halfWidthM)).toBeLessThan(0.6)
           }
         }),
         { numRuns: 40 },
       )
+    })
+
+    it('a width change fades in and stays between the two widths (TRK-2)', () => {
+      const g = build({ elements: [straight('a', { widthM: 6 }), corner('b', { widthM: 12, turnDeg: 0 }), straight('c', { widthM: 12 })] })
+      const halves = g.samples.map((p) => p.halfWidthM)
+      expect(Math.min(...halves)).toBeGreaterThanOrEqual(3 - 1e-9)
+      expect(Math.max(...halves)).toBeLessThanOrEqual(6 + 1e-9)
+      // The 2 m element is too short for the whole fade, so it carries on into the next straight.
+      const firstOfC = g.samples.find((p) => p.elementIndex === 2)!
+      expect(firstOfC.halfWidthM).toBeLessThan(6)
+      expect(g.samples[g.samples.length - 1]!.halfWidthM).toBeCloseTo(6, 9)
     })
 
     it('total heading change equals the sum of corner turns', () => {

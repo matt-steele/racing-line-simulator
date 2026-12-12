@@ -11,7 +11,7 @@
 import type { Meters } from '@core/units'
 import type { Pose } from './contract'
 import { effectiveLengthM } from './defaults'
-import { curvatureShape, smootherstep, widthMultiplier, type CurvatureShape } from './shapes'
+import { curvatureShape, widthMultiplier, type CurvatureShape } from './shapes'
 import type { TrackElementSpec } from './spec'
 import { clampWidth } from './width'
 
@@ -33,11 +33,11 @@ export interface ElementTable {
   readonly halfWidth: Float64Array
 }
 
+/** A narrowing or widening profile never completes in less than this distance, in metres. */
+const PROFILE_MIN_M = 10
+
 /** Target spacing of the fine table, in metres. */
 const FINE_STEP_M = 0.02
-
-/** Distance over which a width change from the previous element is blended in, in metres. */
-const WIDTH_BLEND_M = 10
 
 /**
  * Fills headings and curvature for a corner or straight, normalized to the exact total turn.
@@ -97,23 +97,23 @@ function fillPositions(table: ElementTable): void {
 }
 
 /**
- * Fills half widths, blending in from the previous element's end width so edges stay continuous (TRK-1).
+ * Fills the element's own half widths (its set width and width profile).
+ * Joins between elements of different widths are blended afterwards across
+ * the whole track by `blendWidthJoins`.
  *
  * @param spec - The element.
  * @param table - Table to fill.
- * @param previousHalfWidth - Half width where the previous element ended, or undefined for the first element.
  */
-function fillWidths(spec: TrackElementSpec, table: ElementTable, previousHalfWidth: Meters | undefined): void {
-  // Step 1: the element's own width along its length (only corners have a profile).
+function fillWidths(spec: TrackElementSpec, table: ElementTable): void {
+  // Step 1: only corners have a width profile; everything else keeps its set width.
   const { steps, lengthM, halfWidth } = table
   const profile = spec.kind === 'corner' ? spec.widthProfile : 'constant'
-  const own = (u: number) => clampWidth(spec.widthM * widthMultiplier(profile, u)) / 2
-  // Step 2: fade any jump from the previous element's end width over the blend distance.
-  const jump = previousHalfWidth === undefined ? 0 : previousHalfWidth - own(0)
-  const blend = Math.min(WIDTH_BLEND_M, lengthM)
+  // Step 2: the profile runs over at least PROFILE_MIN_M, so a very short corner cannot
+  // pinch the track abruptly; any unfinished change is faded by the join blend.
+  const span = Math.max(lengthM, PROFILE_MIN_M)
   for (let i = 0; i <= steps; i++) {
-    const u = i / steps
-    halfWidth[i] = own(u) + jump * (1 - smootherstep((u * lengthM) / blend))
+    const u = ((i / steps) * lengthM) / span
+    halfWidth[i] = clampWidth(spec.widthM * widthMultiplier(profile, u)) / 2
   }
 }
 
@@ -122,10 +122,9 @@ function fillWidths(spec: TrackElementSpec, table: ElementTable, previousHalfWid
  *
  * @param spec - The element.
  * @param start - Pose where the element starts (the previous element's end).
- * @param previousHalfWidth - Half width where the previous element ended, or undefined for the first.
  * @returns The filled table.
  */
-export function buildElementTable(spec: TrackElementSpec, start: Pose, previousHalfWidth: Meters | undefined): ElementTable {
+export function buildElementTable(spec: TrackElementSpec, start: Pose): ElementTable {
   // Step 1: size the table from the element's length.
   const lengthM = effectiveLengthM(spec)
   const steps = Math.max(200, Math.ceil(lengthM / FINE_STEP_M))
@@ -140,6 +139,6 @@ export function buildElementTable(spec: TrackElementSpec, start: Pose, previousH
   if (shape.signed) fillChicaneTurn(shape, table)
   else fillNormalizedTurn(shape, table)
   fillPositions(table)
-  fillWidths(spec, table, previousHalfWidth)
+  fillWidths(spec, table)
   return table
 }
