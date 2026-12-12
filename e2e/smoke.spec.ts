@@ -41,22 +41,41 @@ test('shows the starting track and its widest-arc line', async ({ page }) => {
   await expect(page.getByTestId('handle-c0-apex-0')).toBeAttached()
 })
 
-test('adds, reorders and removes elements, keeping at least two (TRK-1)', async ({ page }) => {
+test('adds, reorders and removes elements, keeping at least two (TRK-1, PREF-6)', async ({ page }) => {
   const cards = page.getByTestId('sequence').getByRole('listitem')
   await page.getByRole('button', { name: '+ Chicane' }).click()
   await expect(cards).toHaveCount(4)
   // A chicane adds two apex handles.
   await expect(page.getByTestId('handle-c1-apex-0')).toBeAttached()
   await expect(page.getByTestId('handle-c2-apex-0')).toBeAttached()
-  await page.getByRole('button', { name: 'Move earlier' }).click()
+  await page.getByRole('button', { name: /Move earlier/ }).click()
   await expect(cards.nth(1)).toContainText('Chicane')
-  // Remove until only two are left; then remove is disabled.
-  await page.getByRole('button', { name: 'Remove element' }).click()
-  await cards.first().click()
-  await page.getByRole('button', { name: 'Remove element' }).click()
+  // Remove with the red X on each card until two are left; then the X is disabled.
+  await page.getByRole('button', { name: 'Remove element 4' }).click()
+  await page.getByRole('button', { name: 'Remove element 1' }).click()
   await expect(cards).toHaveCount(2)
-  await cards.first().click()
-  await expect(page.getByRole('button', { name: 'Remove element' })).toBeDisabled()
+  await expect(page.getByRole('button', { name: 'Remove element 1' })).toBeDisabled()
+})
+
+test('swiping the element strip selects the card in the middle (PREF-6)', async ({ page }) => {
+  const strip = page.getByTestId('sequence')
+  await expect(strip.getByRole('button', { name: /Corner/ })).toHaveAttribute('aria-pressed', 'true')
+  // Scroll the strip fully to the left: the first card snaps to the middle and is selected.
+  await strip.evaluate((el) => el.scrollTo({ left: 0 }))
+  await expect(strip.getByRole('button', { name: /Straight/ }).first()).toHaveAttribute('aria-pressed', 'true')
+})
+
+test('the toolbar switches sub-menus and closes the pane for a full-screen track (PREF-5)', async ({ page }) => {
+  await page.waitForTimeout(300)
+  const before = (await page.getByTestId('track-svg').boundingBox())!
+  await page.getByRole('button', { name: 'Close pane' }).click()
+  await expect(page.getByRole('tabpanel')).toHaveCount(0)
+  await expect.poll(async () => (await page.getByTestId('track-svg').boundingBox())!.height * (await page.getByTestId('track-svg').boundingBox())!.width).toBeGreaterThan(before.height * before.width * 1.2)
+  // The layout survives a reload.
+  await page.reload()
+  await expect(page.getByRole('button', { name: 'Open pane' })).toBeVisible()
+  await page.getByRole('tab', { name: 'Track' }).click()
+  await expect(page.getByRole('radio', { name: 'ft · mph' })).toBeVisible()
 })
 
 test('corner attributes redraw the track (TRK-4)', async ({ page }) => {
@@ -70,7 +89,9 @@ test('corner attributes redraw the track (TRK-4)', async ({ page }) => {
 test('switches between metric and imperial (PREF-1)', async ({ page }) => {
   const widthReadout = page.locator('label', { hasText: 'Track width' }).locator('output')
   await expect(widthReadout).toHaveText('8.0 m')
+  await page.getByRole('tab', { name: 'Track' }).click()
   await page.getByRole('radio', { name: 'ft · mph' }).click()
+  await page.getByRole('tab', { name: 'Elements' }).click()
   await expect(widthReadout).toHaveText('26 ft')
   await expect(page.getByTestId('scale-label')).toContainText('ft')
 })

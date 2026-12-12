@@ -5,6 +5,7 @@
  */
 export type { Control, ControlProps } from './contract'
 export { ChipGroup } from './ChipGroup'
+export { EditorPanel } from './EditorPanel'
 export { ElementEditor } from './ElementEditor'
 export { SegmentedControl } from './SegmentedControl'
 export { SequencePanel } from './SequencePanel'
