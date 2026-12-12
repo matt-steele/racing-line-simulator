@@ -12,6 +12,8 @@ export default defineConfig({
     __BUILD_BRANCH__: JSON.stringify(branch),
     __BUILD_COMMIT__: JSON.stringify(commit),
   },
+  // Resolves the @core/*, @render, @ui and @state aliases from tsconfig.app.json.
+  resolve: { tsconfigPaths: true },
   plugins: [
     react(),
     // Caches the app on first visit so it keeps working offline trackside (NFR-7).

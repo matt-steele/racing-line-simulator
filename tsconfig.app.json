@@ -20,7 +20,17 @@
     "noUnusedLocals": true,
     "noUnusedParameters": true,
     "erasableSyntaxOnly": true,
-    "noFallthroughCasesInSwitch": true
+    "noFallthroughCasesInSwitch": true,
+    "strict": true,
+    "noUncheckedIndexedAccess": true,
+
+    /* Category entry points (NFR-12). Import a category only through its alias. */
+    "paths": {
+      "@core/*": ["./src/core/*"],
+      "@render": ["./src/render"],
+      "@ui": ["./src/ui"],
+      "@state": ["./src/state"]
+    }
   },
   "include": ["src"]
 }

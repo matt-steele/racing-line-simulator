@@ -1,0 +1,89 @@
+/**
+ * Serializable description of a track: the sequence of elements the user builds (TRK-1 to TRK-5).
+ *
+ * This is the input to the geometry component and part of the saved scenario,
+ * so it holds only plain data: no functions, classes or derived values.
+ *
+ * @module core/geometry/spec
+ */
+import type { Meters } from '@core/units'
+
+/** Which way a corner turns. */
+export type TurnDirection = 'left' | 'right'
+
+/** Rough corner speed, which sets its default radius (TRK-4). */
+export type SpeedClass = 'hairpin' | 'medium' | 'fast'
+
+/** How the radius changes through a corner (TRK-4). "decreasing" tightens toward the exit. */
+export type RadiusProgression = 'constant' | 'decreasing' | 'increasing'
+
+/** How the track width changes through a corner (TRK-4). */
+export type WidthProfile = 'constant' | 'narrowing' | 'widening'
+
+/** Single-apex or double-apex corner (TRK-4, LINE-4). */
+export type ApexType = 'single' | 'multi'
+
+/** Order of the two corners in a chicane (TRK-5). */
+export type ChicaneDirection = 'left-right' | 'right-left'
+
+/** How tight a chicane is (TRK-5). Tighter means more lateral offset in less distance. */
+export type ChicaneRestriction = 'open' | 'medium' | 'tight'
+
+/** Fields shared by every element. */
+interface ElementSpecBase {
+  /** Stable id, unique within the track, used for React keys, handles and undo. */
+  readonly id: string
+  /** Track width in metres, 5 to 20 (TRK-2). */
+  readonly widthM: Meters
+  /**
+   * Length along the centreline in metres, set by the length slider (TRK-3).
+   * Leave undefined to use the dynamic default from width and attributes.
+   */
+  readonly lengthM?: Meters
+}
+
+/** A straight piece of track. */
+export interface StraightSpec extends ElementSpecBase {
+  /** Discriminator. */
+  readonly kind: 'straight'
+}
+
+/** A single corner (TRK-4). */
+export interface CornerSpec extends ElementSpecBase {
+  /** Discriminator. */
+  readonly kind: 'corner'
+  /** Which way it turns. */
+  readonly direction: TurnDirection
+  /** Speed class, which sets the default radius. */
+  readonly speedClass: SpeedClass
+  /** Degrees of turn, 0 to 180. */
+  readonly turnDeg: number
+  /** How the radius changes from entry to exit. */
+  readonly radiusProgression: RadiusProgression
+  /** How the width changes from entry to exit. */
+  readonly widthProfile: WidthProfile
+  /** One apex or two. */
+  readonly apexType: ApexType
+}
+
+/** Two short corners in opposite directions with two apexes (TRK-5). */
+export interface ChicaneSpec extends ElementSpecBase {
+  /** Discriminator. */
+  readonly kind: 'chicane'
+  /** Order of the two corners. */
+  readonly direction: ChicaneDirection
+  /** How tight it is. */
+  readonly restriction: ChicaneRestriction
+}
+
+/** Any track element. */
+export type TrackElementSpec = StraightSpec | CornerSpec | ChicaneSpec
+
+/** The kind of a track element. */
+export type TrackElementKind = TrackElementSpec['kind']
+
+/** A whole track: two or more elements joined end to end (TRK-1). */
+export interface TrackSpec {
+  /** Elements in driving order. */
+  readonly elements: readonly TrackElementSpec[]
+}
