@@ -3,13 +3,12 @@
  *
  * @module core/line/generator
  */
-import { offsetPoint, type TrackGeometry } from '@core/geometry'
+import { offsetPoint, type TrackGeometry, trackAt } from '@core/geometry'
 import type { Meters } from '@core/units'
 import type { LineGenerator, LineHandle, LineInput, RacingLine } from './contract'
 import { defaultControlPoints, type ControlPoint } from './control-points'
 import { sampleLine, type LineRows } from './line-sampler'
 import { sideAt, usableHalfWidth } from './offset-profile'
-import { trackAt } from './track-lookup'
 import { usableEnvelope } from './usable-envelope'
 
 /** Spacing of the B-spline control points along the centreline, in metres. */

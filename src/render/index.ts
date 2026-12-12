@@ -4,3 +4,5 @@
  * @module render
  */
 export type { Layer, LayerProps } from './contract'
+export { TrackView, type TrackViewProps } from './TrackView'
+export { formatLength, formatSpeed, fromDisplayLength, lengthUnit, toDisplayLength, type DisplayUnits } from './units'

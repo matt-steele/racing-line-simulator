@@ -1,9 +1,9 @@
 /**
  * Reads track geometry at any centreline distance by interpolating its even samples.
  *
- * @module core/line/track-lookup
+ * @module core/geometry/lookup
  */
-import type { TrackGeometry, TrackSample } from '@core/geometry'
+import type { TrackGeometry, TrackSample } from './contract'
 import type { Meters } from '@core/units'
 
 /**
