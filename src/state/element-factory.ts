@@ -3,7 +3,7 @@
  *
  * @module state/element-factory
  */
-import type { TrackElementKind, TrackElementSpec } from '@core/geometry'
+import { DEFAULT_TIGHTNESS, type TrackElementKind, type TrackElementSpec } from '@core/geometry'
 
 /**
  * Makes a new element of a kind.
@@ -21,10 +21,10 @@ export function createElement(kind: TrackElementKind, id: string, widthM: number
       kind,
       widthM,
       direction: 'right',
-      speedClass: 'medium',
+      tightness: DEFAULT_TIGHTNESS,
       turnDeg: 90,
-      radiusProgression: 'constant',
-      widthProfile: 'constant',
+      radiusChange: 0,
+      widthChange: 0,
       apexType: 'single',
     }
   }

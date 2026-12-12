@@ -107,13 +107,13 @@ function fillPositions(table: ElementTable): void {
 function fillWidths(spec: TrackElementSpec, table: ElementTable): void {
   // Step 1: only corners have a width profile; everything else keeps its set width.
   const { steps, lengthM, halfWidth } = table
-  const profile = spec.kind === 'corner' ? spec.widthProfile : 'constant'
+  const change = spec.kind === 'corner' ? spec.widthChange : 0
   // Step 2: the profile runs over at least PROFILE_MIN_M, so a very short corner cannot
   // pinch the track abruptly; any unfinished change is faded by the join blend.
   const span = Math.max(lengthM, PROFILE_MIN_M)
   for (let i = 0; i <= steps; i++) {
     const u = ((i / steps) * lengthM) / span
-    halfWidth[i] = clampWidth(spec.widthM * widthMultiplier(profile, u)) / 2
+    halfWidth[i] = clampWidth(spec.widthM * widthMultiplier(change, u)) / 2
   }
 }
 

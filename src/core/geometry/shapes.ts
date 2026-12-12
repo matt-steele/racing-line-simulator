@@ -9,7 +9,7 @@
  */
 import { degToRad, type Radians } from '@core/units'
 import { chicaneTurnAngle } from './defaults'
-import type { ApexType, CornerSpec, RadiusProgression, TrackElementSpec, WidthProfile } from './spec'
+import type { ApexType, CornerSpec, TrackElementSpec } from './spec'
 
 /** How curvature is spread over an element, plus the total heading change it must add up to. */
 export interface CurvatureShape {
@@ -27,18 +27,32 @@ export interface CurvatureShape {
   readonly lobeTurn: Radians
 }
 
+/** Largest size of a radius or width change, as a fraction either way of the constant value. */
+const MAX_CHANGE = 1
+
 /**
- * Curvature weight for a radius progression (TRK-4). Each averages to 1 over 0..1.
+ * Keeps a slider value inside -1..1, treating anything that is not a number as 0 (constant).
  *
- * @param progression - Constant, decreasing (tightening) or increasing (opening) radius.
- * @param u - Position through the corner, 0 to 1.
- * @returns Relative curvature.
+ * @param value - Raw slider value.
+ * @returns The value clamped to -1..1.
  */
-function progressionWeight(progression: RadiusProgression, u: number): number {
-  // Decreasing radius means curvature grows toward the exit, and the reverse.
-  if (progression === 'decreasing') return 0.5 + u
-  if (progression === 'increasing') return 1.5 - u
-  return 1
+export function clampChange(value: number): number {
+  // NaN or undefined from old data means "constant".
+  if (!Number.isFinite(value)) return 0
+  return Math.min(MAX_CHANGE, Math.max(-MAX_CHANGE, value))
+}
+
+/**
+ * Curvature weight for a radius change (TRK-4). Averages to 1 over 0..1 for every setting.
+ *
+ * @param change - -1 fully decreasing (tightening), 0 constant, 1 fully increasing (opening).
+ * @param u - Position through the corner, 0 to 1.
+ * @returns Relative curvature, between 0.5 and 1.5.
+ */
+function radiusChangeWeight(change: number, u: number): number {
+  // A decreasing radius means curvature grows toward the exit; an increasing one the reverse.
+  // At -1 this is 0.5 + u, at 1 it is 1.5 - u, and in between it blends linearly.
+  return 1 + clampChange(change) * (0.5 - u)
 }
 
 /**
@@ -64,7 +78,7 @@ function cornerShape(spec: CornerSpec): CurvatureShape {
   const sign = spec.direction === 'left' ? 1 : -1
   return {
     totalTurn: sign * degToRad(Math.min(180, Math.max(0, spec.turnDeg))),
-    weight: (u) => progressionWeight(spec.radiusProgression, u) * apexWeight(spec.apexType, u),
+    weight: (u) => radiusChangeWeight(spec.radiusChange, u) * apexWeight(spec.apexType, u),
     signed: false,
     lobeTurn: 0,
   }
@@ -97,17 +111,28 @@ export function smootherstep(t: number): number {
   return x * x * x * (x * (x * 6 - 15) + 10)
 }
 
+/** Width change at the exit for a full narrows (-1) or widens (1) setting, as a fraction of the set width. */
+export const MAX_WIDTH_CHANGE = 0.3
+
 /**
- * Width multiplier through a corner for its width profile (TRK-4).
+ * Width multiplier through a corner for its width change (TRK-4).
  *
- * @param profile - Constant, narrowing or widening.
+ * @param change - -1 narrows, 0 constant, 1 widens, or anything in between.
  * @param u - Position through the element, 0 to 1.
- * @returns Multiplier on the element's set width.
+ * @returns Multiplier on the element's set width: 0.7 to 1.3 at the exit.
  */
-export function widthMultiplier(profile: WidthProfile, u: number): number {
-  // Narrowing ends at 70% of the set width, widening at 130%.
-  const eased = smootherstep(u)
-  if (profile === 'narrowing') return 1 - 0.3 * eased
-  if (profile === 'widening') return 1 + 0.3 * eased
-  return 1
+export function widthMultiplier(change: number, u: number): number {
+  // Ease from the set width at the entry to the changed width at the exit.
+  return 1 + MAX_WIDTH_CHANGE * clampChange(change) * smootherstep(u)
+}
+
+/**
+ * Width multiplier at a corner's exit for its width change (TRK-4, TRK-8).
+ *
+ * @param change - -1 narrows, 0 constant, 1 widens.
+ * @returns The exit width as a multiple of the set width.
+ */
+export function exitWidthMultiplier(change: number): number {
+  // The width profile has fully eased in by the exit.
+  return widthMultiplier(change, 1)
 }

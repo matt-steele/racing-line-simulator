@@ -31,7 +31,7 @@ export function ElementEditor() {
       <h2 className="editor-title">
         <ElementIcon spec={spec} /> {KIND_LABELS[spec.kind]} <span className="editor-index">#{index + 1}</span>
       </h2>
-      {spec.kind === 'corner' && <CornerFields spec={spec} onPatch={onPatch} />}
+      {spec.kind === 'corner' && <CornerFields spec={spec} units={units} onPatch={onPatch} />}
       {spec.kind === 'chicane' && <ChicaneFields spec={spec} onPatch={onPatch} />}
       <WidthField spec={spec} units={units} onPatch={onPatch} />
       <LengthField spec={spec} units={units} onPatch={onPatch} />

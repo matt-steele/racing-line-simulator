@@ -11,10 +11,10 @@ export const corner = (id: string, extra: Partial<CornerSpec> = {}): CornerSpec 
   kind: 'corner',
   widthM: 8,
   direction: 'left',
-  speedClass: 'medium',
+  tightness: 0.5,
   turnDeg: 90,
-  radiusProgression: 'constant',
-  widthProfile: 'constant',
+  radiusChange: 0,
+  widthChange: 0,
   apexType: 'single',
   ...extra,
 })
@@ -50,10 +50,10 @@ const cornerArb = fc
   .record({
     widthM: width,
     direction: fc.constantFrom('left', 'right'),
-    speedClass: fc.constantFrom('hairpin', 'medium', 'fast'),
+    tightness: fc.double({ min: 0, max: 1, noNaN: true }),
     turnDeg: fc.double({ min: 0, max: 180, noNaN: true }),
-    radiusProgression: fc.constantFrom('constant', 'decreasing', 'increasing'),
-    widthProfile: fc.constantFrom('constant', 'narrowing', 'widening'),
+    radiusChange: fc.double({ min: -1, max: 1, noNaN: true }),
+    widthChange: fc.double({ min: -1, max: 1, noNaN: true }),
     apexType: fc.constantFrom('single', 'multi'),
   })
   .map((rest): CornerSpec => ({ id: '', kind: 'corner', ...rest }))

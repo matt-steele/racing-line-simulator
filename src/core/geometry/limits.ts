@@ -10,7 +10,7 @@
  */
 import type { Meters } from '@core/units'
 import { defaultLengthM, MIN_ELEMENT_LENGTH_M } from './defaults'
-import { curvatureShape } from './shapes'
+import { curvatureShape, exitWidthMultiplier } from './shapes'
 import type { TrackElementSpec } from './spec'
 import { clampWidth } from './width'
 
@@ -46,8 +46,8 @@ function peakToMean(weight: (u: number) => number): number {
  * @returns Minimum length in metres.
  */
 export function minimumLengthM(spec: TrackElementSpec): Meters {
-  // Step 1: widest half width the element reaches (a widening corner grows to 130%).
-  const growth = spec.kind === 'corner' && spec.widthProfile === 'widening' ? 1.3 : 1
+  // Step 1: widest half width the element reaches (a fully widening corner grows to 130%).
+  const growth = spec.kind === 'corner' ? Math.max(1, exitWidthMultiplier(spec.widthChange)) : 1
   const halfWidth = clampWidth(spec.widthM * growth) / 2
   const minRadius = MIN_RADIUS_IN_HALF_WIDTHS * halfWidth
   // Step 2: total turn spread over the length, sharpened by the shape's peak.
