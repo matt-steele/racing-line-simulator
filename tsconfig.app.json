@@ -31,7 +31,8 @@
       "@render": ["./src/render"],
       "@ui": ["./src/ui"],
       "@state": ["./src/state"],
-      "@presets/*": ["./presets/*"]
+      "@presets/*": ["./presets/*"],
+      "@test/*": ["./src/test/*"]
     }
   },
   "include": ["src", "presets/*.json"]

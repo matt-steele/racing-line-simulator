@@ -5,7 +5,7 @@
   "categories": {
     "correctness": "error"
   },
-  "ignorePatterns": ["dist", "coverage", "playwright-report", "test-results", "node_modules"],
+  "ignorePatterns": ["dist", "api-docs", "coverage", "playwright-report", "test-results", "node_modules"],
   "rules": {
     "react/rules-of-hooks": "error",
     "react/only-export-components": ["warn", { "allowConstantExport": true }],
@@ -24,7 +24,7 @@
       {
         "patterns": [
           { "group": ["../*", "../**"], "message": "Import other folders through their alias (@core/<category>, @render, @ui, @state), not a relative path." },
-          { "group": ["@core/*/*"], "message": "Import a category through its entry point, for example @core/geometry, not its internal files (NFR-12)." }
+          { "group": ["@core/*/*", "!@core/*/*.suite"], "message": "Import a category through its entry point, for example @core/geometry, not its internal files (NFR-12). Contract suites (*.suite) are the exception." }
         ]
       }
     ],
@@ -37,11 +37,20 @@
         "require": {
           "FunctionDeclaration": true,
           "FunctionExpression": true,
-          "ArrowFunctionExpression": true,
+          "ArrowFunctionExpression": false,
           "MethodDefinition": true,
           "ClassDeclaration": true
         },
-        "contexts": ["TSInterfaceDeclaration", "TSTypeAliasDeclaration", "TSMethodSignature", "TSPropertySignature"],
+        // Named arrow functions at module level are documented like any function. Small inline
+        // lambdas inside a function are covered by that function's step-by-step comments.
+        "contexts": [
+          "Program > VariableDeclaration > VariableDeclarator > ArrowFunctionExpression",
+          "ExportNamedDeclaration > VariableDeclaration > VariableDeclarator > ArrowFunctionExpression",
+          "TSInterfaceDeclaration",
+          "TSTypeAliasDeclaration",
+          "TSInterfaceBody > TSMethodSignature",
+          "TSInterfaceBody > TSPropertySignature"
+        ],
         "checkConstructors": false
       }
     ],
@@ -68,7 +77,7 @@
             ],
             "patterns": [
               { "group": ["../*", "../**"], "message": "Import other folders through their alias, not a relative path." },
-              { "group": ["@core/*/*"], "message": "Import a category through its entry point (NFR-12)." },
+              { "group": ["@core/*/*", "!@core/*/*.suite"], "message": "Import a category through its entry point (NFR-12). Contract suites (*.suite) are the exception." },
               { "group": ["react/*", "react-dom/*", "@testing-library/*"], "message": "The physics core must not import UI code (NFR-10)." }
             ]
           }
