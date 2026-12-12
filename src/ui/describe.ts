@@ -1,5 +1,5 @@
 /**
- * Short, friendly descriptions of track elements for the sequence strip and editor.
+ * Short, friendly descriptions of track elements for the editor.
  *
  * @module ui/describe
  */
@@ -10,19 +10,6 @@ export const KIND_LABELS: Readonly<Record<TrackElementSpec['kind'], string>> = {
   straight: 'Straight',
   corner: 'Corner',
   chicane: 'Chicane',
-}
-
-/**
- * One-line summary of an element's shape, for example "90° right, medium".
- *
- * @param spec - The element.
- * @returns The summary; straights have an empty summary.
- */
-export function describeShape(spec: TrackElementSpec): string {
-  // Corners: angle, direction and corner speed. Chicanes: order and restriction.
-  if (spec.kind === 'corner') return `${Math.round(spec.turnDeg)}° ${spec.direction}, ${speedLabel(spec.tightness).toLowerCase()}`
-  if (spec.kind === 'chicane') return `${spec.direction}, ${spec.restriction}`
-  return ''
 }
 
 /**

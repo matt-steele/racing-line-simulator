@@ -15,7 +15,7 @@ import { SelectionLayer } from './SelectionLayer'
 import { TrackSurfaceLayer } from './TrackSurfaceLayer'
 import type { DisplayUnits } from './units'
 import { usePanZoom } from './use-pan-zoom'
-import { svgTransform } from './view-transform'
+import { svgTransform, type ViewTransform } from './view-transform'
 
 /** Props for the track view. */
 export interface TrackViewProps {
@@ -29,8 +29,8 @@ export interface TrackViewProps {
   readonly units: DisplayUnits
   /** Called with an element index when the user taps it, or -1 when they tap off the track. */
   readonly onSelect: (index: number) => void
-  /** Extra controls drawn over the map, for example the track settings gear. */
-  readonly overlay?: ReactNode
+  /** Extra controls drawn over the map, given the current view so they can follow the track. */
+  readonly overlay?: (view: ViewTransform) => ReactNode
 }
 
 /** A pointer that moves less than this between down and up counts as a tap, in pixels. */
@@ -98,7 +98,7 @@ export function TrackView({ geometry, line, selectedIndex, units, onSelect, over
         ⤢
       </button>
       <ScaleBar pxPerMeter={px} units={units} />
-      {overlay}
+      {overlay?.(view)}
     </div>
   )
 }

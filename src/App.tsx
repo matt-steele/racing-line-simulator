@@ -6,7 +6,7 @@
  */
 import { TrackView } from '@render'
 import { useDefaultLine, useScenarioStore, useTrackGeometry, useUiStore } from '@state'
-import { AppMenu, EditorPanel, TrackSettings } from '@ui'
+import { AppMenu, EditorPanel, MapEditControls, TrackSettings } from '@ui'
 
 /**
  * Root component of the app.
@@ -37,8 +37,22 @@ function App() {
         <AppMenu />
       </header>
       <main className={editorOn ? 'app-main' : 'app-main app-main-full'}>
-        <TrackView geometry={geometry} line={line} selectedIndex={selectedIndex} units={units} onSelect={onSelect} overlay={editorOn && <TrackSettings />} />
-        {editorOn && <EditorPanel geometry={geometry} />}
+        <TrackView
+          geometry={geometry}
+          line={line}
+          selectedIndex={selectedIndex}
+          units={units}
+          onSelect={onSelect}
+          overlay={(view) =>
+            editorOn && (
+              <>
+                <MapEditControls geometry={geometry} view={view} />
+                <TrackSettings />
+              </>
+            )
+          }
+        />
+        {editorOn && <EditorPanel />}
       </main>
     </div>
   )

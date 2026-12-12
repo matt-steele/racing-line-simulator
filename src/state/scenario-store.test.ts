@@ -13,22 +13,24 @@ describe('scenario store', () => {
     expect(state().selectedId).toBe('e2')
   })
 
-  it('adds after the selection, copies its width and selects the new element', () => {
-    state().updateElement('e2', { widthM: 12 })
+  it('adds at the end whatever is selected, copies the last width and selects the new element', () => {
+    state().updateElement('e3', { widthM: 12 })
+    state().select('e1')
     state().addElement('chicane')
-    expect(kinds()).toEqual(['straight', 'corner', 'chicane', 'straight'])
-    expect(state().track.elements[2]!.widthM).toBe(12)
+    expect(kinds()).toEqual(['straight', 'corner', 'straight', 'chicane'])
+    expect(state().track.elements[3]!.widthM).toBe(12)
     expect(state().selectedId).toBe('e4')
   })
 
   it('starts a new element at the exit width of a narrowing or widening corner (TRK-8)', () => {
+    state().removeElement('e3')
     state().updateElement('e2', { widthM: 10, widthChange: -1 })
     state().addElement('straight')
     expect(state().track.elements[2]!.widthM).toBeCloseTo(7, 9)
-    state().updateElement('e2', { widthChange: 0.5 })
-    state().select('e2')
     state().addElement('corner')
-    expect(state().track.elements[2]!.widthM).toBeCloseTo(11.5, 9)
+    state().updateElement('e5', { widthChange: 0.5 })
+    state().addElement('straight')
+    expect(state().track.elements[4]!.widthM).toBeCloseTo(7 * 1.15, 9)
   })
 
   it('sets every element to one width (TRK-2)', () => {

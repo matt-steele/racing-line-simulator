@@ -19,17 +19,22 @@ beforeEach(() => {
 })
 
 describe('App', () => {
-  it('renders the title, track and sequence', () => {
+  const count = () => useScenarioStore.getState().track.elements.length
+
+  it('renders the title, track and selected element', () => {
     render(<App />)
     expect(screen.getByRole('heading', { name: 'Racing Line Simulator' })).toBeInTheDocument()
     expect(screen.getByTestId('track-surface')).toBeInTheDocument()
-    expect(screen.getByTestId('sequence').querySelectorAll('li')).toHaveLength(3)
+    expect(screen.getByRole('region', { name: 'Edit element 2' })).toBeInTheDocument()
   })
 
-  it('adds an element from the add buttons', () => {
+  it('adds an element from the + on the map (PREF-6)', () => {
     render(<App />)
-    fireEvent.click(screen.getByRole('button', { name: '+ Straight' }))
-    expect(screen.getByTestId('sequence').querySelectorAll('li')).toHaveLength(4)
+    fireEvent.click(screen.getByRole('button', { name: 'Add element' }))
+    fireEvent.click(screen.getByRole('menuitem', { name: 'Chicane' }))
+    expect(count()).toBe(4)
+    expect(screen.getByRole('region', { name: 'Edit element 4' })).toBeInTheDocument()
+    expect(screen.queryByRole('menu', { name: 'Add element' })).not.toBeInTheDocument()
   })
 
   it('switches every length readout to feet', () => {
@@ -61,11 +66,13 @@ describe('App', () => {
     expect(labels.filter((l) => order.includes(l ?? ''))).toEqual(order)
   })
 
-  it('removes an element with the red X on its card, down to two (PREF-6)', () => {
+  it('deletes the selected element with the red X on the map, down to two (PREF-6)', () => {
     render(<App />)
-    fireEvent.click(screen.getByRole('button', { name: 'Remove element 3' }))
-    expect(screen.getByTestId('sequence').querySelectorAll('li')).toHaveLength(2)
-    expect(screen.getByRole('button', { name: 'Remove element 1' })).toBeDisabled()
+    fireEvent.click(screen.getByRole('button', { name: 'Delete element 2' }))
+    expect(useScenarioStore.getState().track.elements.map((e) => e.kind)).toEqual(['straight', 'straight'])
+    // Nothing is selected now, and at the minimum the X never shows.
+    useScenarioStore.getState().select('e1')
+    expect(screen.queryByRole('button', { name: /Delete element/ })).not.toBeInTheDocument()
   })
 
   it('turns track editor mode off for a full-screen track, and back on (PREF-5)', () => {

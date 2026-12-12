@@ -30,6 +30,14 @@ async function pinch(page: Page, spreadFrom: number, spreadTo: number) {
   )
 }
 
+/** Taps the first element, which starts at the top-left of the starting track. */
+async function tapTrackStart(page: Page) {
+  await page.waitForTimeout(300)
+  const track = (await page.getByTestId('track-surface').boundingBox())!
+  const svg = (await page.getByTestId('track-svg').boundingBox())!
+  await page.getByTestId('track-svg').click({ position: { x: track.x - svg.x + track.width * 0.1, y: track.y - svg.y + 8 } })
+}
+
 test.beforeEach(async ({ page }) => {
   await page.goto('/')
 })
@@ -37,32 +45,29 @@ test.beforeEach(async ({ page }) => {
 test('shows the starting track and its widest-arc line', async ({ page }) => {
   await expect(page.getByRole('heading', { name: 'Racing Line Simulator' })).toBeVisible()
   await expect(page.getByTestId('track-surface')).toBeVisible()
-  await expect(page.getByTestId('sequence').getByRole('listitem')).toHaveCount(3)
+  await expect(page.getByRole('region', { name: 'Edit element 2' })).toBeVisible()
   await expect(page.getByTestId('handle-c0-apex-0')).toBeAttached()
 })
 
-test('adds, reorders and removes elements, keeping at least two (TRK-1, PREF-6)', async ({ page }) => {
-  const cards = page.getByTestId('sequence').getByRole('listitem')
-  await page.getByRole('button', { name: '+ Chicane' }).click()
-  await expect(cards).toHaveCount(4)
+test('adds, reorders and deletes elements on the map, keeping at least two (TRK-1, PREF-6)', async ({ page }) => {
+  await page.getByRole('button', { name: 'Add element' }).click()
+  await page.getByRole('menuitem', { name: 'Chicane' }).click()
+  await expect(page.getByRole('region', { name: 'Edit element 4' })).toBeVisible()
   // A chicane adds two apex handles.
   await expect(page.getByTestId('handle-c1-apex-0')).toBeAttached()
   await expect(page.getByTestId('handle-c2-apex-0')).toBeAttached()
   await page.getByRole('button', { name: /Move earlier/ }).click()
-  await expect(cards.nth(1)).toContainText('Chicane')
-  // Remove with the red X on each card until two are left; then the X is disabled.
-  await page.getByRole('button', { name: 'Remove element 4' }).click()
-  await page.getByRole('button', { name: 'Remove element 1' }).click()
-  await expect(cards).toHaveCount(2)
-  await expect(page.getByRole('button', { name: 'Remove element 1' })).toBeDisabled()
-})
-
-test('swiping the element strip selects the card in the middle (PREF-6)', async ({ page }) => {
-  const strip = page.getByTestId('sequence')
-  await expect(strip.getByRole('button', { name: /Corner/ })).toHaveAttribute('aria-pressed', 'true')
-  // Scroll the strip fully to the left: the first card snaps to the middle and is selected.
-  await strip.evaluate((el) => el.scrollTo({ left: 0 }))
-  await expect(strip.getByRole('button', { name: /Straight/ }).first()).toHaveAttribute('aria-pressed', 'true')
+  await expect(page.getByRole('region', { name: 'Edit element 3' })).toContainText('Chicane')
+  // Delete with the red X beside the selection until two are left; then the X is hidden.
+  await page.getByRole('button', { name: 'Delete element 3' }).click()
+  await expect(page.getByRole('button', { name: /Delete element/ })).toHaveCount(0)
+  await page.getByRole('button', { name: 'Fit track to screen' }).click()
+  await tapTrackStart(page)
+  await page.getByRole('button', { name: 'Delete element 1' }).click()
+  await expect(page.getByTestId('handle-c0-apex-0')).toBeAttached()
+  await tapTrackStart(page)
+  await expect(page.getByRole('region', { name: 'Edit element 1' })).toBeVisible()
+  await expect(page.getByRole('button', { name: /Delete element/ })).toHaveCount(0)
 })
 
 test('the header menu turns track editor mode off for a full-screen track (PREF-5)', async ({ page }) => {
@@ -119,10 +124,7 @@ test('pinch zooms, and fit restores the whole track (VIZ-1)', async ({ page }) =
 })
 
 test('tapping a piece of track selects it', async ({ page }) => {
-  // The first straight runs along the top of the starting track; tap a point on it.
-  await page.waitForTimeout(300)
-  const track = (await page.getByTestId('track-surface').boundingBox())!
-  const svg = (await page.getByTestId('track-svg').boundingBox())!
-  await page.getByTestId('track-svg').click({ position: { x: track.x - svg.x + track.width * 0.15, y: track.y - svg.y + 8 } })
-  await expect(page.getByTestId('sequence').getByRole('button').first()).toHaveAttribute('aria-pressed', 'true')
+  await page.getByRole('region', { name: 'Edit element 2' }).waitFor()
+  await tapTrackStart(page)
+  await expect(page.getByRole('region', { name: 'Edit element 1' })).toBeVisible()
 })
