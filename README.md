@@ -26,6 +26,7 @@ npm test               # Vitest unit, property (fast-check) and component tests
 npm run test:coverage  # same, with the 90% line coverage gate on src/core
 npm run test:e2e       # Playwright on phone portrait, phone landscape, tablet and desktop
 npm run size           # initial download must stay under 500 KB gzipped (run after build)
+npm run docs           # HTML API docs from doc comments, into api-docs/ (see tools/api-docs)
 npm run check          # everything above except E2E, in order
 ```
 
