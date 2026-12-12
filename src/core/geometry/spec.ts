@@ -50,7 +50,7 @@ export interface CornerSpec extends ElementSpecBase {
    * 0 is a fast sweeper, 0.5 a medium corner and 1 a hairpin.
    */
   readonly tightness: number
-  /** Degrees of turn, 0 to 180. */
+  /** Degrees of turn, 0 to 270. */
   readonly turnDeg: number
   /**
    * How the radius changes from entry to exit, from -1 to 1.

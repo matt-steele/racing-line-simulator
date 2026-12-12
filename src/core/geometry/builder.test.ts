@@ -2,7 +2,7 @@
 import { describe, expect, it } from 'vitest'
 import { chicane, corner, straight } from '@test/track-arbitraries'
 import { arcIntegratorGeometry } from './builder'
-import { defaultCornerRadius, defaultLengthM } from './defaults'
+import { defaultCornerRadius, defaultLengthM, HAIRPIN_INSIDE_RADIUS_M } from './defaults'
 import { lengthRangeM, minimumLengthM } from './limits'
 import { describeGeometryContract } from './geometry-contract.suite'
 import type { CornerSpec, TrackGeometry, TrackSpec } from '.'
@@ -138,7 +138,9 @@ describe('dynamic length (TRK-3)', () => {
     // The three anchor points keep the radii the old speed classes had.
     expect(defaultCornerRadius({ tightness: 0, widthM: 8 })).toBeCloseTo(50, 9)
     expect(defaultCornerRadius({ tightness: 0.5, widthM: 8 })).toBeCloseTo(25, 9)
-    expect(defaultCornerRadius({ tightness: 1, widthM: 8 })).toBeCloseTo(10.4, 9)
+    expect(defaultCornerRadius({ tightness: 1, widthM: 8 })).toBeCloseTo(7, 9)
+    // The hairpin end leaves a 3 m inside edge radius on any width (TRK-4).
+    for (const widthM of [5, 8, 12, 20]) expect(defaultCornerRadius({ tightness: 1, widthM }) - widthM / 2).toBeCloseTo(HAIRPIN_INSIDE_RADIUS_M, 9)
   })
 
   it('a faster corner is longer', () => {
