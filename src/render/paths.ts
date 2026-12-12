@@ -63,7 +63,7 @@ export function surfacePath(geometry: TrackGeometry, fromS: Meters, toS: Meters)
  * @param geometry - The track.
  * @param side - +1 for the left edge, -1 for the right edge.
  * @param range - Start and end distances, metres.
- * @param insetM - Distance inside the edge, metres (kerbs sit just inside it).
+ * @param insetM - Distance inside the edge, metres; negative values move outside it (kerbs sit just outside).
  * @returns An SVG path.
  */
 export function edgePath(geometry: TrackGeometry, side: 1 | -1, range: SRange, insetM = 0): string {
