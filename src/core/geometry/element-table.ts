@@ -61,21 +61,24 @@ function fillNormalizedTurn(shape: CurvatureShape, table: ElementTable): void {
 }
 
 /**
- * Fills headings and curvature for a chicane: two equal, opposite arcs, net turn exactly zero.
+ * Fills headings and curvature for a chicane: two equal, opposite arcs with an
+ * optional straight link between them, net turn exactly zero.
  *
  * @param shape - The chicane's signed shape.
  * @param table - Table to fill; `heading[0]` must already hold the start heading.
  */
 function fillChicaneTurn(shape: CurvatureShape, table: ElementTable): void {
-  // Each half of the element turns lobeTurn, first one way and then back.
+  // Step 1: each arc turns lobeTurn over lobeFraction of the length.
   const { steps, lengthM, heading, curvature } = table
   const start = heading[0]!
   const first = shape.weight(0)
-  const lobeCurvature = (2 * shape.lobeTurn) / lengthM
+  const a = shape.lobeFraction
+  const lobeCurvature = shape.lobeTurn / (a * lengthM)
   for (let i = 0; i <= steps; i++) {
     const u = i / steps
-    // Heading rises linearly to the middle, then falls back to the start heading at u = 1.
-    heading[i] = start + first * shape.lobeTurn * (u <= 0.5 ? 2 * u : 2 - 2 * u)
+    // Step 2: heading rises through the first arc, holds through the link, then falls back to the start heading at u = 1.
+    const progress = Math.min(u / a, 1, (1 - u) / a)
+    heading[i] = start + first * shape.lobeTurn * progress
     curvature[i] = shape.weight(u) * lobeCurvature
   }
 }

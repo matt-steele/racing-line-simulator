@@ -51,10 +51,12 @@ export function elementCornerFeatures(spec: TrackElementSpec, elementIndex: numb
   if (spec.kind === 'straight') return []
   // Step 2: a chicane is two short corners in opposite directions, one apex each (TRK-5).
   if (spec.kind === 'chicane') {
+    // Each apex sits in the middle of its arc; the corners meet halfway along any link.
     const first = shape.weight(0) > 0 ? 1 : -1
+    const half = shape.lobeFraction / 2
     return [
-      { elementIndex, startS: at(0), endS: at(0.5), apexS: [at(0.25)], side: first },
-      { elementIndex, startS: at(0.5), endS: at(1), apexS: [at(0.75)], side: first === 1 ? -1 : 1 },
+      { elementIndex, startS: at(0), endS: at(0.5), apexS: [at(half)], side: first },
+      { elementIndex, startS: at(0.5), endS: at(1), apexS: [at(1 - half)], side: first === 1 ? -1 : 1 },
     ]
   }
   if (Math.abs(shape.totalTurn) < MIN_CORNER_TURN) return []

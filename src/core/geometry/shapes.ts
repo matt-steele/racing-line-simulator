@@ -8,7 +8,7 @@
  * @module core/geometry/shapes
  */
 import { degToRad, type Radians } from '@core/units'
-import { chicaneTurnAngle } from './defaults'
+import { chicaneLayout } from './defaults'
 import type { ApexType, CornerSpec, TrackElementSpec } from './spec'
 
 /** How curvature is spread over an element, plus the total heading change it must add up to. */
@@ -25,6 +25,8 @@ export interface CurvatureShape {
   readonly signed: boolean
   /** For signed shapes: the angle each lobe turns, in radians. */
   readonly lobeTurn: Radians
+  /** For signed shapes: fraction of the length each lobe takes; the middle remainder is straight. */
+  readonly lobeFraction: number
 }
 
 /** Largest size of a radius or width change, as a fraction either way of the constant value. */
@@ -81,6 +83,7 @@ function cornerShape(spec: CornerSpec): CurvatureShape {
     weight: (u) => radiusChangeWeight(spec.radiusChange, u) * apexWeight(spec.apexType, u),
     signed: false,
     lobeTurn: 0,
+    lobeFraction: 0,
   }
 }
 
@@ -92,11 +95,13 @@ function cornerShape(spec: CornerSpec): CurvatureShape {
  */
 export function curvatureShape(spec: TrackElementSpec): CurvatureShape {
   // Straights never turn.
-  if (spec.kind === 'straight') return { totalTurn: 0, weight: () => 0, signed: false, lobeTurn: 0 }
+  if (spec.kind === 'straight') return { totalTurn: 0, weight: () => 0, signed: false, lobeTurn: 0, lobeFraction: 0 }
   if (spec.kind === 'corner') return cornerShape(spec)
-  // Chicanes: first half turns one way, second half the other, net turn zero.
+  // Chicanes: the first arc turns one way, an optional straight link, then the second arc turns back. Net turn zero.
   const first = spec.direction === 'left-right' ? 1 : -1
-  return { totalTurn: 0, weight: (u) => (u < 0.5 ? first : -first), signed: true, lobeTurn: chicaneTurnAngle(spec.restriction) }
+  const { lobeTurn, lobeFraction } = chicaneLayout(spec.restriction)
+  const weight = (u: number) => (u < lobeFraction ? first : u > 1 - lobeFraction ? -first : 0)
+  return { totalTurn: 0, weight, signed: true, lobeTurn, lobeFraction }
 }
 
 /**

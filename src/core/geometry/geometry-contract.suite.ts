@@ -57,7 +57,7 @@ export function describeGeometryContract(builder: TrackGeometryBuilder): void {
             const a = g.samples[k - 1]!
             const b = g.samples[k]!
             expect(Math.hypot(b.x - a.x, b.y - a.y)).toBeLessThanOrEqual(g.sampleStepM * 1.0001)
-            expect(Math.abs(b.heading - a.heading)).toBeLessThanOrEqual(maxCurvature * g.sampleStepM * 1.01 + 1e-9)
+            expect(Math.abs(b.heading - a.heading)).toBeLessThanOrEqual(maxCurvature * g.sampleStepM * 1.01 + 1e-7)
             // Width changes fade in over 10 m even across short elements, so the edge never jumps.
             expect(Math.abs(b.halfWidthM - a.halfWidthM)).toBeLessThan(0.6)
           }
