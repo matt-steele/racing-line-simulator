@@ -7,10 +7,9 @@
  *
  * @module core/line/control-points
  */
-import type { CornerFeature, TrackGeometry } from '@core/geometry'
+import { type CornerFeature, type TrackGeometry, trackAt } from '@core/geometry'
 import type { Meters } from '@core/units'
 import type { HandleKind } from './contract'
-import { trackAt } from './track-lookup'
 import { cornerLead } from './widest-arc'
 
 /** One shaping point of the line. */

@@ -7,10 +7,9 @@
  *
  * @module core/line/offset-profile
  */
-import { smootherstep, type TrackGeometry } from '@core/geometry'
+import { smootherstep, type TrackGeometry, trackAt } from '@core/geometry'
 import type { Meters } from '@core/units'
 import type { ControlPoint } from './control-points'
-import { trackAt } from './track-lookup'
 
 /**
  * Side (-1 to +1) at a centreline distance.

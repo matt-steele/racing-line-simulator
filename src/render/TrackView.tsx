@@ -1,0 +1,98 @@
+/**
+ * The top-down track view: track, line and handles, with pan, pinch-zoom,
+ * wheel-zoom, tap-to-select and fit-to-track (VIZ-1).
+ *
+ * @module render/TrackView
+ */
+import { useRef, type PointerEvent as ReactPointerEvent } from 'react'
+import type { TrackGeometry } from '@core/geometry'
+import type { RacingLine } from '@core/line'
+import { elementAtPoint, screenToWorld } from './hit-test'
+import { RacingLineLayer } from './RacingLineLayer'
+import { ScaleBar } from './ScaleBar'
+import { SelectionLayer } from './SelectionLayer'
+import { TrackSurfaceLayer } from './TrackSurfaceLayer'
+import type { DisplayUnits } from './units'
+import { usePanZoom } from './use-pan-zoom'
+import { svgTransform } from './view-transform'
+
+/** Props for the track view. */
+export interface TrackViewProps {
+  /** The track to draw. */
+  readonly geometry: TrackGeometry
+  /** The racing line to draw. */
+  readonly line: RacingLine
+  /** Index of the selected element, or -1. */
+  readonly selectedIndex: number
+  /** Display units for the scale bar. */
+  readonly units: DisplayUnits
+  /** Called with an element index when the user taps it, or -1 when they tap off the track. */
+  readonly onSelect: (index: number) => void
+}
+
+/** A pointer that moves less than this between down and up counts as a tap, in pixels. */
+const TAP_SLOP_PX = 8
+
+/**
+ * Wraps pan-zoom pointer handlers so a short tap also selects the element under it.
+ *
+ * @param base - The pan-zoom handlers.
+ * @param onTap - Called with the tap's viewport position.
+ * @returns Handlers with tap detection added.
+ */
+function useTapDetection(base: ReturnType<typeof usePanZoom>['handlers'], onTap: (x: number, y: number) => void) {
+  // Remember where each pointer went down; a pointer that comes up nearby was a tap.
+  const downAt = useRef(new Map<number, { x: number; y: number }>())
+  return {
+    onPointerDown: (e: ReactPointerEvent<SVGSVGElement>) => {
+      downAt.current.set(e.pointerId, { x: e.clientX, y: e.clientY })
+      base.onPointerDown(e)
+    },
+    onPointerMove: base.onPointerMove,
+    onPointerUp: (e: ReactPointerEvent<SVGSVGElement>) => {
+      const start = downAt.current.get(e.pointerId)
+      const single = downAt.current.size === 1
+      downAt.current.delete(e.pointerId)
+      base.onPointerUp(e)
+      if (start && single && Math.hypot(e.clientX - start.x, e.clientY - start.y) < TAP_SLOP_PX) {
+        const rect = e.currentTarget.getBoundingClientRect()
+        onTap(e.clientX - rect.left, e.clientY - rect.top)
+      }
+    },
+  }
+}
+
+/**
+ * The track view.
+ *
+ * @param props - See {@link TrackViewProps}.
+ * @param props.geometry - The track to draw.
+ * @param props.line - The racing line to draw.
+ * @param props.selectedIndex - Index of the selected element, or -1.
+ * @param props.units - Display units for the scale bar.
+ * @param props.onSelect - Called when the user taps an element or empty space.
+ * @returns The interactive SVG view with its fit button and scale bar.
+ */
+export function TrackView({ geometry, line, selectedIndex, units, onSelect }: TrackViewProps) {
+  // Step 1: pan and zoom, fitted to the track until the user takes over.
+  const svgRef = useRef<SVGSVGElement>(null)
+  const { view, fit, handlers } = usePanZoom(svgRef, geometry.bounds)
+  // Step 2: a tap selects the element under the finger.
+  const tap = useTapDetection(handlers, (x, y) => onSelect(elementAtPoint(geometry, screenToWorld(view, x, y))))
+  const px = view.scale
+  return (
+    <div className="track-view">
+      <svg ref={svgRef} className="track-svg" role="img" aria-label="Track map" data-testid="track-svg" {...tap} onPointerCancel={handlers.onPointerUp}>
+        <g data-testid="world" transform={svgTransform(view)}>
+          <TrackSurfaceLayer data={geometry} pxPerMeter={px} />
+          <SelectionLayer data={{ geometry, selectedIndex }} pxPerMeter={px} />
+          <RacingLineLayer data={{ geometry, line }} pxPerMeter={px} />
+        </g>
+      </svg>
+      <button type="button" className="fit-button" onClick={fit} aria-label="Fit track to screen">
+        ⤢
+      </button>
+      <ScaleBar pxPerMeter={px} units={units} />
+    </div>
+  )
+}

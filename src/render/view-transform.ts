@@ -1,0 +1,100 @@
+/**
+ * Pure maths for the track view's pan and zoom (VIZ-1).
+ *
+ * A view maps world metres to screen pixels: screenX = x·scale + tx and
+ * screenY = -y·scale + ty (world y points up, screen y points down).
+ *
+ * @module render/view-transform
+ */
+import type { Bounds } from '@core/geometry'
+
+/** Current pan and zoom. */
+export interface ViewTransform {
+  /** Screen pixels per world metre. */
+  readonly scale: number
+  /** Screen x of the world origin, in pixels. */
+  readonly tx: number
+  /** Screen y of the world origin, in pixels. */
+  readonly ty: number
+}
+
+/** Size of the drawing area, in pixels. */
+export interface ViewportSize {
+  /** Width in pixels. */
+  readonly width: number
+  /** Height in pixels. */
+  readonly height: number
+}
+
+/** Zoom limits, in pixels per metre. */
+export const SCALE_LIMITS = { min: 0.2, max: 200 } as const
+
+/**
+ * Keeps a scale within the zoom limits.
+ *
+ * @param scale - Requested pixels per metre.
+ * @returns The clamped scale.
+ */
+function clampScale(scale: number): number {
+  // Stop zooming at sensible extremes.
+  return Math.min(SCALE_LIMITS.max, Math.max(SCALE_LIMITS.min, scale))
+}
+
+/**
+ * The view that fits the whole track in the viewport with some padding.
+ *
+ * @param bounds - Track bounds in metres.
+ * @param size - Viewport size in pixels.
+ * @param paddingPx - Space to leave around the track, in pixels.
+ * @returns A centred view.
+ */
+export function fitView(bounds: Bounds, size: ViewportSize, paddingPx = 24): ViewTransform {
+  // Step 1: the largest scale that fits both width and height.
+  const w = Math.max(1, bounds.maxX - bounds.minX)
+  const h = Math.max(1, bounds.maxY - bounds.minY)
+  const scale = clampScale(Math.min((size.width - 2 * paddingPx) / w, (size.height - 2 * paddingPx) / h))
+  // Step 2: centre the track's middle in the viewport.
+  const cx = (bounds.minX + bounds.maxX) / 2
+  const cy = (bounds.minY + bounds.maxY) / 2
+  return { scale, tx: size.width / 2 - cx * scale, ty: size.height / 2 + cy * scale }
+}
+
+/**
+ * Zooms about a screen point, which stays put under the finger or cursor.
+ *
+ * @param view - Current view.
+ * @param factor - Zoom multiplier; above 1 zooms in.
+ * @param px - Screen x of the zoom centre.
+ * @param py - Screen y of the zoom centre.
+ * @returns The new view.
+ */
+export function zoomAt(view: ViewTransform, factor: number, px: number, py: number): ViewTransform {
+  // Scale the offsets about the pivot so the world point under it does not move.
+  const scale = clampScale(view.scale * factor)
+  const k = scale / view.scale
+  return { scale, tx: px - (px - view.tx) * k, ty: py - (py - view.ty) * k }
+}
+
+/**
+ * Pans by a screen distance.
+ *
+ * @param view - Current view.
+ * @param dx - Pixels to move right.
+ * @param dy - Pixels to move down.
+ * @returns The new view.
+ */
+export function panBy(view: ViewTransform, dx: number, dy: number): ViewTransform {
+  // Moving the origin moves the whole drawing.
+  return { ...view, tx: view.tx + dx, ty: view.ty + dy }
+}
+
+/**
+ * SVG transform attribute that draws world metres in this view.
+ *
+ * @param view - The view.
+ * @returns A `matrix(...)` string with the y axis flipped.
+ */
+export function svgTransform(view: ViewTransform): string {
+  // x scales normally; y scales negatively so north is up on screen.
+  return `matrix(${view.scale} 0 0 ${-view.scale} ${view.tx} ${view.ty})`
+}

@@ -24,7 +24,7 @@ The code is split by category (NFR-11). Each category has one entry point (`inde
 | `src/core/scoring` | `@core/scoring` | Run versus optimal (SCORE, from M4) | `Scorer` |
 | `src/render` | `@render` | SVG drawing layers for the track view (VIZ) | `LayerProps<Data>` |
 | `src/ui` | `@ui` | Editor controls and panels | `ControlProps<Value>` |
-| `src/state` | `@state` | The single serializable scenario store | (from M1) |
+| `src/state` | `@state` | The single serializable scenario store (track, selection, units) and hooks that derive geometry and the line | `ScenarioState` |
 
 Rules of the road:
 
