@@ -27,4 +27,4 @@ dist-ssr
 coverage
 playwright-report
 test-results
-api-docs
+/api-docs
