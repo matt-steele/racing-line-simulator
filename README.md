@@ -4,6 +4,8 @@ A web tool for racing drivers to experiment with racing lines (entries, apexes a
 
 It is a static React + Vite + TypeScript app with no backend. It installs as a PWA and works offline trackside after the first visit.
 
+Live site: **https://racing-line-simulator.pages.dev**
+
 ## Develop
 
 ```sh
