@@ -1,0 +1,146 @@
+// Geometry tests for the default builder (TRK-1 to TRK-5, T-022).
+import { describe, expect, it } from 'vitest'
+import { chicane, corner, straight } from '@test/track-arbitraries'
+import { arcIntegratorGeometry } from './builder'
+import { defaultLengthM } from './defaults'
+import { lengthRangeM, minimumLengthM } from './limits'
+import { describeGeometryContract } from './geometry-contract.suite'
+import type { CornerSpec, TrackGeometry, TrackSpec } from '.'
+
+describeGeometryContract(arcIntegratorGeometry)
+
+const build = (spec: TrackSpec): TrackGeometry => arcIntegratorGeometry.compute(spec)
+const endOf = (g: TrackGeometry) => g.samples[g.samples.length - 1]!
+
+/** Geometry of a straight followed by a corner with the given overrides. */
+const withCorner = (extra: Partial<CornerSpec>) => build({ elements: [straight('s'), corner('c', extra)] })
+
+describe('corner attributes visibly change the geometry (TRK-4)', () => {
+  const base = withCorner({})
+  const cases: [string, Partial<CornerSpec>][] = [
+    ['direction', { direction: 'right' }],
+    ['speed class', { speedClass: 'fast' }],
+    ['degrees of turn', { turnDeg: 45 }],
+    ['radius progression', { radiusProgression: 'decreasing' }],
+    ['apex type', { apexType: 'multi' }],
+  ]
+  for (const [name, extra] of cases) {
+    it(`changing ${name} moves the corner's centreline`, () => {
+      const changed = withCorner(extra)
+      // Compare positions at the same fraction of the way along the track; the largest gap must be visible.
+      const at = (g: TrackGeometry, f: number) => g.samples[Math.floor((g.samples.length - 1) * f)]!
+      const gaps = [0.6, 0.7, 0.8, 0.9, 1].map((f) => Math.hypot(at(changed, f).x - at(base, f).x, at(changed, f).y - at(base, f).y))
+      expect(Math.max(...gaps)).toBeGreaterThan(0.3)
+    })
+  }
+
+  it('changing width profile changes the width at the exit', () => {
+    expect(endOf(withCorner({ widthProfile: 'narrowing' })).halfWidthM).toBeCloseTo(0.7 * 4, 6)
+    expect(endOf(withCorner({ widthProfile: 'widening' })).halfWidthM).toBeCloseTo(1.3 * 4, 6)
+    expect(endOf(base).halfWidthM).toBeCloseTo(4, 6)
+  })
+
+  it('a decreasing-radius corner tightens: curvature is higher at the exit than the entry', () => {
+    const g = withCorner({ radiusProgression: 'decreasing' })
+    const inCorner = g.samples.filter((p) => p.elementIndex === 1)
+    expect(Math.abs(inCorner[inCorner.length - 1]!.curvature)).toBeGreaterThan(Math.abs(inCorner[1]!.curvature) * 2)
+  })
+
+  it('a double-apex corner has two apexes; a single-apex corner has one (LINE-4)', () => {
+    expect(withCorner({ apexType: 'multi' }).corners[0]!.apexS).toHaveLength(2)
+    expect(withCorner({}).corners[0]!.apexS).toHaveLength(1)
+  })
+
+  it('a constant-radius corner has its apex in the middle', () => {
+    const g = withCorner({})
+    const c = g.corners[0]!
+    expect(c.apexS[0]).toBeCloseTo((c.startS + c.endS) / 2, 6)
+  })
+
+  it('a 0° corner is not a corner for the racing line', () => {
+    expect(withCorner({ turnDeg: 0 }).corners).toHaveLength(0)
+  })
+})
+
+describe('chicanes (TRK-5)', () => {
+  /** Lateral offset and length of a chicane with default length. */
+  const measure = (restriction: 'open' | 'medium' | 'tight') => {
+    const g = build({ elements: [straight('s'), chicane('c', { restriction })] })
+    return { offset: Math.abs(endOf(g).y), length: g.elements[1]!.lengthM, g }
+  }
+
+  it('tighter restriction gives a larger lateral offset over a shorter distance', () => {
+    const open = measure('open')
+    const medium = measure('medium')
+    const tight = measure('tight')
+    expect(medium.offset).toBeGreaterThan(open.offset)
+    expect(tight.offset).toBeGreaterThan(medium.offset)
+    expect(medium.length).toBeLessThan(open.length)
+    expect(tight.length).toBeLessThan(medium.length)
+  })
+
+  it('exits on the same heading it entered, with two opposite corners', () => {
+    const { g } = measure('medium')
+    expect(endOf(g).heading).toBeCloseTo(0, 12)
+    expect(g.corners.map((c) => c.side)).toEqual([1, -1])
+  })
+
+  it('right-left starts by turning right', () => {
+    const g = build({ elements: [straight('s'), chicane('c', { direction: 'right-left' })] })
+    expect(g.corners.map((c) => c.side)).toEqual([-1, 1])
+    expect(endOf(g).y).toBeLessThan(0)
+  })
+})
+
+describe('dynamic length (TRK-3)', () => {
+  it('a wider track gives longer elements', () => {
+    for (const make of [straight, corner, chicane]) {
+      expect(defaultLengthM(make('x', { widthM: 12 }))).toBeGreaterThan(defaultLengthM(make('x', { widthM: 6 })))
+    }
+  })
+
+  it('a faster corner is longer', () => {
+    const hairpin = defaultLengthM(corner('x', { speedClass: 'hairpin' }))
+    const medium = defaultLengthM(corner('x', { speedClass: 'medium' }))
+    const fast = defaultLengthM(corner('x', { speedClass: 'fast' }))
+    expect(hairpin).toBeLessThan(medium)
+    expect(medium).toBeLessThan(fast)
+  })
+
+  it('the slider range contains the default length', () => {
+    for (const element of [straight('a'), corner('b'), chicane('c'), corner('d', { turnDeg: 0 })]) {
+      const range = lengthRangeM(element)
+      expect(range.min).toBeLessThanOrEqual(defaultLengthM(element))
+      expect(range.max).toBeGreaterThanOrEqual(defaultLengthM(element))
+    }
+  })
+})
+
+describe('fold limit', () => {
+  it('a corner squeezed shorter than its minimum is built at the minimum', () => {
+    const spec = corner('x', { speedClass: 'hairpin', turnDeg: 180, widthM: 20, apexType: 'multi', radiusProgression: 'increasing', lengthM: 5 })
+    const g = build({ elements: [spec] })
+    expect(g.elements[0]!.lengthM).toBeCloseTo(minimumLengthM(spec), 9)
+  })
+
+  it('the inside edge never folds: radius stays above the half width everywhere', () => {
+    const spec = corner('x', { speedClass: 'hairpin', turnDeg: 180, widthM: 20, apexType: 'multi', radiusProgression: 'increasing', widthProfile: 'widening' })
+    for (const p of build({ elements: [spec, straight('y')] }).samples) {
+      expect(Math.abs(p.curvature) * p.halfWidthM).toBeLessThan(1 / 1.5 + 1e-6)
+    }
+  })
+})
+
+describe('track width (TRK-2)', () => {
+  it('widths outside 5 to 20 m are clamped', () => {
+    expect(build({ elements: [straight('a', { widthM: 2 }), straight('b', { widthM: 30 })] }).samples[0]!.halfWidthM).toBe(2.5)
+    expect(endOf(build({ elements: [straight('a', { widthM: 2 }), straight('b', { widthM: 30 })] })).halfWidthM).toBe(10)
+  })
+
+  it('bounds contain both edges', () => {
+    const g = build({ elements: [straight('a'), corner('b')] })
+    expect(g.bounds.minY).toBeCloseTo(-4, 6)
+    expect(g.bounds.minX).toBeCloseTo(0, 6)
+    expect(g.bounds.maxY).toBeGreaterThan(20)
+  })
+})
