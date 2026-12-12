@@ -37,6 +37,13 @@ export function sideAt(points: readonly ControlPoint[], s: Meters): number {
 }
 
 /**
+ * Largest offset as a fraction of the local centreline radius. Offsetting further
+ * toward the inside of a very tight bend would fold the line into a near-cusp,
+ * for example where a much wider track blends into a tight chicane.
+ */
+const MAX_OFFSET_PER_RADIUS = 0.5
+
+/**
  * Usable half width (half width minus the edge margin) at a centreline distance.
  *
  * @param geometry - The track.
@@ -45,8 +52,12 @@ export function sideAt(points: readonly ControlPoint[], s: Meters): number {
  * @returns Usable half width, never negative, metres.
  */
 export function usableHalfWidth(geometry: TrackGeometry, s: Meters, edgeMarginM: Meters): Meters {
-  // Shrink the half width by the margin, but never past the centreline.
-  return Math.max(0, trackAt(geometry, s).halfWidthM - edgeMarginM)
+  // Step 1: shrink the half width by the margin, but never past the centreline.
+  const sample = trackAt(geometry, s)
+  const byWidth = Math.max(0, sample.halfWidthM - edgeMarginM)
+  // Step 2: in a very tight bend, stay well short of the bend's centre so the line cannot fold into a cusp.
+  const curvature = Math.abs(sample.curvature)
+  return curvature > 0 ? Math.min(byWidth, MAX_OFFSET_PER_RADIUS / curvature) : byWidth
 }
 
 /**
