@@ -30,11 +30,19 @@ const RADIUS_ANCHORS: readonly [RadiusRule, RadiusRule, RadiusRule] = [
 /** Corner speed slider starting point: a medium corner (TRK-4). */
 export const DEFAULT_TIGHTNESS = 0.5
 
-/** Per-corner turn angle and radius factor for each chicane restriction (TRK-5). */
-const CHICANE_RULES: Readonly<Record<ChicaneRestriction, { turnDeg: number; radiusFactor: number }>> = {
-  open: { turnDeg: 20, radiusFactor: 5 },
-  medium: { turnDeg: 38, radiusFactor: 2.5 },
-  tight: { turnDeg: 55, radiusFactor: 1.5 },
+/**
+ * Layout of each chicane restriction (TRK-5), in track widths.
+ *
+ * Restriction is driven by the sideways offset between the entry and exit
+ * sections. Open: the sections overlap, so the line runs almost straight with a
+ * small jog (offset about 0.85 widths). Tight: the sections are about 2.3 widths
+ * apart, joined by a short sideways link, so the line swings all the way across.
+ * Offset = 2 × radius × (1 − cos turn) + link × sin turn.
+ */
+const CHICANE_RULES: Readonly<Record<ChicaneRestriction, { turnDeg: number; radiusWidths: number; linkWidths: number }>> = {
+  open: { turnDeg: 25, radiusWidths: 4.5, linkWidths: 0 },
+  medium: { turnDeg: 45, radiusWidths: 2.4, linkWidths: 0 },
+  tight: { turnDeg: 65, radiusWidths: 1.5, linkWidths: 0.63 },
 }
 
 /** A straight is this many track widths long by default. */
@@ -61,27 +69,38 @@ export function defaultCornerRadius(spec: Pick<CornerSpec, 'tightness' | 'widthM
   return factor * spec.widthM + offsetM
 }
 
-/**
- * Turn angle of each of a chicane's two corners.
- *
- * @param restriction - How tight the chicane is.
- * @returns Angle of each corner, in radians.
- */
-export function chicaneTurnAngle(restriction: ChicaneRestriction): Radians {
-  // Tighter chicanes turn more sharply.
-  return degToRad(CHICANE_RULES[restriction].turnDeg)
+/** How a chicane's length is shared out: two equal arcs with an optional straight link between. */
+export interface ChicaneLayout {
+  /** Angle each of the two corners turns, in radians. */
+  readonly lobeTurn: Radians
+  /** Fraction of the element's length taken by each arc; the rest (1 − 2 × this) is the link. */
+  readonly lobeFraction: number
 }
 
 /**
- * Default length of a chicane: two arcs at the restriction's radius.
+ * Turn angle of each corner and how the length is shared between arcs and link.
+ *
+ * @param restriction - How tight the chicane is.
+ * @returns The layout, independent of width and length.
+ */
+export function chicaneLayout(restriction: ChicaneRestriction): ChicaneLayout {
+  // Arc length is radius × angle; the link is a plain length. Both scale with width, so the fraction does not.
+  const rule = CHICANE_RULES[restriction]
+  const lobeTurn = degToRad(rule.turnDeg)
+  const arc = rule.radiusWidths * lobeTurn
+  return { lobeTurn, lobeFraction: arc / (2 * arc + rule.linkWidths) }
+}
+
+/**
+ * Default length of a chicane: two arcs and the link between them.
  *
  * @param spec - The chicane.
  * @returns Length in metres.
  */
 function defaultChicaneLength(spec: ChicaneSpec): Meters {
-  // Each arc is radius × angle; there are two arcs.
+  // Each arc is radius × angle, plus the sideways link, all in track widths.
   const rule = CHICANE_RULES[spec.restriction]
-  return 2 * rule.radiusFactor * spec.widthM * degToRad(rule.turnDeg)
+  return (2 * rule.radiusWidths * degToRad(rule.turnDeg) + rule.linkWidths) * spec.widthM
 }
 
 /**

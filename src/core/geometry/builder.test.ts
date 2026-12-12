@@ -78,20 +78,34 @@ describe('corner attributes visibly change the geometry (TRK-4)', () => {
 })
 
 describe('chicanes (TRK-5)', () => {
-  /** Lateral offset and length of a chicane with default length. */
+  /** Sideways offset and forward distance of a chicane with default length, in track widths (8 m). */
   const measure = (restriction: 'open' | 'medium' | 'tight') => {
     const g = build({ elements: [straight('s'), chicane('c', { restriction })] })
-    return { offset: Math.abs(endOf(g).y), length: g.elements[1]!.lengthM, g }
+    const startX = g.elements[1]!.start.x
+    return { offset: Math.abs(endOf(g).y) / 8, forward: (endOf(g).x - startX) / 8, g }
   }
 
-  it('tighter restriction gives a larger lateral offset over a shorter distance', () => {
+  it('restriction is set by the sideways offset between entry and exit sections', () => {
+    // Open: the sections overlap, a small jog. Tight: about 2.3 widths across.
+    expect(measure('open').offset).toBeCloseTo(0.85, 1)
+    expect(measure('medium').offset).toBeCloseTo(1.41, 1)
+    expect(measure('tight').offset).toBeCloseTo(2.3, 1)
+  })
+
+  it('a tighter chicane swings across in a shorter forward distance', () => {
     const open = measure('open')
     const medium = measure('medium')
     const tight = measure('tight')
-    expect(medium.offset).toBeGreaterThan(open.offset)
-    expect(tight.offset).toBeGreaterThan(medium.offset)
-    expect(medium.length).toBeLessThan(open.length)
-    expect(tight.length).toBeLessThan(medium.length)
+    expect(medium.forward).toBeLessThan(open.forward)
+    expect(tight.forward).toBeLessThan(medium.forward)
+  })
+
+  it('a tight chicane has a straight sideways link between its two arcs', () => {
+    const { g } = measure('tight')
+    const inChicane = g.samples.filter((p) => p.elementIndex === 1)
+    const middle = inChicane[Math.floor(inChicane.length / 2)]!
+    expect(middle.curvature).toBe(0)
+    expect(Math.abs(middle.heading)).toBeCloseTo((65 * Math.PI) / 180, 6)
   })
 
   it('exits on the same heading it entered, with two opposite corners', () => {
