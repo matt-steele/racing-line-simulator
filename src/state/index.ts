@@ -6,4 +6,4 @@
 export { INITIAL_STATE, MIN_ELEMENTS, useScenarioStore, type ScenarioActions, type ScenarioState, type UnitSystem } from './scenario-store'
 export { createElement } from './element-factory'
 export { useDefaultLine, useTrackGeometry } from './derived'
-export { INITIAL_UI, useUiStore, type MasterMenu, type TrackConfigTab, type UiActions, type UiState } from './ui-store'
+export { INITIAL_UI, useUiStore, type UiActions, type UiState } from './ui-store'

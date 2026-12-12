@@ -4,7 +4,7 @@
  *
  * @module render/TrackView
  */
-import { useRef, type PointerEvent as ReactPointerEvent } from 'react'
+import { useRef, type PointerEvent as ReactPointerEvent, type ReactNode } from 'react'
 import type { TrackGeometry } from '@core/geometry'
 import type { RacingLine } from '@core/line'
 import { elementAtPoint, screenToWorld } from './hit-test'
@@ -29,6 +29,8 @@ export interface TrackViewProps {
   readonly units: DisplayUnits
   /** Called with an element index when the user taps it, or -1 when they tap off the track. */
   readonly onSelect: (index: number) => void
+  /** Extra controls drawn over the map, for example the track settings gear. */
+  readonly overlay?: ReactNode
 }
 
 /** A pointer that moves less than this between down and up counts as a tap, in pixels. */
@@ -72,9 +74,10 @@ function useTapDetection(base: ReturnType<typeof usePanZoom>['handlers'], onTap:
  * @param props.selectedIndex - Index of the selected element, or -1.
  * @param props.units - Display units for the scale bar.
  * @param props.onSelect - Called when the user taps an element or empty space.
- * @returns The interactive SVG view with its fit button and scale bar.
+ * @param props.overlay - Extra controls drawn over the map.
+ * @returns The interactive SVG view with its fit button, scale bar and any overlay.
  */
-export function TrackView({ geometry, line, selectedIndex, units, onSelect }: TrackViewProps) {
+export function TrackView({ geometry, line, selectedIndex, units, onSelect, overlay }: TrackViewProps) {
   // Step 1: pan and zoom, fitted to the track until the user takes over.
   const svgRef = useRef<SVGSVGElement>(null)
   const { view, fit, handlers } = usePanZoom(svgRef, geometry.bounds)
@@ -95,6 +98,7 @@ export function TrackView({ geometry, line, selectedIndex, units, onSelect }: Tr
         ⤢
       </button>
       <ScaleBar pxPerMeter={px} units={units} />
+      {overlay}
     </div>
   )
 }

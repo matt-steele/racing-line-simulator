@@ -5,8 +5,8 @@
  */
 export type * from './spec'
 export type * from './contract'
-export type { WidthPreset, WidthPresetGroup } from './width'
-export { WIDTH_LIMITS, WIDTH_PRESET_GROUPS, clampWidth, exitWidthM } from './width'
+export type { WidthPreset } from './width'
+export { WIDTH_LIMITS, WIDTH_PRESETS, clampWidth, exitWidthM } from './width'
 export { DEFAULT_TIGHTNESS, defaultCornerRadius, defaultLengthM, MIN_ELEMENT_LENGTH_M } from './defaults'
 export { effectiveLengthM, lengthRangeM, minimumLengthM } from './limits'
 export { edgePoint, offsetPoint } from './edges'

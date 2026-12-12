@@ -20,35 +20,16 @@ export interface WidthPreset {
   readonly widthM: Meters
 }
 
-/** A group of width presets shown together. */
-export interface WidthPresetGroup {
-  /** Group heading, for example "Kart". */
-  readonly label: string
-  /** Which kind of vehicle the group is for, so the UI can show a car or kart icon. */
-  readonly vehicle: 'car' | 'kart'
-  /** The presets in this group. */
-  readonly presets: readonly WidthPreset[]
-}
-
-/** The width presets from TRK-2, in two groups. */
-export const WIDTH_PRESET_GROUPS: readonly WidthPresetGroup[] = [
-  {
-    label: 'Car',
-    vehicle: 'car',
-    presets: [
-      { id: 'fia-grade-1', label: 'FIA Grade 1', widthM: 12 },
-      { id: 'club-road', label: 'Club road', widthM: 10 },
-    ],
-  },
-  {
-    label: 'Kart',
-    vehicle: 'kart',
-    presets: [
-      { id: 'cik-grade-1', label: 'CIK Grade 1', widthM: 8 },
-      { id: 'outdoor-kart-club', label: 'Outdoor kart club', widthM: 6.5 },
-      { id: 'indoor-kart', label: 'Indoor kart circuit', widthM: 5 },
-    ],
-  },
+/**
+ * The width presets from TRK-2, in one list. Each title ends in "auto" or
+ * "kart" so the kind of circuit is clear without splitting the list into groups.
+ */
+export const WIDTH_PRESETS: readonly WidthPreset[] = [
+  { id: 'fia-grade-1', label: 'FIA Grade 1 (auto)', widthM: 12 },
+  { id: 'club-road', label: 'Club road (auto)', widthM: 10 },
+  { id: 'cik-grade-1', label: 'CIK Grade 1 (kart)', widthM: 8 },
+  { id: 'outdoor-kart-club', label: 'Outdoor club (kart)', widthM: 6.5 },
+  { id: 'indoor-kart', label: 'Indoor circuit (kart)', widthM: 5 },
 ]
 
 /**
