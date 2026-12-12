@@ -31,6 +31,11 @@ describe('scenario store', () => {
     expect(state().track.elements[2]!.widthM).toBeCloseTo(11.5, 9)
   })
 
+  it('sets every element to one width (TRK-2)', () => {
+    state().setAllWidths(12)
+    expect(state().track.elements.map((e) => e.widthM)).toEqual([12, 12, 12])
+  })
+
   it('adds at the end when nothing is selected', () => {
     state().select(null)
     state().addElement('corner')

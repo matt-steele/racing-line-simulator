@@ -88,10 +88,9 @@ test('corner attributes redraw the track (TRK-4)', async ({ page }) => {
 
 test('switches between metric and imperial (PREF-1)', async ({ page }) => {
   const widthReadout = page.locator('label', { hasText: 'Track width' }).locator('output')
-  await expect(widthReadout).toHaveText('8.0 m')
   await page.getByRole('tab', { name: 'Track' }).click()
+  await expect(widthReadout).toHaveText('8.0 m')
   await page.getByRole('radio', { name: 'ft · mph' }).click()
-  await page.getByRole('tab', { name: 'Elements' }).click()
   await expect(widthReadout).toHaveText('26 ft')
   await expect(page.getByTestId('scale-label')).toContainText('ft')
 })

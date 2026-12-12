@@ -36,6 +36,8 @@ export interface ScenarioActions {
   removeElement(id: string): void
   /** Moves an element one place earlier (-1) or later (+1). */
   moveElement(id: string, step: -1 | 1): void
+  /** Sets every element to the same width (TRK-2). */
+  setAllWidths(widthM: number): void
   /** Changes some fields of an element. The kind cannot change. */
   updateElement(id: string, patch: Partial<TrackElementSpec>): void
   /** Opens an element in the editor, or closes the editor with null. */
@@ -107,6 +109,7 @@ export const useScenarioStore = create<ScenarioState & ScenarioActions>()((set) 
         elements: state.track.elements.map((e) => (e.id === id ? ({ ...e, ...patch, id: e.id, kind: e.kind } as TrackElementSpec) : e)),
       },
     })),
+  setAllWidths: (widthM) => set((state) => ({ track: { elements: state.track.elements.map((e) => ({ ...e, widthM })) } })),
   select: (id) => set({ selectedId: id }),
   setUnits: (units) => set({ units }),
 }))

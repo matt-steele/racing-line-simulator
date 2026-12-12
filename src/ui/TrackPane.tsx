@@ -3,18 +3,20 @@
  *
  * @module ui/TrackPane
  */
+import { GlobalWidthField } from './GlobalWidthField'
 import { UnitsToggle } from './UnitsToggle'
 
 /**
  * The Track pane.
  *
- * @returns Track-wide settings and the build stamp.
+ * @returns Track-wide width, presets and units, and the build stamp.
  */
 export function TrackPane() {
   // Track-wide settings live here; per-element settings live under Elements.
   return (
     <div className="pane-scroll">
       <section className="panel-section" aria-label="Track settings">
+        <GlobalWidthField />
         <UnitsToggle />
       </section>
       <p className="build">

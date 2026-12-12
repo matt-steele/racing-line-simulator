@@ -1,8 +1,9 @@
 /**
- * One-tap preset chips, grouped under small headings (UI contract: ControlProps).
+ * One-tap preset chips in a wrapping row (UI contract: ControlProps).
  *
  * @module ui/ChipGroup
  */
+import type { ReactNode } from 'react'
 import type { ControlProps } from './contract'
 
 /** One chip. */
@@ -15,53 +16,35 @@ export interface Chip {
   readonly value: number
   /** Small secondary text, for example the width in the chosen units. */
   readonly detail: string
-}
-
-/** A heading with its chips. */
-export interface ChipSection {
-  /** Heading text. */
-  readonly label: string
-  /** Chips under the heading. */
-  readonly chips: readonly Chip[]
+  /** Optional icon shown before the label, for example a car or kart. */
+  readonly icon?: ReactNode
 }
 
 /** Extra props for the chip group. */
 export interface ChipGroupExtra {
-  /** Sections of chips. */
-  readonly sections: readonly ChipSection[]
+  /** The chips, in order. */
+  readonly chips: readonly Chip[]
 }
 
 /**
  * Chip group. The chip whose value equals the current value is highlighted.
  *
- * @param props - Control props plus the chip sections.
+ * @param props - Control props plus the chips.
  * @param props.value - Current value.
  * @param props.onChange - Called with a chip's value when tapped.
  * @param props.label - Accessible label for the whole group.
- * @param props.sections - Chip sections.
+ * @param props.chips - The chips.
  * @returns The chips.
  */
-export function ChipGroup({ value, onChange, label, sections }: ControlProps<number> & ChipGroupExtra) {
-  // Each section is a small heading followed by a wrapping row of chips.
+export function ChipGroup({ value, onChange, label, chips }: ControlProps<number> & ChipGroupExtra) {
+  // One wrapping row; each chip carries its own icon instead of a group heading.
   return (
-    <div className="chip-group" role="group" aria-label={label}>
-      {sections.map((section) => (
-        <div key={section.label} className="chip-section">
-          <span className="chip-heading">{section.label}</span>
-          <div className="chip-row">
-            {section.chips.map((chip) => (
-              <button
-                key={chip.id}
-                type="button"
-                aria-pressed={Math.abs(chip.value - value) < 1e-9}
-                className="chip"
-                onClick={() => onChange(chip.value)}
-              >
-                {chip.label} <small>{chip.detail}</small>
-              </button>
-            ))}
-          </div>
-        </div>
+    <div className="chip-group chip-row" role="group" aria-label={label}>
+      {chips.map((chip) => (
+        <button key={chip.id} type="button" aria-pressed={Math.abs(chip.value - value) < 1e-9} className="chip" onClick={() => onChange(chip.value)}>
+          {chip.icon}
+          <span>{chip.label}</span> <small>{chip.detail}</small>
+        </button>
       ))}
     </div>
   )

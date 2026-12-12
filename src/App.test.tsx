@@ -34,9 +34,9 @@ describe('App', () => {
 
   it('switches every length readout to feet', () => {
     render(<App />)
-    const readout = () => screen.getByText('Track width').parentElement!.querySelector('output')!
+    // The element's own width shows under Elements; units live in the Track sub-menu (PREF-5).
+    const readout = () => screen.getByText('Width', { exact: true }).parentElement!.querySelector('output')!
     expect(readout()).toHaveTextContent('8.0 m')
-    // Units live in the Track sub-menu (PREF-5).
     fireEvent.click(screen.getByRole('tab', { name: 'Track' }))
     fireEvent.click(screen.getByRole('radio', { name: 'ft · mph' }))
     fireEvent.click(screen.getByRole('tab', { name: 'Elements' }))
@@ -44,10 +44,20 @@ describe('App', () => {
     expect(screen.queryAllByText(/\d m$/)).toHaveLength(0)
   })
 
-  it('edits the width with a preset chip', () => {
+  it('sets every element at once from a width preset in the Track menu (TRK-2)', () => {
     render(<App />)
-    fireEvent.click(screen.getByRole('button', { name: /Indoor kart circuit/ }))
-    expect(useScenarioStore.getState().track.elements[1]!.widthM).toBe(5)
+    fireEvent.click(screen.getByRole('tab', { name: 'Track' }))
+    const chip = screen.getByRole('button', { name: /Indoor kart circuit/ })
+    expect(chip.querySelector('[aria-label="Kart circuit"]')).not.toBeNull()
+    fireEvent.click(chip)
+    expect(useScenarioStore.getState().track.elements.map((e) => e.widthM)).toEqual([5, 5, 5])
+  })
+
+  it('lists corner attributes in the fixed order (PREF-7)', () => {
+    render(<App />)
+    const labels = [...screen.getByRole('region', { name: 'Edit element 2' }).querySelectorAll('.control-label > span:first-child, .control-label:not(.control-label-row)')].map((el) => el.textContent?.trim())
+    const order = ['Direction', 'Apex', 'Degrees', 'Speed', 'Radius', 'Width', 'Width Change']
+    expect(labels.filter((l) => order.includes(l ?? ''))).toEqual(order)
   })
 
   it('removes an element with the red X on its card, down to two (PREF-6)', () => {

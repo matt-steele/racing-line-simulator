@@ -24,6 +24,8 @@ export interface WidthPreset {
 export interface WidthPresetGroup {
   /** Group heading, for example "Kart". */
   readonly label: string
+  /** Which kind of vehicle the group is for, so the UI can show a car or kart icon. */
+  readonly vehicle: 'car' | 'kart'
   /** The presets in this group. */
   readonly presets: readonly WidthPreset[]
 }
@@ -32,6 +34,7 @@ export interface WidthPresetGroup {
 export const WIDTH_PRESET_GROUPS: readonly WidthPresetGroup[] = [
   {
     label: 'Car',
+    vehicle: 'car',
     presets: [
       { id: 'fia-grade-1', label: 'FIA Grade 1', widthM: 12 },
       { id: 'club-road', label: 'Club road', widthM: 10 },
@@ -39,6 +42,7 @@ export const WIDTH_PRESET_GROUPS: readonly WidthPresetGroup[] = [
   },
   {
     label: 'Kart',
+    vehicle: 'kart',
     presets: [
       { id: 'cik-grade-1', label: 'CIK Grade 1', widthM: 8 },
       { id: 'outdoor-kart-club', label: 'Outdoor kart club', widthM: 6.5 },

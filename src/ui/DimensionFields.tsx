@@ -1,11 +1,10 @@
 /**
- * Width (with one-tap presets) and length sliders for any element (TRK-2, TRK-3).
+ * Width and length sliders for any element (TRK-2, TRK-3).
  *
  * @module ui/DimensionFields
  */
-import { defaultLengthM, effectiveLengthM, lengthRangeM, WIDTH_LIMITS, WIDTH_PRESET_GROUPS, type TrackElementSpec } from '@core/geometry'
+import { defaultLengthM, effectiveLengthM, lengthRangeM, WIDTH_LIMITS, type TrackElementSpec } from '@core/geometry'
 import { formatLength, fromDisplayLength, lengthUnit, toDisplayLength, type DisplayUnits } from '@render'
-import { ChipGroup, type ChipSection } from './ChipGroup'
 import { SliderControl } from './SliderControl'
 
 /** Props shared by the dimension fields. */
@@ -19,21 +18,7 @@ export interface DimensionFieldProps {
 }
 
 /**
- * The width presets as chip sections, labelled in the chosen units.
- *
- * @param units - Display units.
- * @returns Chip sections for the car and kart groups.
- */
-function widthChips(units: DisplayUnits): ChipSection[] {
-  // One section per preset group, with each width shown in the chosen units.
-  return WIDTH_PRESET_GROUPS.map((group) => ({
-    label: group.label,
-    chips: group.presets.map((p) => ({ id: p.id, label: p.label, value: p.widthM, detail: formatLength(p.widthM, units) })),
-  }))
-}
-
-/**
- * Width slider and presets (TRK-2).
+ * Width slider for one element (TRK-2). Track-wide width and presets live in the Track menu.
  *
  * @param props - See {@link DimensionFieldProps}.
  * @param props.spec - The element being edited.
@@ -45,9 +30,8 @@ export function WidthField({ spec, units, onPatch }: DimensionFieldProps) {
   // The slider works in display units; the store always holds metres.
   const imperial = units === 'imperial'
   return (
-    <>
-      <SliderControl
-        label="Track width"
+    <SliderControl
+        label="Width"
         value={toDisplayLength(spec.widthM, units)}
         onChange={(v) => onPatch({ widthM: fromDisplayLength(v, units) })}
         min={toDisplayLength(WIDTH_LIMITS.min, units)}
@@ -56,8 +40,6 @@ export function WidthField({ spec, units, onPatch }: DimensionFieldProps) {
         decimals={imperial ? 0 : 1}
         unit={lengthUnit(units)}
       />
-      <ChipGroup label="Width presets" value={spec.widthM} onChange={(widthM) => onPatch({ widthM })} sections={widthChips(units)} />
-    </>
   )
 }
 
