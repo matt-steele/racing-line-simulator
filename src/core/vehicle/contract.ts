@@ -1,0 +1,44 @@
+/**
+ * Vehicle types and baseline parameters (CAR-1, CAR-4), in SI units.
+ *
+ * @module core/vehicle/contract
+ */
+import type { Kilograms, Meters, Watts } from '@core/units'
+
+/** The car types the app offers (CAR-1). */
+export type VehicleType = 'kart' | 'coupe' | 'openWheel'
+
+/** Every car type, in the order the UI lists them. */
+export const VEHICLE_TYPES: readonly VehicleType[] = ['kart', 'coupe', 'openWheel']
+
+/** Whether a preset's numbers are first guesses or researched values. */
+export type PresetStatus = 'placeholder' | 'researched'
+
+/** Baseline parameters for one car type, converted to SI. */
+export interface VehicleParams {
+  /** Display name, for example "Open-wheel". */
+  readonly label: string
+  /** Whether the numbers are placeholders or researched. */
+  readonly status: PresetStatus
+  /** Mass of car plus driver, in kilograms. */
+  readonly massKg: Kilograms
+  /** Peak power, in watts. */
+  readonly powerW: Watts
+  /** Tyre friction coefficient, dimensionless. */
+  readonly gripMu: number
+  /** Drag coefficient times frontal area, in square metres. */
+  readonly dragCdA: number
+  /** Lift (downforce) coefficient times area, in square metres. */
+  readonly downforceClA: number
+  /** Overall length, in metres. */
+  readonly lengthM: Meters
+  /** Overall width, in metres. */
+  readonly widthM: Meters
+  /** Front axle to rear axle, in metres. */
+  readonly wheelbaseM: Meters
+  /** Steering wheel angle per road wheel angle, dimensionless. */
+  readonly steeringRatio: number
+}
+
+/** Baselines for every car type. */
+export type VehiclePresets = Readonly<Record<VehicleType, VehicleParams>>

@@ -1,0 +1,10 @@
+/**
+ * Public entry point for vehicles. Import from `@core/vehicle` only (NFR-12).
+ *
+ * @module core/vehicle
+ */
+export type * from './contract'
+export { VEHICLE_TYPES } from './contract'
+export { FIELD_RULES } from './rules'
+export { parseVehiclePresets, type ParseResult } from './parse'
+export { getVehiclePreset, vehiclePresets } from './presets'
