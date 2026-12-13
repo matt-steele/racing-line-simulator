@@ -122,9 +122,9 @@ function corneringSpeed(
     const limit = grip.lateralLimit(here.grip)
     return Math.max(0, (Math.sqrt(Math.max(0, limit * limit - here.drag * here.drag)) + assist) / Math.abs(a))
   }
-  // Step 4: keep the answer between a speed the tyres can hold (lo) and one they cannot (hi). Each round
-  // tries the speed the demand fits, or halfway when that falls outside, so a light car whose drag at the
-  // cap outweighs its grip cannot overshoot to a standstill.
+  // Step 4: keep the answer between a speed the tyres can hold (lo) and one they cannot (hi). Rounds take
+  // turns: one tries the speed the demand fits, which lands close quickly; the next tries halfway, which
+  // always halves the gap. So a light car whose drag at the cap outweighs its grip cannot end at a standstill.
   let lo = 0
   let hi = start * start
   let v2 = hi
@@ -132,8 +132,8 @@ function corneringSpeed(
     const next = fit(v2)
     if (next >= v2) lo = v2
     else hi = v2
-    if (lo === hi || hi - lo <= 1e-12 * hi) break
-    v2 = next > lo && next < hi ? next : (lo + hi) / 2
+    if (hi - lo <= 1e-12 * hi) break
+    v2 = round % 2 === 0 && next > lo && next < hi ? next : (lo + hi) / 2
   }
   return Math.sqrt(lo)
 }

@@ -10,8 +10,10 @@
 import { create } from 'zustand'
 import type { AddedPoint, HandleEdit } from '@core/line'
 import type { AddedRibbon, RibbonEdit } from '@core/solver'
+import { DEFAULT_CAR, type CarChoice, type TuneKey, type VehicleType } from '@core/vehicle'
 import { isEdited, withPoint, withPointMoved, withRibbonAdded, withRibbonEdit, withRibbonRemoved } from './line-edits'
 import { exitWidthM, startBefore, startForRotation, TRACK_ORIGIN, type TrackElementKind, type TrackElementSpec, type TrackSpec } from '@core/geometry'
+import { withCarType } from './car-edits'
 import { createElement, switchKind, type KindMemory } from './element-factory'
 import { EMPTY_HISTORY, record, redo, undo, type History } from './history'
 import { nextIdFor, type OpenSave } from './scenario-io'
@@ -41,6 +43,8 @@ export interface ScenarioState {
   readonly addedPoints: readonly AddedPoint[]
   /** The driver's ribbon changes by ribbon id (INP-1, INP-2). Empty means the optimal default ribbons. */
   readonly inputEdits: Readonly<Record<string, RibbonEdit>>
+  /** The car and its slider settings (CAR-1, CAR-2). */
+  readonly car: CarChoice
   /** The named save this scenario came from or was last saved as, or null (PREF-2). */
   readonly openSave: OpenSave | null
   /** Undo and redo stacks of {@link UndoSnapshot}s (LINE-5). */
@@ -48,7 +52,7 @@ export interface ScenarioState {
 }
 
 /** The part of the state that undo and redo restore: everything the user edits. */
-export type UndoSnapshot = Pick<ScenarioState, 'track' | 'kindMemory' | 'nextId' | 'lineEdits' | 'addedPoints' | 'inputEdits' | 'openSave'>
+export type UndoSnapshot = Pick<ScenarioState, 'track' | 'kindMemory' | 'nextId' | 'lineEdits' | 'addedPoints' | 'inputEdits' | 'car' | 'openSave'>
 
 /** The store's actions. */
 export interface ScenarioActions {
@@ -88,6 +92,12 @@ export interface ScenarioActions {
   removeRibbon(id: string): void
   /** Puts every ribbon back at its optimal default. Undoable. */
   resetInputs(): void
+  /** Changes the car type, keeping power, grip and mass and putting aero at the new car's baseline (CAR-1). Undoable. */
+  setCarType(type: VehicleType): void
+  /** Sets one slider, percent (CAR-2). One slider drag is one undo step. */
+  tuneCar(key: TuneKey, value: number): void
+  /** Puts every slider back at the car's baseline (CAR-2). Undoable. */
+  resetTune(): void
   /** Turns the whole track to a rotation, radians, about a world pivot that stays put (TRK-18). One drag is one undo step. */
   rotateTrack(rotationRad: number, pivot: { x: number; y: number }): void
   /** Opens a saved scenario in place of the current one (PREF-2). Undoable, so a mistaken load costs nothing. */
@@ -114,6 +124,7 @@ export const INITIAL_STATE: ScenarioState = {
   lineEdits: {},
   addedPoints: [],
   inputEdits: {},
+  car: DEFAULT_CAR,
   openSave: null,
   history: EMPTY_HISTORY,
 }
@@ -124,7 +135,7 @@ export const INITIAL_STATE: ScenarioState = {
  * @param state - Any scenario state.
  * @returns Its track, type memory, id counter, line edits and open save.
  */
-const snapshotOf = (state: ScenarioState): UndoSnapshot => ({ track: state.track, kindMemory: state.kindMemory, nextId: state.nextId, lineEdits: state.lineEdits, addedPoints: state.addedPoints, inputEdits: state.inputEdits, openSave: state.openSave })
+const snapshotOf = (state: ScenarioState): UndoSnapshot => ({ track: state.track, kindMemory: state.kindMemory, nextId: state.nextId, lineEdits: state.lineEdits, addedPoints: state.addedPoints, inputEdits: state.inputEdits, car: state.car, openSave: state.openSave })
 
 /**
  * The state fields a loaded scenario replaces (PREF-2).
@@ -133,7 +144,7 @@ const snapshotOf = (state: ScenarioState): UndoSnapshot => ({ track: state.track
  * @param openSave - The named save it came from, or null for the autosaved working copy with no name.
  * @returns The patch: the track and line edits, a fresh id counter and type memory, and no selection.
  */
-const loaded = (data: ScenarioData, openSave: OpenSave | null): Partial<ScenarioState> => ({ track: data.track, lineEdits: data.lineEdits ?? {}, addedPoints: data.addedPoints ?? [], inputEdits: data.inputEdits ?? {}, nextId: nextIdFor(data.track), kindMemory: {}, selectedId: null, openSave })
+const loaded = (data: ScenarioData, openSave: OpenSave | null): Partial<ScenarioState> => ({ track: data.track, lineEdits: data.lineEdits ?? {}, addedPoints: data.addedPoints ?? [], inputEdits: data.inputEdits ?? {}, car: data.car ?? DEFAULT_CAR, nextId: nextIdFor(data.track), kindMemory: {}, selectedId: null, openSave })
 
 /**
  * Applies an edit and records the state before it as an undo step (NFR-5).
@@ -228,20 +239,28 @@ function appendTo(state: ScenarioState, kind: TrackElementKind): Partial<Scenari
   return commit(state, { track: { ...state.track, elements: next }, selectedId: id, nextId: state.nextId + 1 })
 }
 
+/**
+ * Removes an element, unless the track would drop below the minimum, and forgets its type memory.
+ *
+ * @param state - Current state.
+ * @param id - The element's id.
+ * @returns The state patch, or the state unchanged at the minimum.
+ */
+function removeFrom(state: ScenarioState, id: string): Partial<ScenarioState> {
+  // Enforce the minimum, then clear the selection if it was the removed element.
+  if (state.track.elements.length <= MIN_ELEMENTS) return state
+  const elements = state.track.elements.filter((e) => e.id !== id)
+  const { [id]: _forgotten, ...kindMemory } = state.kindMemory
+  return commit(state, { track: { ...state.track, elements }, selectedId: state.selectedId === id ? null : state.selectedId, kindMemory })
+}
+
 /** The scenario store hook. */
 export const useScenarioStore = create<ScenarioState & ScenarioActions>()((set, get) => ({
   ...INITIAL_STATE,
   addElement: (kind) => set((state) => appendTo(state, kind)),
   prependElement: (kind) => set((state) => prependTo(state, kind)),
   insertElement: (kind, index) => set((state) => insertAt(state, kind, index)),
-  removeElement: (id) =>
-    set((state) => {
-      // Enforce the minimum, then clear the selection if it was the removed element.
-      if (state.track.elements.length <= MIN_ELEMENTS) return state
-      const elements = state.track.elements.filter((e) => e.id !== id)
-      const { [id]: _forgotten, ...kindMemory } = state.kindMemory
-      return commit(state, { track: { ...state.track, elements }, selectedId: state.selectedId === id ? null : state.selectedId, kindMemory })
-    }),
+  removeElement: (id) => set((state) => removeFrom(state, id)),
   changeKind: (id, kind) =>
     set((state) => {
       // Step 1: nothing to do for a missing element or the same type.
@@ -277,6 +296,9 @@ export const useScenarioStore = create<ScenarioState & ScenarioActions>()((set, 
   },
   removeRibbon: (id) => set((state) => commit(state, { inputEdits: withRibbonRemoved(state, id) })),
   resetInputs: () => set((state) => (Object.keys(state.inputEdits).length > 0 ? commit(state, { inputEdits: {} }) : state)),
+  setCarType: (type) => set((state) => (type === state.car.type ? state : commit(state, { car: withCarType(state.car, type) }))),
+  tuneCar: (key, value) => set((state) => commit(state, { car: { ...state.car, tune: { ...state.car.tune, [key]: value } } }, `tune:${key}`)),
+  resetTune: () => set((state) => (Object.keys(state.car.tune).length > 0 ? commit(state, { car: { ...state.car, tune: {} } }) : state)),
   rotateTrack: (rotationRad, pivot) => set((state) => commit(state, { track: rotated(state.track, rotationRad, pivot) }, 'rotate')),
   loadScenario: (data, openSave) => set((state) => commit(state, loaded(data, openSave))),
   restoreScenario: (data, openSave) => set({ ...loaded(data, openSave), history: EMPTY_HISTORY }),

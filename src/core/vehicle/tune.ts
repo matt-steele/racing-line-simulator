@@ -45,6 +45,13 @@ const MIN_HIGH_DOWNFORCE = 1.5
 /** Extra drag (CdA, m²) for each m² of downforce added beyond the baseline; wings cost drag. */
 const DRAG_PER_DOWNFORCE = 0.2
 
+/**
+ * Tyre load sensitivity: grip per kilogram falls a little as the car gets heavier on the same tyres,
+ * grip ∝ (mass / baseline mass)^−this. Without it, extra mass only cuts drag per kilogram and a heavier
+ * car could come out faster.
+ */
+const LOAD_SENSITIVITY = 0.1
+
 /** Least drag, as a share of the baseline, when downforce is taken away. */
 const MIN_DRAG_SHARE = 0.4
 
@@ -91,13 +98,13 @@ export function tuneValue(car: CarChoice, key: TuneKey): number {
  * @returns Parameters in SI units for the solver and the ghost.
  */
 export function buildVehicle(car: CarChoice): VehicleParams {
-  // Step 1: power, grip and mass scale the baseline.
+  // Step 1: power, grip and mass scale the baseline; heavier tyres grip a little less per kilogram.
   const base = getVehiclePreset(car.type)
   const scale = (key: TuneKey) => tuneValue(car, key) / 100
-  // Step 2: aero sets downforce on the no-to-high scale; drag rises and falls with it.
-  const downforceClA = scale('aero') * highDownforce(base)
+  // Step 2: aero sets downforce on the no-to-high scale; drag rises and falls with it. Unset, it is the baseline exactly.
+  const downforceClA = car.tune.aero === undefined ? base.downforceClA : scale('aero') * highDownforce(base)
   const dragCdA = Math.max(MIN_DRAG_SHARE * base.dragCdA, base.dragCdA + DRAG_PER_DOWNFORCE * (downforceClA - base.downforceClA))
-  return { ...base, powerW: base.powerW * scale('power'), gripMu: base.gripMu * scale('grip'), massKg: base.massKg * scale('mass'), downforceClA, dragCdA }
+  return { ...base, powerW: base.powerW * scale('power'), gripMu: base.gripMu * scale('grip') * scale('mass') ** -LOAD_SENSITIVITY, massKg: base.massKg * scale('mass'), downforceClA, dragCdA }
 }
 
 /**

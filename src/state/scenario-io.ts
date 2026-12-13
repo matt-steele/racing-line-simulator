@@ -4,6 +4,7 @@
  * @module state/scenario-io
  */
 import type { TrackSpec } from '@core/geometry'
+import type { CarChoice } from '@core/vehicle'
 import type { ScenarioData } from '@storage'
 import type { LineFields } from './line-edits'
 
@@ -19,6 +20,8 @@ export interface OpenSave {
 export interface ScenarioFields extends LineFields {
   /** The track being built. */
   readonly track: TrackSpec
+  /** The car and its slider settings (CAR-1, CAR-2). */
+  readonly car: CarChoice
 }
 
 /**
@@ -28,8 +31,8 @@ export interface ScenarioFields extends LineFields {
  * @returns The scenario to save.
  */
 export function scenarioOf(state: ScenarioFields): ScenarioData {
-  // The track, the user's line and the driver's pedal markers.
-  return { track: state.track, lineEdits: state.lineEdits, addedPoints: state.addedPoints, inputEdits: state.inputEdits }
+  // The track, the user's line, the driver's pedal markers and the car.
+  return { track: state.track, lineEdits: state.lineEdits, addedPoints: state.addedPoints, inputEdits: state.inputEdits, car: state.car }
 }
 
 /**
