@@ -136,6 +136,15 @@ describe('App', () => {
   })
 })
 
+describe('track rotation (TRK-18)', () => {
+  it('shows the rotate handle only in track editor mode', () => {
+    render(<App />)
+    expect(screen.getByRole('button', { name: /Rotate track, now 0°/ })).toBeInTheDocument()
+    act(() => useUiStore.getState().setEditorOn(false))
+    expect(screen.queryByRole('button', { name: /Rotate track/ })).not.toBeInTheDocument()
+  })
+})
+
 describe('seam + buttons (TRK-1, PREF-6)', () => {
   it('inserts the chosen element between two elements', () => {
     render(<App />)
