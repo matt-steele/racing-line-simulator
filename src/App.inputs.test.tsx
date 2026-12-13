@@ -127,4 +127,16 @@ describe('input ribbons on the map', () => {
     expect(screen.getByTestId('ribbon-x1-end')).toHaveTextContent('70')
     expect(screen.getByRole('group', { name: 'Throttle 1 start settings' })).toBeInTheDocument()
   })
+
+  it('slides a start no later than its own end, and an end no earlier than its start (Matt, Dec 13)', () => {
+    useUiStore.setState({ tool: 'inputs' })
+    render(<App />)
+    fireEvent.click(screen.getByTestId('ribbon-b0-start'))
+    const startMax = Number(screen.getByRole('slider', { name: /Earlier/ }).getAttribute('max'))
+    fireEvent.click(screen.getByRole('button', { name: 'Close marker' }))
+    fireEvent.click(screen.getByTestId('ribbon-b0-end'))
+    const endMin = Number(screen.getByRole('slider', { name: /Earlier/ }).getAttribute('min'))
+    expect(startMax).toBeGreaterThan(0)
+    expect(endMin).toBeCloseTo(-startMax, 1)
+  })
 })

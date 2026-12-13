@@ -18,10 +18,12 @@ test('braking well past the brake spot runs the ghost wide and costs time (INP-4
   await expect(page.getByTestId('ribbon-b0-start')).toHaveText(/^\d+$/)
   await expect(page.getByTestId('ribbon-t0-end')).toHaveText('100')
   await expect(page.getByTestId('ghost-line')).toHaveCount(0)
-  // Step 2: tap the brake start and slide it 10 m later; the end is pushed along with it.
-  await page.getByTestId('ribbon-b0-start').click()
-  await page.getByRole('slider', { name: /Earlier/ }).fill('10')
-  await page.getByRole('button', { name: 'Close marker' }).click()
+  // Step 2: slide the brake's end 10 m later, then its start, which stops at the end (Matt, Dec 13).
+  for (const end of ['end', 'start']) {
+    await page.getByTestId(`ribbon-b0-${end}`).click()
+    await page.getByRole('slider', { name: /Earlier/ }).fill('10')
+    await page.getByRole('button', { name: 'Close marker' }).click()
+  }
   await expect(page.getByTestId('ghost-line')).toBeVisible()
   await expect(page.getByTestId('time-delta')).toHaveText(/^\+\d+\.\d\ds$/)
   expect(Number(await time.textContent())).toBeGreaterThan(optimal + 0.2)
