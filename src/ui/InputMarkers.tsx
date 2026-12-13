@@ -100,9 +100,10 @@ export function InputMarkers(props: InputMarkersProps) {
   // Step 1: a tap selects a circle; a second tap on it, or the card's close button, deselects it.
   const selected = useUiStore((s) => s.selectedRibbon)
   const setSelected = useUiStore((s) => s.setSelectedRibbon)
+  const setInputSpot = useUiStore((s) => s.setInputSpot)
   const kinds = [props.plan.brakes, props.plan.throttles]
   const isSel = (id: string, end: RibbonEnd) => selected?.id === id && selected.end === end
-  const tap = (id: string, end: RibbonEnd) => setSelected(isSel(id, end) ? null : { id, end })
+  const tap = (id: string, end: RibbonEnd) => (setInputSpot(null), setSelected(isSel(id, end) ? null : { id, end }))
   // Step 2: the selected circle's ribbon, its unshifted self and its room.
   const list = kinds.find((k) => k.some((r) => r.id === selected?.id)) ?? []
   const index = list.findIndex((r) => r.id === selected?.id)

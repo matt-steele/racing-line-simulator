@@ -72,28 +72,40 @@ test('the marker card drags by its header and opens there next time (INP-1)', as
   await expect(card).toHaveCount(0)
 })
 
-test('a tap on the line adds a throttle pair, and Remove takes a pair away (INP-2; Matt, Dec 13)', async ({ page }) => {
-  // Step 1: tap the line early on the first straight, where no throttle ribbon runs, at a spot no control covers.
+test('a tap on the line offers Brake or Throttle, and Remove takes a pair away (INP-1, INP-2; Matt, Dec 13)', async ({ page }) => {
+  // Step 1: tap the line early on the first straight, where no ribbon runs, at a spot no control covers.
   await page.getByRole('radio', { name: 'Inputs' }).click()
-  const spot = await page.locator('[data-testid="racing-line"] .line-glow').evaluate((el) => {
-    const path = el as SVGPathElement
-    const m = path.getScreenCTM()!
-    const svg = path.ownerSVGElement!
-    for (let f = 0.02; f < 0.2; f += 0.01) {
-      const p = path.getPointAtLength(path.getTotalLength() * f)
-      const at = { x: p.x * m.a + p.y * m.c + m.e, y: p.x * m.b + p.y * m.d + m.f }
-      if (svg.contains(document.elementFromPoint(at.x, at.y))) return at
-    }
-    throw new Error('the first straight is covered')
-  })
+  const spotAt = (from: number) =>
+    page.locator('[data-testid="racing-line"] .line-glow').evaluate((el, f0) => {
+      const path = el as SVGPathElement
+      const m = path.getScreenCTM()!
+      const svg = path.ownerSVGElement!
+      for (let f = f0; f < 0.2; f += 0.005) {
+        const p = path.getPointAtLength(path.getTotalLength() * f)
+        const at = { x: p.x * m.a + p.y * m.c + m.e, y: p.x * m.b + p.y * m.d + m.f }
+        if (svg.contains(document.elementFromPoint(at.x, at.y))) return at
+      }
+      throw new Error('the first straight is covered')
+    }, from)
+  const spot = await spotAt(0.02)
   await page.mouse.click(spot.x, spot.y)
-  // Step 2: the new pair is a light lift, and its card is open.
+  // Step 2: the chooser adds a throttle pair, a light lift, and opens its card.
+  const chooser = page.getByRole('group', { name: 'Add a marker here' })
+  await expect(chooser).toBeVisible()
+  await chooser.getByRole('button', { name: 'Throttle' }).click()
+  await expect(chooser).toHaveCount(0)
   await expect(page.getByTestId('ribbon-x1-start')).toHaveText('100')
   await expect(page.getByTestId('ribbon-x1-end')).toHaveText('70')
   await expect(page.getByRole('group', { name: /^Throttle \d start settings$/ })).toBeVisible()
-  // Step 3: Remove takes it away again, and the first brake pair too.
+  // Step 3: Remove takes it away; the same spot then takes a brake pair, a light dab.
   await page.getByRole('button', { name: 'Remove' }).click()
   await expect(page.getByTestId('ribbon-x1-start')).toHaveCount(0)
+  await page.mouse.click(spot.x, spot.y)
+  await chooser.getByRole('button', { name: 'Brake' }).click()
+  await expect(page.getByTestId('ribbon-x1-start')).toHaveText('50')
+  await expect(page.getByRole('group', { name: /^Brake \d start settings$/ })).toBeVisible()
+  await page.getByRole('button', { name: 'Remove' }).click()
+  // Step 4: Remove takes a default pair away too, and that costs time.
   await page.getByTestId('ribbon-b0-start').click()
   await page.getByRole('button', { name: 'Remove' }).click()
   await expect(page.getByTestId('ribbon-b0-end')).toHaveCount(0)

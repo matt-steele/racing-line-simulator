@@ -1350,3 +1350,59 @@ button:disabled {
   stroke-linejoin: round;
   opacity: 0.9;
 }
+
+/* The Brake / Throttle chooser a tap on the line opens with the Inputs tool (INP-1, INP-2). */
+.add-input {
+  position: absolute;
+  z-index: 5;
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  padding: 4px;
+  border: 1px solid var(--line-soft);
+  border-radius: 999px;
+  background: rgb(15 23 42 / 0.92);
+  box-shadow: 0 8px 20px rgb(0 0 0 / 0.4);
+  transform: translate(-50%, calc(-100% - 14px));
+  white-space: nowrap;
+}
+
+.add-input-below {
+  transform: translate(-50%, 14px);
+}
+
+.add-input-option {
+  min-height: calc(var(--tap) - 8px);
+  padding: 0 0.9rem;
+  border: none;
+  border-radius: 999px;
+  color: #fff;
+  font: inherit;
+  font-size: 0.85rem;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.add-input-brake {
+  background: #dc2626;
+}
+
+.add-input-throttle {
+  background: #16a34a;
+}
+
+.add-input-option:disabled {
+  opacity: 0.35;
+  cursor: default;
+}
+
+.add-input-close {
+  min-width: calc(var(--tap) - 8px);
+  min-height: calc(var(--tap) - 8px);
+  border: none;
+  background: transparent;
+  color: var(--muted);
+  font: inherit;
+  font-size: 1.2rem;
+  cursor: pointer;
+}
