@@ -10,13 +10,14 @@ import { useUiStore } from '@state'
 /**
  * The header menu.
  *
- * @returns A menu button that drops down the Track editor switch and the build stamp.
+ * @returns A menu button that drops down the Track editor switch, Saves and the build stamp.
  */
 export function AppMenu() {
   // Step 1: the list is open only while the user is choosing.
   const [open, setOpen] = useState(false)
   const editorOn = useUiStore((s) => s.editorOn)
   const setEditorOn = useUiStore((s) => s.setEditorOn)
+  const setSavesOpen = useUiStore((s) => s.setSavesOpen)
   // Step 2: close when focus leaves the menu, for example a tap elsewhere.
   return (
     <div className="app-menu" onBlur={(e) => !e.currentTarget.contains(e.relatedTarget) && setOpen(false)}>
@@ -28,6 +29,11 @@ export function AppMenu() {
           <li role="none">
             <button type="button" role="menuitemcheckbox" aria-checked={editorOn} onClick={() => setEditorOn(!editorOn)}>
               Track editor <span className={editorOn ? 'switch switch-on' : 'switch'} aria-hidden="true" />
+            </button>
+          </li>
+          <li role="none">
+            <button type="button" role="menuitem" onClick={() => { setOpen(false); setSavesOpen(true) }}>
+              Saves <span aria-hidden="true">💾</span>
             </button>
           </li>
           <li role="none">

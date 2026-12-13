@@ -906,3 +906,146 @@ button:disabled {
   stroke-linecap: round;
   stroke-linejoin: round;
 }
+
+/* Saves panel (PREF-2): a bottom sheet on a phone, a card at the top right on wider screens. */
+.saves-panel {
+  position: fixed;
+  z-index: 30;
+  right: 0;
+  bottom: 0;
+  left: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 0.5rem;
+  max-height: 70vh;
+  padding: 0.75rem 0.9rem calc(0.75rem + env(safe-area-inset-bottom));
+  border: 1px solid var(--line-soft);
+  border-radius: var(--radius) var(--radius) 0 0;
+  background: var(--panel-raised);
+  box-shadow: 0 -12px 30px rgb(0 0 0 / 0.45);
+}
+
+@media (min-width: 700px) {
+  .saves-panel {
+    top: 4.25rem;
+    right: 0.75rem;
+    bottom: auto;
+    left: auto;
+    width: 360px;
+    border-radius: var(--radius);
+  }
+}
+
+.saves-head {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+}
+
+.saves-head h2 {
+  margin: 0;
+  font-size: 1.05rem;
+}
+
+.saves-form {
+  display: flex;
+  gap: 0.5rem;
+}
+
+.saves-form input,
+.save-rename {
+  flex: 1;
+  min-width: 0;
+  min-height: var(--tap);
+  padding: 0 0.7rem;
+  border: 1px solid var(--line-soft);
+  border-radius: 10px;
+  background: var(--bg);
+  color: inherit;
+  font: inherit;
+}
+
+.saves-save {
+  min-width: 5.5rem;
+  min-height: var(--tap);
+  border: none;
+  border-radius: 10px;
+  background: var(--accent);
+  color: #111;
+  font-weight: 700;
+  cursor: pointer;
+}
+
+.saves-status,
+.saves-empty {
+  margin: 0;
+  color: var(--muted);
+  font-size: 0.8rem;
+}
+
+.saves-list {
+  min-height: 0;
+  margin: 0;
+  padding: 0;
+  overflow-y: auto;
+  list-style: none;
+}
+
+.save-row {
+  display: flex;
+  align-items: center;
+  gap: 0.25rem;
+  border-top: 1px solid var(--line-soft);
+}
+
+.save-load {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  align-items: flex-start;
+  min-width: 0;
+  min-height: var(--tap);
+  padding: 0.35rem 0.25rem;
+  border: none;
+  background: transparent;
+  color: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+
+.save-name {
+  max-width: 100%;
+  overflow: hidden;
+  font-weight: 600;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.save-load small {
+  color: var(--muted);
+  font-size: 0.72rem;
+}
+
+.save-row-open .save-name::before {
+  content: '● ';
+  color: var(--accent);
+}
+
+.save-icon {
+  min-width: var(--tap);
+  min-height: var(--tap);
+  border: none;
+  border-radius: 10px;
+  background: transparent;
+  color: inherit;
+  font-size: 1rem;
+  cursor: pointer;
+}
+
+.save-delete-confirm {
+  padding: 0 0.6rem;
+  background: var(--danger);
+  color: #111;
+  font-size: 0.8rem;
+  font-weight: 700;
+}

@@ -8,7 +8,7 @@ import { useMemo } from 'react'
 import { summarizeRun } from '@core/scoring'
 import { TrackView } from '@render'
 import { useDefaultLine, useScenarioStore, useSolvedRun, useTrackGeometry, useUiStore } from '@state'
-import { AppMenu, EditorPanel, MapEditControls, OutcomesStrip, TrackRotateControl, TrackSettings, UndoControls } from '@ui'
+import { AppMenu, EditorPanel, MapEditControls, OutcomesStrip, SavesPanel, TrackRotateControl, TrackSettings, UndoControls } from '@ui'
 
 /**
  * Root component of the app.
@@ -30,6 +30,7 @@ function App() {
   const units = useScenarioStore((s) => s.units)
   const select = useScenarioStore((s) => s.select)
   const editorOn = useUiStore((s) => s.editorOn)
+  const savesOpen = useUiStore((s) => s.savesOpen)
   const outcomesOpen = useUiStore((s) => s.outcomesOpen)
   const setOutcomesOpen = useUiStore((s) => s.setOutcomesOpen)
   // Step 3: with editor mode off, the map shows no selection and taps do nothing.
@@ -54,17 +55,19 @@ function App() {
             <>
               <OutcomesStrip summary={summary} units={units} open={outcomesOpen} onOpenChange={setOutcomesOpen} />
               <UndoControls />
+              {/* The gear stays in both modes; with editor mode off it holds only the units switch (PREF-1, PREF-5). */}
+              <TrackSettings key={editorOn ? 'edit' : 'units'} unitsOnly={!editorOn} />
               {editorOn && (
                 <>
                   <TrackRotateControl geometry={geometry} projection={projection} pinView={pinView} />
                   <MapEditControls geometry={geometry} projection={projection} />
-                  <TrackSettings />
                 </>
               )}
             </>
           )}
         />
         {editorOn && <EditorPanel />}
+        {savesOpen && <SavesPanel />}
       </main>
     </div>
   )
