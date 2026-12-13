@@ -98,10 +98,12 @@ export function usePanZoom(ref: RefObject<SVGSVGElement | null>, bounds: Bounds)
   const fitted = useMemo(() => fitView(bounds, size), [bounds, size])
   const view = manual ?? fitted
   // Step 2: every user move starts from the view currently on screen.
-  const update = useCallback((change: (v: ViewTransform) => ViewTransform) => setManual((m) => change(m ?? fitted)), [fitted])
+  const update = useCallback((change: (v: ViewTransform) => ViewTransform) => setManual((m) => finiteOr(change(m ?? fitted), m)), [fitted])
   const fit = useCallback(() => setManual(null), [])
   const pin = useCallback(() => setManual((m) => m ?? fitted), [fitted])
   const pointers = useRef(new Map<number, PointerPoint>())
+  const foreign = useRef(new Set<number>())
+  useLiftAnywhere(pointers, foreign)
   // Step 3: wheel zoom about the cursor (a native listener, so it can stop the page scrolling).
   useEffect(() => {
     const el = ref.current
@@ -114,11 +116,24 @@ export function usePanZoom(ref: RefObject<SVGSVGElement | null>, bounds: Bounds)
     el.addEventListener('wheel', onWheel, { passive: false })
     return () => el.removeEventListener('wheel', onWheel)
   }, [ref, update])
-  return { view, size, fit, pin, handlers: usePointerHandlers(pointers, update), outerHandlers: useOuterHandlers(ref, pointers, update) }
+  return { view, size, fit, pin, handlers: usePointerHandlers(pointers, update), outerHandlers: useOuterHandlers(ref, { pointers, foreign }, update) }
 }
 
-/** Pointers down anywhere on the map, its controls included: more than one means a pinch or twist is under way. */
-let pointersDown = 0
+/**
+ * A view with every number finite, or the fallback, so a bad step never leaves the map stuck.
+ *
+ * @param next - The proposed view.
+ * @param fallback - The view to keep instead.
+ * @returns The proposed view if it is sound.
+ */
+function finiteOr(next: ViewTransform, fallback: ViewTransform | null): ViewTransform | null {
+  // Scale, offsets and rotation must all be real numbers, and the scale above zero.
+  const sound = [next.scale, next.tx, next.ty, next.rotation ?? 0].every(Number.isFinite) && next.scale > 0
+  return sound ? next : fallback
+}
+
+/** Ids of the pointers down anywhere on the map, its controls included: more than one means a pinch or twist. */
+const downIds = new Set<number>()
 
 /**
  * True while two or more fingers are on the map, so a control such as a line handle can
@@ -126,28 +141,57 @@ let pointersDown = 0
  *
  * @returns Whether a multi-finger gesture is under way.
  */
-export const isMultiPointer = (): boolean => pointersDown > 1
+export const isMultiPointer = (): boolean => downIds.size > 1
+
+/** The pointers a gesture tracks: positions by id, and which of them landed on an on-map control. */
+interface Tracked {
+  /** Positions of the pointers in the gesture, by id. */
+  readonly pointers: RefObject<Map<number, PointerPoint>>
+  /** Ids of the pointers that went down on a control rather than the SVG. */
+  readonly foreign: RefObject<Set<number>>
+}
+
+/**
+ * Forgets a pointer wherever it lifts or is cancelled, even off the map or on a control that
+ * swallowed the event, so a lost "up" can never leave a ghost finger in the gesture.
+ *
+ * @param pointers - Shared map of active pointers.
+ * @param foreign - Ids of pointers that landed on a control.
+ */
+function useLiftAnywhere(pointers: Tracked['pointers'], foreign: Tracked['foreign']) {
+  // Window listeners in the capture phase run before any handler can stop the event.
+  useEffect(() => {
+    const forget = (e: PointerEvent) => {
+      downIds.delete(e.pointerId)
+      pointers.current.delete(e.pointerId)
+      foreign.current.delete(e.pointerId)
+    }
+    window.addEventListener('pointerup', forget, true)
+    window.addEventListener('pointercancel', forget, true)
+    return () => {
+      window.removeEventListener('pointerup', forget, true)
+      window.removeEventListener('pointercancel', forget, true)
+    }
+  }, [pointers, foreign])
+}
 
 /**
  * Capture-phase handlers that let a pointer on an on-map control join a two-finger gesture.
  * Pointers that land on the SVG itself are left to its own handlers.
  *
  * @param ref - The SVG element.
- * @param pointers - Shared map of active pointers.
+ * @param tracked - The gesture's pointers and which of them are on controls.
  * @param update - Applies a change to the view on screen.
  * @returns The capture-phase handlers.
  */
-function useOuterHandlers(
-  ref: RefObject<SVGSVGElement | null>,
-  pointers: RefObject<Map<number, PointerPoint>>,
-  update: (change: (v: ViewTransform) => ViewTransform) => void,
-): PanZoom['outerHandlers'] {
-  // Step 1: a control's pointer is one whose target is outside the SVG.
-  const foreign = useRef(new Set<number>())
-  const onControl = (e: ReactPointerEvent<HTMLElement>) => !ref.current?.contains(e.target as Node)
+function useOuterHandlers(ref: RefObject<SVGSVGElement | null>, tracked: Tracked, update: (change: (v: ViewTransform) => ViewTransform) => void): PanZoom['outerHandlers'] {
+  // Step 1: a primary pointer starts a fresh gesture, so anything left over is dropped first.
+  const { pointers, foreign } = tracked
   const onPointerDownCapture = (e: ReactPointerEvent<HTMLElement>) => {
-    pointersDown++
-    if (!ref.current || !onControl(e)) return
+    if (e.isPrimary) [downIds, pointers.current, foreign.current].forEach((c) => c.clear())
+    downIds.add(e.pointerId)
+    // A control's pointer is one whose target is outside the SVG.
+    if (!ref.current || ref.current.contains(e.target as Node)) return
     foreign.current.add(e.pointerId)
     pointers.current.set(e.pointerId, localPoint(e, ref.current))
   }
@@ -161,7 +205,7 @@ function useOuterHandlers(
   }
   // Step 3: forget it when it lifts.
   const onPointerUpCapture = (e: ReactPointerEvent<HTMLElement>) => {
-    pointersDown = Math.max(0, pointersDown - 1)
+    downIds.delete(e.pointerId)
     if (foreign.current.delete(e.pointerId)) pointers.current.delete(e.pointerId)
   }
   return { onPointerDownCapture, onPointerMoveCapture, onPointerUpCapture, onPointerCancelCapture: onPointerUpCapture }

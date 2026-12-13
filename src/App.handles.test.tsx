@@ -1,4 +1,4 @@
-// Draggable line handles and reset on the map, with editor mode off (LINE-3, LINE-5, NFR-5).
+// Line points on the map: tap to select, sliders to move, and reset, with editor mode off (LINE-3, LINE-5, NFR-5).
 import { act, fireEvent, render, screen } from '@testing-library/react'
 import { beforeAll, beforeEach, describe, expect, it } from 'vitest'
 import { INITIAL_STATE, INITIAL_UI, useScenarioStore, useUiStore } from '@state'
@@ -28,39 +28,44 @@ describe('line handles on the map', () => {
     expect(document.querySelectorAll('circle.handle')).toHaveLength(0)
   })
 
-  it('drags the apex to a new track position, then resets the line', () => {
+  it('taps the apex to select it, slides it later and to the right, then resets the line', () => {
     render(<App />)
     const apex = screen.getByRole('button', { name: 'Apex point, corner 1' })
-    fireEvent.pointerDown(apex, { pointerId: 1, clientX: 400, clientY: 300, buttons: 1 })
-    fireEvent.pointerMove(apex, { pointerId: 1, clientX: 420, clientY: 310, buttons: 1 })
+    fireEvent.click(apex)
+    expect(apex).toHaveAttribute('aria-pressed', 'true')
+    fireEvent.change(screen.getByRole('slider', { name: /Earlier/ }), { target: { value: '1.5' } })
+    fireEvent.change(screen.getByRole('slider', { name: /Left/ }), { target: { value: '0.5' } })
     const edit = useScenarioStore.getState().lineEdits['c0-apex-0']
-    expect(edit).toBeDefined()
+    expect(edit?.alongM).toBeCloseTo(1.5, 9)
+    // Right is negative offset: positive offsets are to the left.
+    expect(edit?.offsetM).toBeCloseTo(-0.5, 9)
     fireEvent.click(screen.getByRole('button', { name: 'Reset line' }))
     expect(useScenarioStore.getState().lineEdits).toEqual({})
     expect(screen.queryByRole('button', { name: 'Reset line' })).not.toBeInTheDocument()
   })
 
-  it('shows an added point, and removes it after a tap on it', () => {
+  it('closes the card with its close button or a second tap on the point', () => {
     render(<App />)
-    const handles = useScenarioStore.getState()
-    act(() => handles.addPoint(5, 0))
-    const point = screen.getByRole('button', { name: 'Added point, on the line' })
-    // A press that does not move is a tap: it shows the remove button.
-    fireEvent.pointerDown(point, { pointerId: 2, clientX: 100, clientY: 100, buttons: 1 })
-    fireEvent.pointerUp(point, { pointerId: 2, clientX: 100, clientY: 100 })
-    fireEvent.click(screen.getByRole('button', { name: 'Remove point' }))
-    expect(useScenarioStore.getState().addedPoints).toEqual([])
-    expect(screen.queryByRole('button', { name: 'Added point, on the line' })).not.toBeInTheDocument()
+    const apex = screen.getByRole('button', { name: 'Apex point, corner 1' })
+    fireEvent.click(apex)
+    fireEvent.click(screen.getByRole('button', { name: 'Close point' }))
+    expect(screen.queryByRole('slider', { name: /Earlier/ })).not.toBeInTheDocument()
+    fireEvent.click(apex)
+    fireEvent.click(apex)
+    expect(screen.queryByRole('slider', { name: /Earlier/ })).not.toBeInTheDocument()
   })
 
-  it('drags an added point to an absolute place, and reset clears it', () => {
+  it('slides an added point to an absolute place, removes it from its card, and reset clears points', () => {
     render(<App />)
     act(() => useScenarioStore.getState().addPoint(5, 0))
-    const point = screen.getByRole('button', { name: 'Added point, on the line' })
-    fireEvent.pointerDown(point, { pointerId: 3, clientX: 400, clientY: 300, buttons: 1 })
-    fireEvent.pointerMove(point, { pointerId: 3, clientX: 420, clientY: 310, buttons: 1 })
-    expect(useScenarioStore.getState().addedPoints[0]?.id).toBe('u1')
+    fireEvent.click(screen.getByRole('button', { name: 'Added point, on the line' }))
+    fireEvent.change(screen.getByRole('slider', { name: /Earlier/ }), { target: { value: '2' } })
+    expect(useScenarioStore.getState().addedPoints[0]?.trackS).toBeCloseTo(7, 9)
     expect(useScenarioStore.getState().lineEdits).toEqual({})
+    fireEvent.click(screen.getByRole('button', { name: 'Remove' }))
+    expect(useScenarioStore.getState().addedPoints).toEqual([])
+    expect(screen.queryByRole('button', { name: 'Added point, on the line' })).not.toBeInTheDocument()
+    act(() => useScenarioStore.getState().addPoint(5, 0))
     fireEvent.click(screen.getByRole('button', { name: 'Reset line' }))
     expect(useScenarioStore.getState().addedPoints).toEqual([])
   })
