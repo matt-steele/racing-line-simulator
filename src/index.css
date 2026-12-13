@@ -1531,34 +1531,21 @@ button:disabled {
   flex: 1;
 }
 
-/* The vehicle icon on the line (SCORE-1): top-down, turned to its heading, never in the way of a tap. */
+/* The vehicle icon on the line (SCORE-1): a white outline to scale, turned to its heading, never in the way of a tap. */
 .vehicle-icon {
   position: absolute;
   z-index: 3;
+  overflow: visible;
   pointer-events: none;
-  filter: drop-shadow(0 1px 2px rgb(0 0 0 / 0.7));
+  fill: none;
+  stroke: #fff;
+  stroke-width: 1.25px;
+  stroke-linejoin: round;
+  vector-effect: non-scaling-stroke;
 }
 
-.vehicle-wheel {
-  fill: #0b0f19;
-  stroke: #475569;
-  stroke-width: 0.6;
-}
-
-.vehicle-body {
-  fill: #f8fafc;
-  stroke: #0b0f19;
-  stroke-width: 0.8;
-}
-
-.vehicle-driver {
-  fill: var(--accent-strong);
-  stroke: #0b0f19;
-  stroke-width: 0.6;
-}
-
-.vehicle-glass {
-  fill: #334155;
+.vehicle-icon * {
+  vector-effect: non-scaling-stroke;
 }
 
 /* Replay bar (SCORE-1): big readouts, then the player controls and the scrub bar. */
