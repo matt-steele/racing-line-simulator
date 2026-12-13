@@ -2,7 +2,7 @@
 import { describe, expect, it } from 'vitest'
 import { renderHook } from '@testing-library/react'
 import { INITIAL_STATE, useScenarioStore, useTrackGeometry } from '@state'
-import { addAnchor, deleteAnchor } from './map-anchors'
+import { addAnchor, deleteAnchor, startAddAnchor } from './map-anchors'
 
 const view = { scale: 2, tx: 100, ty: 100 }
 
@@ -21,6 +21,16 @@ describe('map anchors', () => {
     expect(Math.hypot(at.x - endPx.x, at.y - endPx.y)).toBeCloseTo(34, 6)
     // The last straight heads down the screen after a 120° right turn from heading east.
     expect(at.y).toBeGreaterThan(endPx.y)
+  })
+
+  it('puts the start + just before the first element, against the direction of travel', () => {
+    const g = startingGeometry()
+    const start = g.samples[0]!
+    const startPx = { x: start.x * view.scale + view.tx, y: -start.y * view.scale + view.ty }
+    const at = startAddAnchor(g, view)
+    expect(Math.hypot(at.x - startPx.x, at.y - startPx.y)).toBeCloseTo(34, 6)
+    // The track heads east from the start, so the + sits to its left on screen.
+    expect(at.x).toBeLessThan(startPx.x)
   })
 
   it('puts the red X outside the corner, clear of the track', () => {

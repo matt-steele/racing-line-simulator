@@ -73,6 +73,19 @@ describe('scenario store', () => {
     expect(state().track.elements.map((e) => e.id)).toEqual(['e1', 'e2', 'e3'])
   })
 
+  it('adds an element before the first one, at its width, moving the start back (PREF-6)', () => {
+    state().setAllWidths(10)
+    state().prependElement('corner')
+    const { track, selectedId } = state()
+    expect(track.elements.map((e) => e.kind)).toEqual(['corner', 'straight', 'corner', 'straight'])
+    expect(track.elements[0]!.widthM).toBe(10)
+    expect(selectedId).toBe(track.elements[0]!.id)
+    expect(track.start).toBeDefined()
+    // Later edits keep the start.
+    state().updateElement('e2', { turnDeg: 30 })
+    expect(state().track.start).toEqual(track.start)
+  })
+
   it('keeps the current width when restoring a remembered type', () => {
     state().changeKind('e2', 'straight')
     state().setAllWidths(12)

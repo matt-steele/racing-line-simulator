@@ -1,7 +1,7 @@
 /**
  * Editing buttons drawn over the track map in track editor mode (PREF-6):
- * a + at the open end of the track that offers Straight, Corner or Chicane,
- * and a red X beside the selected element that deletes it.
+ * a + at the open end of the track and another before its start, each offering
+ * Straight, Corner or Chicane (the start one builds backwards), and a red X beside the selected element that deletes it.
  *
  * @module ui/MapEditControls
  */
@@ -10,7 +10,7 @@ import type { TrackElementKind, TrackGeometry } from '@core/geometry'
 import type { ViewTransform } from '@render'
 import { MIN_ELEMENTS, useScenarioStore } from '@state'
 import { KIND_LABELS } from './describe'
-import { addAnchor, deleteAnchor } from './map-anchors'
+import { addAnchor, deleteAnchor, startAddAnchor } from './map-anchors'
 
 /** Gap kept between a map button's centre and the edge of the map, in pixels. */
 const EDGE_MARGIN_PX = 28
@@ -63,21 +63,32 @@ export interface MapEditControlsProps {
   readonly view: ViewTransform
 }
 
+/** Which end of the track a + button adds at. */
+type TrackEnd = 'start' | 'end'
+
+/** Per end: where the + sits, what it does and what it is called. */
+const ENDS = {
+  end: { anchor: addAnchor, label: 'Add element', testId: 'add-end' },
+  start: { anchor: startAddAnchor, label: 'Add before start', testId: 'add-start' },
+} as const
+
 /**
- * The + button and its menu of element kinds.
+ * A + button and its menu of element kinds, at one end of the track.
  *
- * @param props - Track and view.
+ * @param props - Track, view and which end.
  * @param props.geometry - The track.
  * @param props.view - Current pan and zoom.
+ * @param props.end - Which end it adds at; the start builds backwards.
  * @returns The button, and the menu while it is open.
  */
-function AddButton({ geometry, view }: MapEditControlsProps) {
+function AddButton({ geometry, view, end }: MapEditControlsProps & { end: TrackEnd }) {
   // Step 1: the menu opens on tap and closes when a kind is chosen or focus leaves.
   const [open, setOpen] = useState(false)
   const [placement, setPlacement] = useState<MenuPlacement>({ up: false, align: 'centre' })
   const wrapper = useRef<HTMLDivElement>(null)
-  const addElement = useScenarioStore((s) => s.addElement)
-  const at = addAnchor(geometry, view)
+  const addElement = useScenarioStore((s) => (end === 'start' ? s.prependElement : s.addElement))
+  const { anchor, label, testId } = ENDS[end]
+  const at = anchor(geometry, view)
   const choose = (kind: TrackElementKind) => {
     addElement(kind)
     setOpen(false)
@@ -89,11 +100,11 @@ function AddButton({ geometry, view }: MapEditControlsProps) {
   // Step 2: the anchor is the button's centre; CSS centres the button on it.
   return (
     <div ref={wrapper} className="map-add" style={clampedPosition(at)} onBlur={(e) => !e.currentTarget.contains(e.relatedTarget) && setOpen(false)}>
-      <button type="button" className="map-button map-add-button" aria-label="Add element" aria-haspopup="menu" aria-expanded={open} onClick={toggle}>
+      <button type="button" className="map-button map-add-button" data-testid={testId} aria-label={label} aria-haspopup="menu" aria-expanded={open} onClick={toggle}>
         <span aria-hidden="true">+</span>
       </button>
       {open && (
-        <ul className={`map-add-menu map-add-menu-${placement.up ? 'up' : 'down'} map-add-menu-${placement.align}`} role="menu" aria-label="Add element">
+        <ul className={`map-add-menu map-add-menu-${placement.up ? 'up' : 'down'} map-add-menu-${placement.align}`} role="menu" aria-label={label}>
           {ADD_KINDS.map((kind) => (
             <li key={kind} role="none">
               <button type="button" role="menuitem" onClick={() => choose(kind)}>
@@ -113,7 +124,7 @@ function AddButton({ geometry, view }: MapEditControlsProps) {
  * @param props - See {@link MapEditControlsProps}.
  * @param props.geometry - The track.
  * @param props.view - Current pan and zoom.
- * @returns The + button, and the red X when an element is selected and the track has more than the minimum.
+ * @returns The two + buttons, and the red X when an element is selected and the track has more than the minimum.
  */
 export function MapEditControls({ geometry, view }: MapEditControlsProps) {
   // Step 1: find the selected element.
@@ -125,7 +136,8 @@ export function MapEditControls({ geometry, view }: MapEditControlsProps) {
   const at = elements.length > MIN_ELEMENTS && selectedId ? deleteAnchor(geometry, view, index) : null
   return (
     <>
-      <AddButton geometry={geometry} view={view} />
+      <AddButton geometry={geometry} view={view} end="start" />
+      <AddButton geometry={geometry} view={view} end="end" />
       {at && selectedId && (
         <button type="button" className="map-delete" style={clampedPosition(at)} aria-label={`Delete element ${index + 1}`} onClick={() => removeElement(selectedId)}>
           <span aria-hidden="true">✕</span>
