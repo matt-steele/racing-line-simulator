@@ -50,9 +50,11 @@ export function RibbonEditor({ ribbon, defaultRibbon, end, room, title, onClose 
   const { from, to } = room
   const step = units === 'imperial' ? 0.5 : 0.1
   const show = (m: number) => toDisplayLength(m, units)
-  // Step 2: slider ends on whole steps so 0 (the default place) is always a stop.
-  const lo = Math.min(0, Math.ceil(show(from - unmoved) / step - 1e-9) * step)
-  const hi = Math.max(0, Math.floor(show(to - unmoved) / step + 1e-9) * step)
+  // Step 2: the slider's full travel is the room, from one neighbouring marker to the other (Matt, Dec 13),
+  // to the nearest whole step inside it, so the default place stays a stop.
+  const now = show(at - unmoved)
+  const lo = Math.min(now, Math.ceil(show(from - unmoved) / step - 1e-9) * step)
+  const hi = Math.max(now, Math.floor(show(to - unmoved) / step + 1e-9) * step)
   const move = (v: number) => editRibbon(ribbon.id, isStart ? { startShiftM: fromDisplayLength(v, units) } : { endShiftM: fromDisplayLength(v, units) })
   const setPct = (v: number) => editRibbon(ribbon.id, isStart ? { startPct: v } : { endPct: v })
   // Step 3: the card, which the user can drag by its header to anywhere on the map.
