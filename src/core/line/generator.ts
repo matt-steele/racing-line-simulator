@@ -1,5 +1,5 @@
 /**
- * The default line component: an automatic widest-arc line through the whole sequence (LINE-1, LINE-2).
+ * The default line component: widest-arc placement points on every corner, and the path solver's least-bend line through them (LINE-1, LINE-2).
  *
  * @module core/line/generator
  */
@@ -11,6 +11,7 @@ import { defaultControlPoints, type ControlPoint } from './control-points'
 import { sampleLine, type LineRows } from './line-sampler'
 import { sideAt, usableHalfWidth } from './offset-profile'
 import { usableEnvelope } from './usable-envelope'
+import { solvePath } from './path-solver'
 
 /** Spacing of the B-spline control points along the centreline, in metres. */
 const CONTROL_STEP_M = 1
@@ -25,14 +26,14 @@ const ENVELOPE_RADIUS = 4
 const SMOOTHING_ALLOWANCE_M = 0.15
 
 /**
- * Builds the B-spline control rows: the offset line sampled every metre along the centreline.
+ * Builds the default rows: the widest-arc offset line sampled every metre along the centreline. They place the default points and seed the path solver.
  *
  * @param geometry - The track.
  * @param points - Control points.
  * @param marginM - Edge margin including the smoothing allowance, metres.
- * @returns The control rows.
+ * @returns The rows and the usable half width at each.
  */
-function buildRows(geometry: TrackGeometry, points: readonly ControlPoint[], marginM: Meters): LineRows {
+function buildRows(geometry: TrackGeometry, points: readonly ControlPoint[], marginM: Meters): { rows: LineRows; usable: Float64Array } {
   // Step 1: choose a spacing that divides the track evenly.
   const count = Math.max(2, Math.ceil(geometry.totalLengthM / CONTROL_STEP_M))
   const rows: LineRows = {
@@ -56,7 +57,7 @@ function buildRows(geometry: TrackGeometry, points: readonly ControlPoint[], mar
   }
   // Step 4: take the least-bend path through every chicane.
   smoothChicanes(geometry, rows, points, usable)
-  return rows
+  return { rows, usable }
 }
 
 /**
@@ -107,18 +108,21 @@ function toHandles(rows: LineRows, points: readonly ControlPoint[]): LineHandle[
  * @returns The racing line.
  */
 function computeLine(input: LineInput): RacingLine {
-  // Step 1: outside-inside-outside control points for every corner.
+  // Step 1: outside-inside-outside placement points for every corner, sitting on the default widest-arc rows.
   const marginM = input.edgeMarginM + SMOOTHING_ALLOWANCE_M
   const points = defaultControlPoints(input.geometry, marginM)
-  // Step 2: sample the offset line, then smooth it with a cubic B-spline and resample evenly.
-  const rows = buildRows(input.geometry, points, marginM)
+  const { rows, usable } = buildRows(input.geometry, points, marginM)
+  const handles = toHandles(rows, points)
+  // Step 2: the path solver finds the least-bend path through the points (LINE-2).
+  solvePath(input.geometry, rows, usable, handles)
+  // Step 3: resample the solved path evenly by its own length, with smooth curvature for the speed solver.
   const { points: linePoints, lengthM } = sampleLine(rows, OUTPUT_STEP_M)
-  return { points: linePoints, lengthM, handles: toHandles(rows, points) }
+  return { points: linePoints, lengthM, handles }
 }
 
 /** The default line generator. */
 export const widestArcLine: LineGenerator = {
   id: 'line/widest-arc',
-  description: 'Outside-inside-outside widest-arc line through every corner, smoothed with a cubic B-spline.',
+  description: 'Outside-inside-outside placement points on every corner, joined by the minimum-curvature path through them.',
   compute: computeLine,
 }

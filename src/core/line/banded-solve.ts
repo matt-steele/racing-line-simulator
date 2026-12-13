@@ -1,54 +1,94 @@
 /**
- * Solves a symmetric five-band (pentadiagonal) linear system, as used by the minimum-curvature line.
+ * Solves a symmetric banded linear system, as used by the path solver (LINE-2).
  *
  * @module core/line/banded-solve
  */
 
-/** A symmetric matrix with nonzeros only on the main diagonal and the two diagonals above it (mirrored below). */
-export interface Pentadiagonal {
-  /** Main diagonal, A[i][i]. */
-  readonly d0: Float64Array
-  /** First upper diagonal, A[i][i+1] (last entry unused). */
-  readonly d1: Float64Array
-  /** Second upper diagonal, A[i][i+2] (last two entries unused). */
-  readonly d2: Float64Array
+/**
+ * A symmetric matrix with nonzeros only near its diagonal. `bands[k][i]` is entry
+ * (i, i + k); entries below the diagonal mirror it. Entries past the matrix's edge are unused.
+ */
+export interface Banded {
+  /** The main diagonal and the diagonals above it, nearest first. */
+  readonly bands: readonly Float64Array[]
 }
 
 /**
- * Makes an all-zero pentadiagonal matrix.
+ * Makes an all-zero banded matrix.
  *
  * @param n - Number of rows.
+ * @param width - Number of diagonals above the main one.
  * @returns The zero matrix.
  */
-export const zeroPentadiagonal = (n: number): Pentadiagonal => ({ d0: new Float64Array(n), d1: new Float64Array(n), d2: new Float64Array(n) })
+export const zeroBanded = (n: number, width: number): Banded => ({ bands: Array.from({ length: width + 1 }, () => new Float64Array(n)) })
 
 /**
- * Solves A x = b for a symmetric positive definite pentadiagonal A, by LDLᵀ factorisation.
+ * Entry (i, k) of a banded matrix.
  *
- * Runs in linear time, so it is cheap enough to call many times per frame.
+ * @param a - The matrix.
+ * @param i - Row.
+ * @param k - Column.
+ * @returns The entry, 0 outside the bands.
+ */
+export function bandedEntry(a: Banded, i: number, k: number): number {
+  // The matrix is symmetric, so read the upper triangle.
+  return a.bands[Math.abs(i - k)]?.[Math.min(i, k)] ?? 0
+}
+
+/**
+ * Adds to entry (i, k) and its mirror (one stored entry).
+ *
+ * @param a - The matrix, changed in place.
+ * @param i - Row.
+ * @param k - Column, within the band of i.
+ * @param v - Amount to add.
+ */
+export function bandedAdd(a: Banded, i: number, k: number, v: number): void {
+  // Only the upper triangle is stored.
+  a.bands[Math.abs(i - k)]![Math.min(i, k)]! += v
+}
+
+/**
+ * Solves A x = b for a symmetric positive definite banded A, by LDLᵀ factorisation.
+ *
+ * Runs in time linear in the number of rows, so it is cheap enough to call many times per frame.
  *
  * @param a - The matrix.
  * @param b - Right-hand side.
  * @returns The solution x.
  */
-export function solvePentadiagonal(a: Pentadiagonal, b: Float64Array): Float64Array {
+export function solveBanded(a: Banded, b: Float64Array): Float64Array {
+  // Step 1: factor. L[i][i−k] is held flat at l[i·w + k − 1]; D on the diagonal.
   const n = b.length
-  const D = new Float64Array(n)
-  const l1 = new Float64Array(n)
-  const l2 = new Float64Array(n)
+  const w = a.bands.length - 1
+  const d = new Float64Array(n)
+  const l = new Float64Array(n * Math.max(1, w))
+  const at = (i: number, k: number) => (k === 0 ? 1 : l[i * w + k - 1]!)
+  for (let i = 0; i < n; i++) {
+    for (let k = Math.min(w, i); k >= 1; k--) {
+      // L[i][j] = (A[i][j] − Σ_m L[i][m] D[m] L[j][m]) / D[j], over m < j within the band.
+      const j = i - k
+      let sum = a.bands[k]![j]!
+      for (let m = Math.max(0, i - w); m < j; m++) sum -= at(i, i - m) * d[m]! * at(j, j - m)
+      l[i * w + k - 1] = sum / d[j]!
+    }
+    let diag = a.bands[0]![i]!
+    for (let m = Math.max(0, i - w); m < i; m++) diag -= at(i, i - m) ** 2 * d[m]!
+    d[i] = diag
+  }
+  // Step 2: forward substitution through L.
   const z = new Float64Array(n)
   for (let i = 0; i < n; i++) {
-    // Step 1: factor row i. l2 and l1 are the multipliers two and one rows back.
-    l2[i] = i >= 2 ? a.d2[i - 2]! / D[i - 2]! : 0
-    l1[i] = i >= 1 ? (a.d1[i - 1]! - (i >= 2 ? l2[i]! * D[i - 2]! * l1[i - 1]! : 0)) / D[i - 1]! : 0
-    D[i] = a.d0[i]! - l1[i]! * l1[i]! * (i >= 1 ? D[i - 1]! : 0) - l2[i]! * l2[i]! * (i >= 2 ? D[i - 2]! : 0)
-    // Step 2: forward substitution through L.
-    z[i] = b[i]! - l1[i]! * (i >= 1 ? z[i - 1]! : 0) - l2[i]! * (i >= 2 ? z[i - 2]! : 0)
+    let sum = b[i]!
+    for (let m = Math.max(0, i - w); m < i; m++) sum -= at(i, i - m) * z[m]!
+    z[i] = sum
   }
   // Step 3: divide by D, then back substitution through Lᵀ.
   const x = new Float64Array(n)
   for (let i = n - 1; i >= 0; i--) {
-    x[i] = z[i]! / D[i]! - (i + 1 < n ? l1[i + 1]! * x[i + 1]! : 0) - (i + 2 < n ? l2[i + 2]! * x[i + 2]! : 0)
+    let sum = z[i]! / d[i]!
+    for (let m = i + 1; m <= Math.min(n - 1, i + w); m++) sum -= at(m, m - i) * x[m]!
+    x[i] = sum
   }
   return x
 }
