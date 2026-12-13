@@ -9,5 +9,5 @@ export { activeStorage, AUTOSAVE_DELAY_MS, startPersistence } from './persistenc
 export { nextIdFor, scenarioOf, type OpenSave } from './scenario-io'
 export { createElement } from './element-factory'
 export { lineEdgeMarginM, useDefaultLine, useDriverRun, useRacingLine, useSolvedRun, useTrackGeometry, type DriverRun, type InputRun } from './derived'
-export { INITIAL_UI, useUiStore, type CardOffset, type MapTool, type UiActions, type UiState } from './ui-store'
+export { INITIAL_UI, useUiStore, type CardOffset, type MapTool, type RibbonSelection, type UiActions, type UiState } from './ui-store'
 export { isEdited, type LineFields } from './line-edits'

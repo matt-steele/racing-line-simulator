@@ -5,7 +5,7 @@
  *
  * @module core/solver/input-edits
  */
-import type { InputPlan, InputRibbon } from './contract'
+import type { InputPlan, InputRibbon, RibbonKind } from './contract'
 
 /** Which end of a ribbon. */
 export type RibbonEnd = 'start' | 'end'
@@ -20,6 +20,24 @@ export interface RibbonEdit {
   readonly startPct?: number
   /** Pedal value at the end, 0 to 100. */
   readonly endPct?: number
+  /** True when the user removed this default ribbon (Matt, Dec 13). */
+  readonly removed?: boolean
+  /** For a ribbon the user added, where it was added: shifts and values above apply to it like to a default. */
+  readonly added?: AddedRibbon
+}
+
+/** A ribbon the user added by tapping the line, before any shift. */
+export interface AddedRibbon {
+  /** Which pedal it sets. */
+  readonly kind: RibbonKind
+  /** Where it starts, metres along the line. */
+  readonly startS: number
+  /** Where it ends, metres along the line. */
+  readonly endS: number
+  /** Pedal value at the start, 0 to 100. */
+  readonly startPct: number
+  /** Pedal value at the end, 0 to 100. */
+  readonly endPct: number
 }
 
 /**
@@ -53,13 +71,32 @@ function editKind(list: readonly InputRibbon[], edits: Readonly<Record<string, R
 }
 
 /**
- * The plan with the driver's edits applied.
+ * The default plan with the user's added ribbons put in, each among its kind in driving order,
+ * before any shift: what the sliders measure from (Matt, Dec 13).
+ *
+ * @param plan - The default plan.
+ * @param edits - Edits by ribbon id; those with `added` are the user's ribbons.
+ * @returns The plan the edits apply to.
+ */
+export function withAddedRibbons(plan: InputPlan, edits: Readonly<Record<string, RibbonEdit>>): InputPlan {
+  // Step 1: the added ribbons, as ribbons.
+  const added = Object.entries(edits).flatMap(([id, e]) => (e.added ? [{ id, ...e.added }] : []))
+  if (added.length === 0) return plan
+  // Step 2: each kind's ribbons in driving order.
+  const kind = (list: readonly InputRibbon[], k: RibbonKind) => [...list, ...added.filter((r) => r.kind === k)].sort((a, b) => a.startS - b.startS)
+  return { brakes: kind(plan.brakes, 'brake'), throttles: kind(plan.throttles, 'throttle') }
+}
+
+/**
+ * The plan with the driver's edits applied: added ribbons in, removed ones out, the rest shifted and set.
  *
  * @param plan - The default plan.
  * @param edits - Edits by ribbon id.
  * @returns The plan to drive.
  */
 export function applyInputEdits(plan: InputPlan, edits: Readonly<Record<string, RibbonEdit>>): InputPlan {
-  // Brake and throttle ribbons keep to themselves; the two kinds may overlap.
-  return { brakes: editKind(plan.brakes, edits), throttles: editKind(plan.throttles, edits) }
+  // Brake and throttle ribbons keep to themselves; the two kinds may overlap. A removed ribbon still bounds its neighbours' room.
+  const base = withAddedRibbons(plan, edits)
+  const kept = (list: InputRibbon[]) => list.filter((r) => !edits[r.id]?.removed)
+  return { brakes: kept(editKind(base.brakes, edits)), throttles: kept(editKind(base.throttles, edits)) }
 }

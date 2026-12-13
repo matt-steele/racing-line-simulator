@@ -9,8 +9,8 @@
  */
 import { create } from 'zustand'
 import type { AddedPoint, HandleEdit } from '@core/line'
-import type { RibbonEdit } from '@core/solver'
-import { isEdited, withRibbonEdit, withPoint, withPointMoved } from './line-edits'
+import type { AddedRibbon, RibbonEdit } from '@core/solver'
+import { isEdited, withPoint, withPointMoved, withRibbonAdded, withRibbonEdit, withRibbonRemoved } from './line-edits'
 import { exitWidthM, startBefore, startForRotation, TRACK_ORIGIN, type TrackElementKind, type TrackElementSpec, type TrackSpec } from '@core/geometry'
 import { createElement, switchKind, type KindMemory } from './element-factory'
 import { EMPTY_HISTORY, record, redo, undo, type History } from './history'
@@ -82,6 +82,10 @@ export interface ScenarioActions {
   resetLine(): void
   /** Changes one brake or throttle ribbon: point shifts in metres along the line, pedal values 0 to 100 (INP-1, INP-2). One slider drag is one undo step. */
   editRibbon(id: string, patch: RibbonEdit): void
+  /** Adds a brake or throttle ribbon where the user tapped the line (Matt, Dec 13). Undoable. Returns its id. */
+  addRibbon(ribbon: AddedRibbon): string
+  /** Removes a ribbon: an added one goes, a default one stays out until reset or undo (Matt, Dec 13). Undoable. */
+  removeRibbon(id: string): void
   /** Puts every ribbon back at its optimal default. Undoable. */
   resetInputs(): void
   /** Turns the whole track to a rotation, radians, about a world pivot that stays put (TRK-18). One drag is one undo step. */
@@ -225,7 +229,7 @@ function appendTo(state: ScenarioState, kind: TrackElementKind): Partial<Scenari
 }
 
 /** The scenario store hook. */
-export const useScenarioStore = create<ScenarioState & ScenarioActions>()((set) => ({
+export const useScenarioStore = create<ScenarioState & ScenarioActions>()((set, get) => ({
   ...INITIAL_STATE,
   addElement: (kind) => set((state) => appendTo(state, kind)),
   prependElement: (kind) => set((state) => prependTo(state, kind)),
@@ -265,6 +269,13 @@ export const useScenarioStore = create<ScenarioState & ScenarioActions>()((set) 
   removePoint: (id) => set((state) => commit(state, { addedPoints: state.addedPoints.filter((p) => p.id !== id) })),
   resetLine: () => set((state) => (isEdited(state) ? commit(state, { lineEdits: {}, addedPoints: [] }) : state)),
   editRibbon: (id, patch) => set((state) => commit(state, { inputEdits: withRibbonEdit(state, id, patch) }, `ribbon:${id}:${Object.keys(patch).join(',')}`)),
+  addRibbon: (ribbon) => {
+    // The id comes back so the caller can open the new ribbon's card.
+    const { inputEdits, id } = withRibbonAdded(get(), ribbon)
+    set((state) => commit(state, { inputEdits }))
+    return id
+  },
+  removeRibbon: (id) => set((state) => commit(state, { inputEdits: withRibbonRemoved(state, id) })),
   resetInputs: () => set((state) => (Object.keys(state.inputEdits).length > 0 ? commit(state, { inputEdits: {} }) : state)),
   rotateTrack: (rotationRad, pivot) => set((state) => commit(state, { track: rotated(state.track, rotationRad, pivot) }, 'rotate')),
   loadScenario: (data, openSave) => set((state) => commit(state, loaded(data, openSave))),

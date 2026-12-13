@@ -11,7 +11,7 @@ import { summarizeRun, type RunSummary } from '@core/scoring'
 import type { SolverResult, SolverSample } from '@core/solver'
 import { TrackView, type Projection } from '@render'
 import { useDefaultLine, useDriverRun, useRacingLine, useScenarioStore, useTrackGeometry, useUiStore, type DriverRun } from '@state'
-import { AppMenu, EditorPanel, InputMarkers, LineHandles, MapEditControls, OutcomesStrip, SavesPanel, TimeDelta, ToolPill, TrackRotateControl, TrackSettings, UndoControls, useLineTap } from '@ui'
+import { AppMenu, EditorPanel, InputMarkers, LineHandles, MapEditControls, OutcomesStrip, SavesPanel, TimeDelta, ToolPill, TrackRotateControl, TrackSettings, UndoControls, useInputTap, useLineTap } from '@ui'
 
 /** How far the ghost must stray from the planned line before it is drawn, metres (INP-4). */
 const GHOST_SHOWN_M = 0.3
@@ -50,7 +50,7 @@ function DrivingTools({ geometry, line, driver, projection }: Omit<MapOverlayPro
     <>
       <ToolPill />
       {tool === 'line' && <LineHandles geometry={geometry} line={line} projection={projection} />}
-      {tool === 'inputs' && driver.inputs && <InputMarkers line={line} plan={driver.inputs.plan} defaultPlan={driver.inputs.defaultPlan} projection={projection} />}
+      {tool === 'inputs' && driver.inputs && <InputMarkers line={line} plan={driver.inputs.plan} basePlan={driver.inputs.basePlan} projection={projection} />}
     </>
   )
 }
@@ -137,8 +137,10 @@ function App() {
   // Step 3: with editor mode off, the map shows no selection and taps do nothing.
   const selectedIndex = editorOn ? elements.findIndex((e) => e.id === selectedId) : -1
   const onSelect = (i: number) => editorOn && select(elements[i]?.id ?? null)
-  // Step 4: with editor mode off, a tap on the line adds a placement point there (LINE-3).
-  const onTap = useLineTap(geometry, line, !editorOn && tool === 'line')
+  // Step 4: with editor mode off, a tap on the line adds a placement point there (LINE-3), or a throttle ribbon with the Inputs tool.
+  const lineTap = useLineTap(geometry, line, !editorOn && tool === 'line')
+  const inputTap = useInputTap(line, !editorOn && tool === 'inputs' ? (driver.inputs?.plan ?? null) : null)
+  const onTap = (at: { x: number; y: number }, projection: Projection) => (lineTap(at, projection), inputTap(at, projection))
   return (
     <div className="app">
       <header className="app-header">

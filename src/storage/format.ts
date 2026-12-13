@@ -75,7 +75,22 @@ function isAddedPoint(p: unknown): p is NonNullable<ScenarioData['addedPoints']>
 }
 
 /**
- * The well-formed ribbon changes of a save: entries whose values are all finite numbers.
+ * Checks one saved ribbon change: finite numbers, a true `removed`, and a well-formed `added` ribbon.
+ *
+ * @param e - One entry of the saved changes.
+ * @returns True if the ribbons can use it.
+ */
+function isRibbonEdit(e: unknown): boolean {
+  // Step 1: an added ribbon needs a kind and four finite numbers.
+  if (!e || typeof e !== 'object') return false
+  const { removed, added, ...numbers } = e as { removed?: unknown; added?: { kind?: unknown } & Record<string, unknown> }
+  const addedOk = added === undefined || ((added.kind === 'brake' || added.kind === 'throttle') && ['startS', 'endS', 'startPct', 'endPct'].every((k) => Number.isFinite(added[k])))
+  // Step 2: everything else is a finite number.
+  return (removed === undefined || removed === true) && addedOk && Object.values(numbers).every((v) => Number.isFinite(v))
+}
+
+/**
+ * The well-formed ribbon changes of a save (see {@link isRibbonEdit}).
  *
  * @param raw - Whatever the save holds under `inputEdits`.
  * @returns The changes to use, or nothing when there are none.
@@ -83,7 +98,7 @@ function isAddedPoint(p: unknown): p is NonNullable<ScenarioData['addedPoints']>
 function inputEditsOf(raw: unknown): Pick<ScenarioData, 'inputEdits'> {
   // Damaged entries are dropped rather than failing the whole save.
   if (!raw || typeof raw !== 'object') return {}
-  const ok = Object.entries(raw).filter(([, e]) => e && typeof e === 'object' && Object.values(e).every((v) => Number.isFinite(v)))
+  const ok = Object.entries(raw).filter(([, e]) => isRibbonEdit(e))
   return ok.length > 0 ? { inputEdits: Object.fromEntries(ok) } : {}
 }
 

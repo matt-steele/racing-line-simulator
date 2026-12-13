@@ -5,7 +5,7 @@
  * @module state/line-edits
  */
 import type { AddedPoint, HandleEdit } from '@core/line'
-import type { RibbonEdit } from '@core/solver'
+import type { AddedRibbon, RibbonEdit } from '@core/solver'
 
 /** The line fields of the scenario state. */
 export interface LineFields {
@@ -73,4 +73,31 @@ export const isEdited = (line: LineFields): boolean => Object.keys(line.lineEdit
 export function withRibbonEdit(line: LineFields, id: string, patch: RibbonEdit): LineFields['inputEdits'] {
   // Keep the ribbon's other fields as they are.
   return { ...line.inputEdits, [id]: { ...line.inputEdits[id], ...patch } }
+}
+
+/**
+ * Adds a ribbon where the user tapped the line (Matt, Dec 13).
+ *
+ * @param line - Current line fields.
+ * @param ribbon - The new ribbon's kind, place and values.
+ * @returns The new ribbon changes and the new ribbon's id, such as "x2".
+ */
+export function withRibbonAdded(line: LineFields, ribbon: AddedRibbon): { inputEdits: LineFields['inputEdits']; id: string } {
+  // One more than the largest x-number in use, so ids never clash with the defaults' b and t ids.
+  const used = Object.keys(line.inputEdits).map((k) => Number(/^x(\d+)$/.exec(k)?.[1] ?? 0))
+  const id = `x${Math.max(0, ...used) + 1}`
+  return { inputEdits: { ...line.inputEdits, [id]: { added: ribbon } }, id }
+}
+
+/**
+ * Removes a ribbon: an added one goes for good, a default one is marked removed so reset and undo can bring it back.
+ *
+ * @param line - Current line fields.
+ * @param id - The ribbon's id.
+ * @returns The new ribbon changes.
+ */
+export function withRibbonRemoved(line: LineFields, id: string): LineFields['inputEdits'] {
+  // Drop an added ribbon's entry; mark a default one.
+  const { [id]: edit, ...rest } = line.inputEdits
+  return edit?.added ? rest : { ...rest, [id]: { ...edit, removed: true } }
 }

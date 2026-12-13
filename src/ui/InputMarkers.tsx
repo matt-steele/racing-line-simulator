@@ -7,10 +7,10 @@
  *
  * @module ui/InputMarkers
  */
-import { useState } from 'react'
 import type { RacingLine } from '@core/line'
 import type { InputPlan, InputRibbon, RibbonEnd } from '@core/solver'
 import type { Projection } from '@render'
+import { useUiStore } from '@state'
 import { besideLine, pxPerMetre, spreadStops, stretchBeside } from './line-position'
 import { RibbonEditor } from './RibbonEditor'
 
@@ -26,18 +26,10 @@ export interface InputMarkersProps {
   readonly line: RacingLine
   /** The ribbons driven, with the user's changes. */
   readonly plan: InputPlan
-  /** The optimal default ribbons. */
-  readonly defaultPlan: InputPlan
+  /** The optimal default ribbons plus the user's added ones, before any shift. */
+  readonly basePlan: InputPlan
   /** The view's projection (VIZ-9). */
   readonly projection: Projection
-}
-
-/** A selected circle: its ribbon and end. */
-interface Selection {
-  /** The ribbon's id. */
-  readonly id: string
-  /** Which end. */
-  readonly end: RibbonEnd
 }
 
 /**
@@ -59,7 +51,7 @@ const nameOf = (ribbon: InputRibbon, index: number, end: RibbonEnd): string => `
  * @param props.projection - The view's projection.
  * @returns A full-map SVG that ignores the pointer.
  */
-function Ribbons({ line, plan, projection }: Omit<InputMarkersProps, 'defaultPlan'>) {
+function Ribbons({ line, plan, projection }: Omit<InputMarkersProps, 'basePlan'>) {
   // One polyline per ribbon, beside the line on its kind's side.
   const all = [...plan.brakes, ...plan.throttles]
   return (
@@ -72,10 +64,10 @@ function Ribbons({ line, plan, projection }: Omit<InputMarkersProps, 'defaultPla
 }
 
 /**
- * The room a ribbon has among its own kind: from the previous ribbon's default end to the next one's default start.
+ * The room a ribbon has among its own kind: from the previous ribbon's unshifted end to the next one's unshifted start.
  *
- * @param defaults - The kind's default ribbons.
- * @param index - The ribbon's place.
+ * @param defaults - The kind's ribbons before any shift, removed ones included.
+ * @param index - The ribbon's place among them.
  * @param lineLength - The line's length, metres.
  * @returns The room, metres.
  */
@@ -87,22 +79,24 @@ const roomOf = (defaults: readonly InputRibbon[], index: number, lineLength: num
  * @param props - See {@link InputMarkersProps}.
  * @param props.line - The planned line.
  * @param props.plan - The ribbons driven.
- * @param props.defaultPlan - The optimal defaults.
+ * @param props.basePlan - The ribbons before any shift.
  * @param props.projection - The view's projection.
  * @returns The markers.
  */
 export function InputMarkers(props: InputMarkersProps) {
   // Step 1: a tap selects a circle; a second tap on it, or the card's close button, deselects it.
-  const [selected, setSelected] = useState<Selection | null>(null)
+  const selected = useUiStore((s) => s.selectedRibbon)
+  const setSelected = useUiStore((s) => s.setSelectedRibbon)
   const kinds = [props.plan.brakes, props.plan.throttles]
   const isSel = (id: string, end: RibbonEnd) => selected?.id === id && selected.end === end
   const tap = (id: string, end: RibbonEnd) => setSelected(isSel(id, end) ? null : { id, end })
-  // Step 2: the selected circle's ribbon, its default and its room.
+  // Step 2: the selected circle's ribbon, its unshifted self and its room.
   const list = kinds.find((k) => k.some((r) => r.id === selected?.id)) ?? []
   const index = list.findIndex((r) => r.id === selected?.id)
   const ribbon = list[index]
-  const defaults = ribbon?.kind === 'brake' ? props.defaultPlan.brakes : props.defaultPlan.throttles
-  const defaultRibbon = defaults.find((r) => r.id === ribbon?.id)
+  const defaults = ribbon?.kind === 'brake' ? props.basePlan.brakes : props.basePlan.throttles
+  const baseIndex = defaults.findIndex((r) => r.id === ribbon?.id)
+  const defaultRibbon = defaults[baseIndex]
   return (
     <>
       <Ribbons line={props.line} plan={props.plan} projection={props.projection} />
@@ -111,7 +105,7 @@ export function InputMarkers(props: InputMarkersProps) {
         const drawn = spreadStops(k.flatMap((r) => [r.startS, r.endS]), CIRCLE_GAP_PX / pxPerMetre(props.projection))
         return k.flatMap((r, n) => (['start', 'end'] as const).map((end, e) => <Circle key={`${r.id}-${end}`} {...props} ribbon={r} end={end} drawnS={drawn[2 * n + e]!} label={nameOf(r, n, end)} selected={isSel(r.id, end)} onTap={() => tap(r.id, end)} />))
       })}
-      {ribbon && defaultRibbon && selected && <RibbonEditor key={`${ribbon.id}-${selected.end}`} ribbon={ribbon} defaultRibbon={defaultRibbon} end={selected.end} room={roomOf(defaults, index, props.line.lengthM)} title={nameOf(ribbon, index, selected.end)} onClose={() => setSelected(null)} />}
+      {ribbon && defaultRibbon && selected && <RibbonEditor key={`${ribbon.id}-${selected.end}`} ribbon={ribbon} defaultRibbon={defaultRibbon} end={selected.end} room={roomOf(defaults, baseIndex, props.line.lengthM)} title={nameOf(ribbon, index, selected.end)} onClose={() => setSelected(null)} />}
     </>
   )
 }
