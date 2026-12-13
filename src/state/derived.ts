@@ -1,5 +1,5 @@
 /**
- * Hooks that derive geometry, the default line and its solved run from the store,
+ * Hooks that derive geometry, the racing line and its solved run from the store,
  * through the physics contracts only (NFR-12).
  *
  * @module state/derived
@@ -26,24 +26,26 @@ export function useTrackGeometry(): TrackGeometry {
 }
 
 /**
- * The default widest-arc line for the current track (LINE-1). A kart is the only car until M6.
+ * The racing line for the current track: the default widest-arc line (LINE-1) bent through
+ * any handles the user has dragged (LINE-3). A kart is the only car until M6.
  *
  * @param geometry - Geometry from {@link useTrackGeometry}.
  * @returns The racing line.
  */
-export function useDefaultLine(geometry: TrackGeometry): RacingLine {
+export function useRacingLine(geometry: TrackGeometry): RacingLine {
   // Margin = half the kart's width plus a small gap, so the kart's side stays on the track.
+  const edits = useScenarioStore((s) => s.lineEdits)
   return useMemo(() => {
     const edgeMarginM = getVehiclePreset('kart').widthM / 2 + EDGE_GAP_M
-    return widestArcLine.compute({ geometry, edgeMarginM })
-  }, [geometry])
+    return widestArcLine.compute({ geometry, edgeMarginM, edits })
+  }, [geometry, edits])
 }
 
 /**
  * The fastest run along a line for the kart (SIM-1), recomputed only when the line changes.
  *
  * @param geometry - Geometry from {@link useTrackGeometry}, for the track conditions under the line (SIM-6).
- * @param line - Line from {@link useDefaultLine}.
+ * @param line - Line from {@link useRacingLine}.
  * @returns Speed, time and every other channel along the line.
  */
 export function useSolvedRun(geometry: TrackGeometry, line: RacingLine): SolverResult {

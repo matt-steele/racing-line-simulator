@@ -13,6 +13,22 @@ export interface LineInput {
   readonly geometry: TrackGeometry
   /** Closest the line's centre may come to a track edge, in metres: half the car width plus a safety gap. */
   readonly edgeMarginM: Meters
+  /**
+   * The user's moves of entry, apex and exit handles (LINE-3, LINE-4). Absent or empty
+   * gives the default line exactly (LINE-5 reset). Edits for handles that no longer exist are ignored.
+   */
+  readonly edits?: Readonly<Record<string, HandleEdit>>
+}
+
+/**
+ * Where the user has moved one handle (LINE-3). Stored relative to the handle's default
+ * place along the track, so the edit survives track changes before the corner.
+ */
+export interface HandleEdit {
+  /** Distance moved along the track from the handle's default place, in metres. Positive is later. */
+  readonly alongM: Meters
+  /** Offset from the centreline, in metres. Positive is left. Clamped to the usable width. */
+  readonly offsetM: Meters
 }
 
 /** One sample along the racing line. */
@@ -48,6 +64,14 @@ export interface LineHandle {
   readonly trackS: Meters
   /** Signed offset from the centreline, in metres. Positive is left. */
   readonly offsetM: Meters
+  /** Where the default line puts this handle along the track, in metres. Edits are measured from here. */
+  readonly defaultTrackS: Meters
+  /** Earliest the handle may sit along the track, in metres: halfway back to the previous handle, or the track start. */
+  readonly minTrackS: Meters
+  /** Latest the handle may sit along the track, in metres: halfway on to the next handle, or the track end. */
+  readonly maxTrackS: Meters
+  /** True when the user has moved this handle. */
+  readonly edited: boolean
 }
 
 /** A complete racing line. */

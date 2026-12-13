@@ -8,6 +8,7 @@
  * @module state/scenario-store
  */
 import { create } from 'zustand'
+import type { HandleEdit } from '@core/line'
 import { exitWidthM, startBefore, TRACK_ORIGIN, type TrackElementKind, type TrackElementSpec, type TrackSpec } from '@core/geometry'
 import { createElement, switchKind, type KindMemory } from './element-factory'
 import { EMPTY_HISTORY, record, redo, undo, type History } from './history'
@@ -30,12 +31,14 @@ export interface ScenarioState {
   readonly nextId: number
   /** Per element id, the last settings of each type it has been, so a type change can be undone by changing back (TRK-1). */
   readonly kindMemory: Readonly<Record<string, KindMemory>>
+  /** The user's moves of the line's entry, apex and exit handles, by handle id (LINE-3). Empty means the default line. */
+  readonly lineEdits: Readonly<Record<string, HandleEdit>>
   /** Undo and redo stacks of {@link UndoSnapshot}s (LINE-5). */
   readonly history: History<UndoSnapshot>
 }
 
 /** The part of the state that undo and redo restore: everything the user edits. */
-export type UndoSnapshot = Pick<ScenarioState, 'track' | 'kindMemory' | 'nextId'>
+export type UndoSnapshot = Pick<ScenarioState, 'track' | 'kindMemory' | 'nextId' | 'lineEdits'>
 
 /** The store's actions. */
 export interface ScenarioActions {
@@ -57,6 +60,10 @@ export interface ScenarioActions {
   select(id: string | null): void
   /** Switches display units. */
   setUnits(units: UnitSystem): void
+  /** Moves a line handle: a distance along the track from its default place and an offset across it (LINE-3). One drag is one undo step. */
+  moveHandle(id: string, edit: HandleEdit): void
+  /** Puts the line back to the default widest-arc line (LINE-5). Undoable. */
+  resetLine(): void
   /** Steps back one edit, if there is one (LINE-5). */
   undo(): void
   /** Steps forward one undone edit, if there is one (LINE-5). */
@@ -72,6 +79,7 @@ export const INITIAL_STATE: ScenarioState = {
   units: 'metric',
   nextId: 4,
   kindMemory: {},
+  lineEdits: {},
   history: EMPTY_HISTORY,
 }
 
@@ -79,9 +87,9 @@ export const INITIAL_STATE: ScenarioState = {
  * The undoable part of a state.
  *
  * @param state - Any scenario state.
- * @returns Its track, type memory and id counter.
+ * @returns Its track, type memory, id counter and line edits.
  */
-const snapshotOf = (state: ScenarioState): UndoSnapshot => ({ track: state.track, kindMemory: state.kindMemory, nextId: state.nextId })
+const snapshotOf = (state: ScenarioState): UndoSnapshot => ({ track: state.track, kindMemory: state.kindMemory, nextId: state.nextId, lineEdits: state.lineEdits })
 
 /**
  * Applies an edit and records the state before it as an undo step (NFR-5).
@@ -182,6 +190,8 @@ export const useScenarioStore = create<ScenarioState & ScenarioActions>()((set) 
     set((state) => commit(state, { track: { ...state.track, elements: state.track.elements.map((e) => ({ ...e, widthM })) } }, 'all-widths')),
   select: (id) => set({ selectedId: id }),
   setUnits: (units) => set({ units }),
+  moveHandle: (id, edit) => set((state) => commit(state, { lineEdits: { ...state.lineEdits, [id]: edit } }, `handle:${id}`)),
+  resetLine: () => set((state) => (Object.keys(state.lineEdits).length === 0 ? state : commit(state, { lineEdits: {} }))),
   undo: () => set((state) => restore(state, undo(state.history, snapshotOf(state)))),
   redo: () => set((state) => restore(state, redo(state.history, snapshotOf(state)))),
 }))
