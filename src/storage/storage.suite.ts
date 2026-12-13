@@ -15,6 +15,7 @@ export const SAMPLE: ScenarioData = {
   track: { elements: [straight('e1'), corner('e2', { direction: 'left' }), straight('e3')], start: { x: 3, y: -2, heading: 0.1 } },
   lineEdits: { 'c0-apex-0': { alongM: 31.5, offsetM: -1.25 } },
   addedPoints: [{ id: 'u1', trackS: 12.5, offsetM: 0.75 }],
+  planEdits: { b0: { brake: 3.5, throttle: -2 } },
 }
 
 /**

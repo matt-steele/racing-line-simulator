@@ -24,21 +24,38 @@ function shortcutOf(e: KeyboardEvent): 'undo' | 'redo' | null {
   return key === 'y' ? 'redo' : null
 }
 
+/** What the reset button puts back: the line's points, or the pedal markers. */
+export type ResetTarget = 'line' | 'pedals'
+
 /**
- * The undo, redo and reset-line buttons.
+ * The reset button's state for a target: whether there is anything to reset, the action and its name.
+ *
+ * @param target - What to reset.
+ * @returns Whether it is edited, the reset action and the button's label.
+ */
+function useReset(target: ResetTarget) {
+  // The line counts moved and added points; the pedals count moved markers.
+  const lineEdited = useScenarioStore(isEdited)
+  const pedalsEdited = useScenarioStore((s) => Object.keys(s.planEdits).length > 0)
+  const resetLine = useScenarioStore((s) => s.resetLine)
+  const resetPedals = useScenarioStore((s) => s.resetPedals)
+  return target === 'line' ? { edited: lineEdited, reset: resetLine, label: 'Reset line' } : { edited: pedalsEdited, reset: resetPedals, label: 'Reset pedals' }
+}
+
+/**
+ * The undo, redo and reset buttons.
  *
  * @param props - Options.
- * @param props.showReset - True to offer the reset-line button (when the line handles are shown).
+ * @param props.reset - What the reset button puts back, for the map tool in use; absent hides it (track editor mode).
  * @returns Round buttons; undo and redo are disabled when there is nothing to step to.
  */
-export function UndoControls({ showReset = false }: { readonly showReset?: boolean }) {
+export function UndoControls({ reset }: { readonly reset?: ResetTarget }) {
   // Step 1: what can be stepped to, and the actions.
   const canUndo = useScenarioStore((s) => s.history.past.length > 0)
   const canRedo = useScenarioStore((s) => s.history.future.length > 0)
   const undo = useScenarioStore((s) => s.undo)
   const redo = useScenarioStore((s) => s.redo)
-  const lineEdited = useScenarioStore(isEdited)
-  const resetLine = useScenarioStore((s) => s.resetLine)
+  const resetting = useReset(reset ?? 'line')
   // Step 2: keyboard shortcuts for desktop users.
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
@@ -53,8 +70,8 @@ export function UndoControls({ showReset = false }: { readonly showReset?: boole
   }, [undo, redo])
   return (
     <div className="undo-controls">
-      {showReset && lineEdited && (
-        <button type="button" className="map-round-button map-reset-button" aria-label="Reset line" onClick={resetLine}>
+      {reset && resetting.edited && (
+        <button type="button" className="map-round-button map-reset-button" aria-label={resetting.label} onClick={resetting.reset}>
           <span aria-hidden="true">⟲</span>
         </button>
       )}

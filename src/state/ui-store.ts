@@ -18,7 +18,12 @@ export interface UiState {
   readonly outcomesOpen: boolean
   /** True while the saves panel is open (PREF-2). Not kept on reload. */
   readonly savesOpen: boolean
+  /** The map tool with track editor mode off: line points or pedal markers (PREF-5, T-100). */
+  readonly tool: MapTool
 }
+
+/** The map tools with track editor mode off; only the chosen tool's markers show. */
+export type MapTool = 'line' | 'pedals'
 
 /** The layout actions. */
 export interface UiActions {
@@ -28,10 +33,12 @@ export interface UiActions {
   setOutcomesOpen(open: boolean): void
   /** Opens or closes the saves panel. */
   setSavesOpen(open: boolean): void
+  /** Switches the map tool. */
+  setTool(tool: MapTool): void
 }
 
 /** Starting layout: editor mode on, so a new user can build a track straight away, and the outcomes strip open. */
-export const INITIAL_UI: UiState = { editorOn: true, outcomesOpen: true, savesOpen: false }
+export const INITIAL_UI: UiState = { editorOn: true, outcomesOpen: true, savesOpen: false, tool: 'line' }
 
 /** Key used in local storage. */
 const STORAGE_KEY = 'rls-ui'
@@ -59,6 +66,7 @@ export const useUiStore = create<UiState & UiActions>()(
       setEditorOn: (editorOn) => set({ editorOn }),
       setOutcomesOpen: (outcomesOpen) => set({ outcomesOpen }),
       setSavesOpen: (savesOpen) => set({ savesOpen }),
+      setTool: (tool) => set({ tool }),
     }),
     {
       name: STORAGE_KEY,
@@ -66,7 +74,7 @@ export const useUiStore = create<UiState & UiActions>()(
       migrate,
       storage: createJSONStorage(() => localStorage),
       // Only the data is saved, never the actions.
-      partialize: (s) => ({ editorOn: s.editorOn, outcomesOpen: s.outcomesOpen }),
+      partialize: (s) => ({ editorOn: s.editorOn, outcomesOpen: s.outcomesOpen, tool: s.tool }),
     },
   ),
 )

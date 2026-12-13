@@ -9,8 +9,8 @@ import type { TrackGeometry } from '@core/geometry'
 import type { RacingLine } from '@core/line'
 import { summarizeRun, type RunSummary } from '@core/scoring'
 import { TrackView, type Projection } from '@render'
-import { useDefaultLine, useRacingLine, useScenarioStore, useSolvedRun, useTrackGeometry, useUiStore } from '@state'
-import { AppMenu, EditorPanel, LineHandles, MapEditControls, OutcomesStrip, SavesPanel, TrackRotateControl, TrackSettings, UndoControls, useLineTap } from '@ui'
+import { useDefaultLine, useDriverRun, useRacingLine, useScenarioStore, useTrackGeometry, useUiStore, type DriverRun } from '@state'
+import { AppMenu, EditorPanel, LineHandles, MapEditControls, OutcomesStrip, OvercookFlags, PedalMarkers, SavesPanel, ToolPill, TrackRotateControl, TrackSettings, UndoControls, useLineTap } from '@ui'
 
 /** What the map overlay draws over. */
 interface MapOverlayProps {
@@ -20,6 +20,8 @@ interface MapOverlayProps {
   readonly line: RacingLine
   /** The run's numbers for the outcomes strip. */
   readonly summary: RunSummary
+  /** The driver's run and plan. */
+  readonly driver: DriverRun
   /** The view's projection (VIZ-9). */
   readonly projection: Projection
   /** Holds the view still while a gesture changes the track's bounds. */
@@ -27,31 +29,57 @@ interface MapOverlayProps {
 }
 
 /**
- * Controls drawn over the map: outcomes, undo, the gear, and either the line's points
+ * The driving tools with editor mode off: the Line / Pedals pill, then either the line's
+ * points (LINE-3) or the pedal markers (INP-1 to INP-3), and the overcook flags (INP-4).
+ *
+ * @param props - See {@link MapOverlayProps}.
+ * @param props.geometry - The track.
+ * @param props.line - The racing line.
+ * @param props.driver - The driver's run and plan.
+ * @param props.projection - The view's projection.
+ * @returns The driving controls.
+ */
+function DrivingTools({ geometry, line, driver, projection }: Omit<MapOverlayProps, 'summary' | 'pinView'>) {
+  // One tool at a time, so a finger on the line never grabs the wrong thing.
+  const tool = useUiStore((s) => s.tool)
+  return (
+    <>
+      <ToolPill />
+      {tool === 'line' && <LineHandles geometry={geometry} line={line} projection={projection} />}
+      {tool === 'pedals' && <PedalMarkers line={line} plan={driver.plan} defaultPlan={driver.defaultPlan} projection={projection} />}
+      <OvercookFlags line={line} events={driver.run.events ?? []} projection={projection} />
+    </>
+  )
+}
+
+/**
+ * Controls drawn over the map: outcomes, undo, the gear, and either the driving tools
  * (editor mode off) or the track's edit controls (editor mode on).
  *
  * @param props - See {@link MapOverlayProps}.
  * @param props.geometry - The track.
  * @param props.line - The racing line.
  * @param props.summary - The run's numbers.
+ * @param props.driver - The driver's run and plan.
  * @param props.projection - The view's projection.
  * @param props.pinView - Holds the view still during a bounds-changing gesture.
  * @returns The overlay controls.
  */
-function MapOverlay({ geometry, line, summary, projection, pinView }: MapOverlayProps) {
+function MapOverlay({ geometry, line, summary, driver, projection, pinView }: MapOverlayProps) {
   // Step 1: the modes and preferences the overlay follows.
   const editorOn = useUiStore((s) => s.editorOn)
+  const tool = useUiStore((s) => s.tool)
   const units = useScenarioStore((s) => s.units)
   const outcomesOpen = useUiStore((s) => s.outcomesOpen)
   const setOutcomesOpen = useUiStore((s) => s.setOutcomesOpen)
-  // Step 2: the controls; the line's points show only with editor mode off (LINE-3).
+  // Step 2: the controls; reset puts back whatever the tool in use moves.
   return (
     <>
       <OutcomesStrip summary={summary} units={units} open={outcomesOpen} onOpenChange={setOutcomesOpen} />
-      <UndoControls showReset={!editorOn} />
+      <UndoControls reset={editorOn ? undefined : tool} />
       {/* The gear stays in both modes; with editor mode off it holds only the units switch (PREF-1, PREF-5). */}
       <TrackSettings key={editorOn ? 'edit' : 'units'} unitsOnly={!editorOn} />
-      {!editorOn && <LineHandles geometry={geometry} line={line} projection={projection} />}
+      {!editorOn && <DrivingTools {...{ geometry, line, driver, projection }} />}
       {editorOn && (
         <>
           <TrackRotateControl geometry={geometry} projection={projection} pinView={pinView} />
@@ -71,11 +99,12 @@ function MapOverlay({ geometry, line, summary, projection, pinView }: MapOverlay
  * @returns The whole app.
  */
 function App() {
-  // Step 1: derive geometry, the default line, its solved run and the run's numbers from the current track.
+  // Step 1: derive geometry, the line, the driver's run and the run's numbers from the current track.
   const geometry = useTrackGeometry()
   const line = useRacingLine(geometry)
   const kerbLine = useDefaultLine(geometry)
-  const run = useSolvedRun(geometry, line)
+  const driver = useDriverRun(geometry, line)
+  const run = driver.run
   const summary = useMemo(() => summarizeRun(run), [run])
   // Step 2: selection and units for the view.
   const elements = useScenarioStore((s) => s.track.elements)
@@ -83,12 +112,13 @@ function App() {
   const units = useScenarioStore((s) => s.units)
   const select = useScenarioStore((s) => s.select)
   const editorOn = useUiStore((s) => s.editorOn)
+  const tool = useUiStore((s) => s.tool)
   const savesOpen = useUiStore((s) => s.savesOpen)
   // Step 3: with editor mode off, the map shows no selection and taps do nothing.
   const selectedIndex = editorOn ? elements.findIndex((e) => e.id === selectedId) : -1
   const onSelect = (i: number) => editorOn && select(elements[i]?.id ?? null)
   // Step 4: with editor mode off, a tap on the line adds a placement point there (LINE-3).
-  const onTap = useLineTap(geometry, line, !editorOn)
+  const onTap = useLineTap(geometry, line, !editorOn && tool === 'line')
   return (
     <div className="app">
       <header className="app-header">
@@ -107,7 +137,7 @@ function App() {
           onSelect={onSelect}
           onTap={onTap}
           showHandles={false}
-          overlay={(projection, pinView) => <MapOverlay {...{ geometry, line, summary, projection, pinView }} />}
+          overlay={(projection, pinView) => <MapOverlay {...{ geometry, line, summary, driver, projection, pinView }} />}
         />
         {editorOn && <EditorPanel />}
         {savesOpen && <SavesPanel />}
