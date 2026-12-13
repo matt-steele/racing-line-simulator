@@ -19,7 +19,7 @@ export interface RibbonEditorProps {
   readonly defaultRibbon: InputRibbon
   /** Which end of it is selected. */
   readonly end: RibbonEnd
-  /** Where this kind's neighbours leave room: the previous ribbon's end and the next one's start, metres. */
+  /** Where the point may slide, metres: between the markers of its kind either side of it. */
   readonly room: { readonly from: number; readonly to: number }
   /** The point's name, for the card's title. */
   readonly title: string
@@ -47,8 +47,7 @@ export function RibbonEditor({ ribbon, defaultRibbon, end, room, title, onClose 
   const isStart = end === 'start'
   const at = isStart ? ribbon.startS : ribbon.endS
   const unmoved = isStart ? defaultRibbon.startS : defaultRibbon.endS
-  // A start slid past the end pushes the end along with it, so a brake can go well past its spot.
-  const [from, to] = isStart ? [room.from, room.to] : [ribbon.startS, room.to]
+  const { from, to } = room
   const step = units === 'imperial' ? 0.5 : 0.1
   const show = (m: number) => toDisplayLength(m, units)
   // Step 2: slider ends on whole steps so 0 (the default place) is always a stop.

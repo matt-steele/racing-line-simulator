@@ -24,6 +24,18 @@ export interface UiState {
   readonly cardOffset: CardOffset
   /** The input circle whose card is open, or null (INP-1, INP-2). Not kept on reload. */
   readonly selectedRibbon: RibbonSelection | null
+  /** Where the user tapped the line with the Inputs tool, while the Brake / Throttle chooser is open, or null. Not kept on reload. */
+  readonly inputSpot: InputSpot | null
+}
+
+/** A tap on the line with the Inputs tool. */
+export interface InputSpot {
+  /** Distance along the line, metres. */
+  readonly s: number
+  /** Where on the map, pixels from its left. */
+  readonly x: number
+  /** Where on the map, pixels from its top. */
+  readonly y: number
 }
 
 /** An input circle: its ribbon's id and which end. */
@@ -59,10 +71,12 @@ export interface UiActions {
   setCardOffset(offset: CardOffset): void
   /** Opens an input circle's card, or closes it with null. */
   setSelectedRibbon(selection: RibbonSelection | null): void
+  /** Opens the Brake / Throttle chooser at a tap, or closes it with null. */
+  setInputSpot(spot: InputSpot | null): void
 }
 
 /** Starting layout: editor mode on, so a new user can build a track straight away, and the outcomes strip open. */
-export const INITIAL_UI: UiState = { editorOn: true, outcomesOpen: true, savesOpen: false, tool: 'line', cardOffset: { x: 0, y: 0 }, selectedRibbon: null }
+export const INITIAL_UI: UiState = { editorOn: true, outcomesOpen: true, savesOpen: false, tool: 'line', cardOffset: { x: 0, y: 0 }, selectedRibbon: null, inputSpot: null }
 
 /** Key used in local storage. */
 const STORAGE_KEY = 'rls-ui'
@@ -108,9 +122,10 @@ export const useUiStore = create<UiState & UiActions>()(
       setEditorOn: (editorOn) => set({ editorOn }),
       setOutcomesOpen: (outcomesOpen) => set({ outcomesOpen }),
       setSavesOpen: (savesOpen) => set({ savesOpen }),
-      setTool: (tool) => set({ tool, selectedRibbon: null }),
+      setTool: (tool) => set({ tool, selectedRibbon: null, inputSpot: null }),
       setCardOffset: (cardOffset) => set({ cardOffset }),
       setSelectedRibbon: (selectedRibbon) => set({ selectedRibbon }),
+      setInputSpot: (inputSpot) => set({ inputSpot }),
     }),
     {
       name: STORAGE_KEY,
