@@ -21,10 +21,10 @@ import { dragAccel } from './vehicle-model'
 const MAX_LIMIT_ROUNDS = 100
 
 /**
- * Relative change in v² at which the cornering search stops: about 0.5 ppm in speed, far
- * below the 1 mm/s the results show, and it saves a round on most corner samples.
+ * Relative change in v² at which the cornering search stops. It stays this tight so a slider
+ * that should only ever help (more grip, more power) can never cost even a nanosecond of lap time.
  */
-const SETTLED = 1e-6
+const SETTLED = 1e-12
 
 /** Speed the cornering search starts from, and returns at most, when the cap is unbounded (a car with no drag), m/s. */
 const SEARCH_START_SPEED = 1000
