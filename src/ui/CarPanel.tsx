@@ -1,11 +1,12 @@
 /**
  * The Vehicle editor (CAR-1 to CAR-3): pick Kart, Coupe or Open-wheel and its engine and driven wheels,
- * then tune aero, power, grip and mass. Opened from the header menu; a bottom sheet on a phone.
+ * then tune aero, power, grip and mass, and save cars by name (PREF-2). Opened from the header menu; a bottom sheet on a phone.
  *
  * @module ui/CarPanel
  */
 import { buildVehicle, DRIVE_OPTIONS, DRIVELINE_LABELS, drivelineOf, getVehiclePreset, POWER_OPTIONS, TUNE_KEYS, TUNE_RANGE, tuneValue, VEHICLE_TYPES, type DriveLayout, type PowerSource, type TuneKey, type VehicleType } from '@core/vehicle'
 import { useScenarioStore, useUiStore } from '@state'
+import { CarSaves } from './CarSaves'
 import { carValue } from './car-values'
 import { SegmentedControl } from './SegmentedControl'
 import { SliderControl } from './SliderControl'
@@ -16,7 +17,7 @@ const NAMES: Readonly<Record<TuneKey, string>> = { aero: 'Downforce', power: 'Po
 /**
  * The car panel.
  *
- * @returns A card with the car type, its driveline, four sliders and a reset button.
+ * @returns A card with the car type, its driveline, four sliders, a reset button and the car saves.
  */
 export function CarPanel() {
   // Step 1: the car as chosen and as built, and the store actions.
@@ -52,6 +53,7 @@ export function CarPanel() {
           Reset sliders
         </button>
       </div>
+      <CarSaves />
     </section>
   )
 }

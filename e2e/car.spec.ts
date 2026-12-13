@@ -32,3 +32,25 @@ test('switches to the open-wheel car, tunes its mass, and keeps it after a reloa
   // Step 4: the info HUD lists the car, read-only.
   await expect(page.getByTestId('car-summary')).toContainText('Open-wheel')
 })
+
+test('saves a car by name and opens it again after a reload (PREF-2)', async ({ page }) => {
+  // Step 1: pick the coupe and save it.
+  await page.getByRole('button', { name: 'Menu' }).click()
+  await page.getByRole('menuitem', { name: /Vehicle editor/ }).click()
+  const panel = page.getByRole('dialog', { name: 'Vehicle editor' })
+  await panel.getByRole('radio', { name: 'Coupe' }).click()
+  const saves = panel.getByRole('region', { name: 'Car saves' })
+  await saves.getByRole('textbox', { name: 'Save name' }).fill('Club coupe')
+  await saves.getByRole('button', { name: 'Save', exact: true }).click()
+  await expect(saves.getByRole('button', { name: 'Open Club coupe' })).toBeVisible()
+  // Step 2: switch back to the kart, reload, and open the saved car.
+  await panel.getByRole('radio', { name: 'Kart' }).click()
+  await page.waitForTimeout(600)
+  await page.reload()
+  await page.getByRole('button', { name: 'Menu' }).click()
+  await page.getByRole('menuitem', { name: /Vehicle editor/ }).click()
+  await page.getByRole('button', { name: 'Open Club coupe' }).click()
+  await expect(page.getByRole('radio', { name: 'Coupe' })).toHaveAttribute('aria-checked', 'true')
+  const del = (await page.getByRole('button', { name: 'Delete Club coupe' }).boundingBox())!
+  expect(del.height).toBeGreaterThanOrEqual(44)
+})

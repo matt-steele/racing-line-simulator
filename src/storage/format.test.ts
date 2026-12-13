@@ -1,6 +1,6 @@
 // The versioned save format reads every released version and rejects anything else (TRK-9).
 import { describe, expect, it } from 'vitest'
-import { decodeScenario, encodeScenario, SAVE_FORMAT, SAVE_FORMAT_VERSION } from '@storage'
+import { decodeCar, decodeScenario, encodeCar, encodeScenario, SAVE_FORMAT, SAVE_FORMAT_VERSION } from '@storage'
 import { SAMPLE } from './storage.suite'
 import v1 from './__fixtures__/scenario-v1.json'
 
@@ -54,5 +54,16 @@ describe('save format (TRK-9)', () => {
     expect(decodeScenario({ ...good, track: { elements: [good.track.elements[0]] } })).toBeNull()
     expect(decodeScenario({ ...good, track: { elements: [{ id: 'a', kind: 'loop', widthM: 8 }, { id: 'b', kind: 'straight', widthM: 8 }] } })).toBeNull()
     expect(decodeScenario({ ...good, track: { elements: [{ id: 'a', kind: 'straight', widthM: Number.NaN }, { id: 'b', kind: 'straight', widthM: 8 }] } })).toBeNull()
+  })
+})
+
+describe('car save format (PREF-2, TRK-9)', () => {
+  it('round-trips a car and refuses anything else', () => {
+    const car = { type: 'openWheel', tune: { mass: 90 }, driveline: { drive: 'fwd' } } as const
+    expect(decodeCar(JSON.parse(JSON.stringify(encodeCar(car))))).toEqual(car)
+    expect(decodeCar(encodeScenario({ track: { elements: [] } }))).toBeNull()
+    expect(decodeCar({ format: 'rls-car', version: 2, car })).toBeNull()
+    expect(decodeCar({ format: 'rls-car', version: 1, car: { type: 'tank', tune: {} } })).toBeNull()
+    expect(decodeCar(null)).toBeNull()
   })
 })

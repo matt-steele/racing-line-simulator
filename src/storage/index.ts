@@ -1,6 +1,6 @@
 /**
  * Public entry point for saving and loading (PREF-8): the storage interface, the
- * versioned save format (TRK-9) and the on-device implementation. Import from
+ * versioned save formats (TRK-9) and the on-device implementation. Import from
  * `@storage` only (NFR-12).
  *
  * @module storage
@@ -8,7 +8,8 @@
 import { createKeyValueStorage, memoryBackend } from './key-value-storage'
 import type { ScenarioStorage } from './contract'
 
-export { StorageError, type SavedAddedPoint, type SavedHandleEdit, type SavedRibbonEdit, type SavedScenario, type SaveSummary, type ScenarioData, type ScenarioStorage, type WorkingCopy } from './contract'
+export { StorageError, type NamedSave, type NamedStore, type SavedAddedPoint, type SavedCar, type SavedHandleEdit, type SavedRibbonEdit, type SavedScenario, type SaveSummary, type ScenarioData, type ScenarioStorage, type WorkingCopy } from './contract'
+export { CAR_FORMAT, CAR_FORMAT_VERSION, decodeCar, encodeCar, type CarFile } from './car-format'
 export { decodeScenario, encodeScenario, SAVE_FORMAT, SAVE_FORMAT_VERSION, type SaveFile } from './format'
 export { cleanName, createKeyValueStorage, DEFAULT_NAME, MAX_NAME_LENGTH, memoryBackend, type KeyValueBackend } from './key-value-storage'
 

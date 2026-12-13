@@ -100,6 +100,8 @@ export interface ScenarioActions {
   resetTune(): void
   /** Picks the power source or driven wheels (CAR-3). Undoable. */
   setDriveline(patch: Driveline): void
+  /** Puts a saved car in place of the current one, leaving the track and the user's work on it alone (PREF-2). Undoable. */
+  loadCar(car: CarChoice): void
   /** Turns the whole track to a rotation, radians, about a world pivot that stays put (TRK-18). One drag is one undo step. */
   rotateTrack(rotationRad: number, pivot: { x: number; y: number }): void
   /** Opens a saved scenario in place of the current one (PREF-2). Undoable, so a mistaken load costs nothing. */
@@ -302,6 +304,7 @@ export const useScenarioStore = create<ScenarioState & ScenarioActions>()((set, 
   tuneCar: (key, value) => set((state) => commit(state, { car: { ...state.car, tune: { ...state.car.tune, [key]: value } } }, `tune:${key}`)),
   setDriveline: (patch) => set((state) => commit(state, { car: { ...state.car, driveline: { ...state.car.driveline, ...patch } } })),
   resetTune: () => set((state) => (Object.keys(state.car.tune).length > 0 ? commit(state, { car: { ...state.car, tune: {} } }) : state)),
+  loadCar: (car) => set((state) => commit(state, { car })),
   rotateTrack: (rotationRad, pivot) => set((state) => commit(state, { track: rotated(state.track, rotationRad, pivot) }, 'rotate')),
   loadScenario: (data, openSave) => set((state) => commit(state, loaded(data, openSave))),
   restoreScenario: (data, openSave) => set({ ...loaded(data, openSave), history: EMPTY_HISTORY }),
