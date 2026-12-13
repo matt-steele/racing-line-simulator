@@ -3,7 +3,7 @@ import { describe, expect, it } from 'vitest'
 import { renderHook } from '@testing-library/react'
 import { INITIAL_STATE, useScenarioStore, useTrackGeometry } from '@state'
 import { topDownProjection } from '@render'
-import { addAnchor, deleteAnchor, startAddAnchor } from './map-anchors'
+import { addAnchor, deleteAnchor, seamAnchor, startAddAnchor } from './map-anchors'
 
 const view = { scale: 2, tx: 100, ty: 100 }
 const projection = topDownProjection(view)
@@ -43,5 +43,19 @@ describe('map anchors', () => {
     const at = deleteAnchor(g, projection, 1)!
     expect(Math.hypot(at.x - midPx.x, at.y - midPx.y)).toBeCloseTo(mid.halfWidthM * view.scale + 26, 0)
     expect(deleteAnchor(g, projection, 9)).toBeNull()
+  })
+})
+
+describe('seam anchors (TRK-1)', () => {
+  it('puts a seam + just off the track edge beside the join, outside the turn', () => {
+    const g = startingGeometry()
+    const join = g.samples[Math.round(g.elements[1]!.startS / g.sampleStepM)]!
+    const joinPx = { x: join.x * view.scale + view.tx, y: -join.y * view.scale + view.ty }
+    const at = seamAnchor(g, projection, 1)!
+    expect(Math.hypot(at.x - joinPx.x, at.y - joinPx.y)).toBeCloseTo(join.halfWidthM * view.scale + 22, 0)
+    // The corner turns right (down the screen), so its outside, and the +, is up the screen.
+    expect(at.y).toBeLessThan(joinPx.y)
+    expect(seamAnchor(g, projection, 0)).toBeNull()
+    expect(seamAnchor(g, projection, 3)).toBeNull()
   })
 })

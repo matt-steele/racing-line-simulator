@@ -135,3 +135,13 @@ describe('App', () => {
     expect(screen.getByText(/Tap a piece of track/)).toBeInTheDocument()
   })
 })
+
+describe('seam + buttons (TRK-1, PREF-6)', () => {
+  it('inserts the chosen element between two elements', () => {
+    render(<App />)
+    fireEvent.click(screen.getByRole('button', { name: 'Insert between elements 1 and 2' }))
+    fireEvent.click(screen.getByRole('menuitem', { name: 'Corner' }))
+    expect(useScenarioStore.getState().track.elements.map((e) => e.kind)).toEqual(['straight', 'corner', 'corner', 'straight'])
+    expect(screen.getByRole('region', { name: 'Edit element 2' })).toBeInTheDocument()
+  })
+})
