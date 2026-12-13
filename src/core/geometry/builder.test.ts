@@ -4,7 +4,7 @@ import { chicane, corner, straight } from '@test/track-arbitraries'
 import { arcIntegratorGeometry } from './builder'
 import { CHICANE_RESTRICTION, defaultCornerRadius, defaultLengthM, HAIRPIN_INSIDE_RADIUS_M, MIN_STRAIGHT_LENGTH_M } from './defaults'
 import { lengthRangeM, minimumLengthM } from './limits'
-import { startBefore, TRACK_ORIGIN } from './prepend'
+import { startBefore, startForRotation, TRACK_ORIGIN } from './prepend'
 import { describeGeometryContract } from './geometry-contract.suite'
 import type { CornerSpec, TrackGeometry, TrackSpec } from '.'
 
@@ -221,5 +221,37 @@ describe('track width (TRK-2)', () => {
     expect(g.bounds.minY).toBeCloseTo(-4, 6)
     expect(g.bounds.minX).toBeCloseTo(0, 6)
     expect(g.bounds.maxY).toBeGreaterThan(20)
+  })
+})
+
+describe('whole-track rotation (TRK-18)', () => {
+  const base = { elements: [straight('a'), corner('b', { turnDeg: 120 }), straight('c')] }
+
+  it('turns the whole track rigidly about the origin', () => {
+    const plain = arcIntegratorGeometry.compute(base)
+    const turned = arcIntegratorGeometry.compute({ ...base, rotationRad: Math.PI / 2 })
+    plain.samples.forEach((p, i) => {
+      const q = turned.samples[i]!
+      expect(q.x).toBeCloseTo(-p.y, 6)
+      expect(q.y).toBeCloseTo(p.x, 6)
+      expect(q.heading).toBeCloseTo(p.heading + Math.PI / 2, 9)
+      expect(q.curvature).toBeCloseTo(p.curvature, 9)
+    })
+  })
+
+  it('turns about the pivot when the start is moved to match, so the pivot stays put', () => {
+    const plain = arcIntegratorGeometry.compute(base)
+    const pivot = { x: (plain.bounds.minX + plain.bounds.maxX) / 2, y: (plain.bounds.minY + plain.bounds.maxY) / 2 }
+    const angle = 0.7
+    const turned = arcIntegratorGeometry.compute({ ...base, start: startForRotation(TRACK_ORIGIN, 0, angle, pivot), rotationRad: angle })
+    // Every point lands where rotating it about the pivot would put it.
+    const cos = Math.cos(angle)
+    const sin = Math.sin(angle)
+    plain.samples.forEach((p, i) => {
+      const dx = p.x - pivot.x
+      const dy = p.y - pivot.y
+      expect(turned.samples[i]!.x).toBeCloseTo(pivot.x + dx * cos - dy * sin, 6)
+      expect(turned.samples[i]!.y).toBeCloseTo(pivot.y + dx * sin + dy * cos, 6)
+    })
   })
 })

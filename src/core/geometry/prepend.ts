@@ -30,3 +30,35 @@ export function startBefore(element: TrackElementSpec, end: Pose): Pose {
   const sin = Math.sin(heading)
   return { x: end.x - (dx * cos - dy * sin), y: end.y - (dx * sin + dy * cos), heading }
 }
+
+/**
+ * Rotates a pose about the world origin (TRK-18).
+ *
+ * @param pose - The pose.
+ * @param angle - Rotation, radians, counter-clockwise.
+ * @returns The rotated pose; its heading turns by the same angle.
+ */
+export function rotatePose(pose: Pose, angle: number): Pose {
+  // A plain 2D rotation of the position, plus the same turn of the heading.
+  if (angle === 0) return pose
+  const cos = Math.cos(angle)
+  const sin = Math.sin(angle)
+  return { x: pose.x * cos - pose.y * sin, y: pose.x * sin + pose.y * cos, heading: pose.heading + angle }
+}
+
+/**
+ * The start pose that turns a track to a new rotation about a pivot, so the pivot stays put on the map (TRK-18).
+ *
+ * @param start - The track's start pose before rotation (its spec's start, or the origin).
+ * @param from - Current rotation, radians.
+ * @param to - New rotation, radians.
+ * @param pivot - World point that must not move, metres; usually the track's centre.
+ * @returns The new start pose (still before rotation); pair it with rotation `to`.
+ */
+export function startForRotation(start: Pose, from: number, to: number, pivot: { x: number; y: number }): Pose {
+  // Step 1: where the pivot sits in the unrotated track, and where it must sit for the new rotation.
+  const before = rotatePose({ ...pivot, heading: 0 }, -from)
+  const after = rotatePose({ ...pivot, heading: 0 }, -to)
+  // Step 2: slide the unrotated track by the difference; rotating it then lands the pivot back in place.
+  return { x: start.x + after.x - before.x, y: start.y + after.y - before.y, heading: start.heading }
+}
