@@ -1,0 +1,74 @@
+/**
+ * The one storage interface every save goes through (PREF-8).
+ *
+ * Callers never touch local storage, files or a server directly: they ask a
+ * {@link ScenarioStorage}. v1 stores on the device; a cloud implementation can
+ * be added in v2 without changing callers, which is why every method is async.
+ *
+ * @module storage/contract
+ */
+import type { TrackSpec } from '@core/geometry'
+
+/** A user's move of one line handle, as saved (LINE-3). Same shape as the line's own handle edit. */
+export interface SavedHandleEdit {
+  /** Handle position along the track centreline, in metres from the start. */
+  readonly alongM: number
+  /** Handle position across the track, in metres from the centreline (positive left). */
+  readonly offsetM: number
+}
+
+/**
+ * Everything a saved scenario holds: the track and the user's work on it.
+ * Fields added later are optional, so older saves still load (TRK-9).
+ */
+export interface ScenarioData {
+  /** The track as the user built it, including its rotation and start pose. */
+  readonly track: TrackSpec
+  /** The user's handle moves by handle id; missing means the default line (LINE-3). */
+  readonly lineEdits?: Readonly<Record<string, SavedHandleEdit>>
+}
+
+/** One entry in the list of saves: enough to show it without loading it. */
+export interface SaveSummary {
+  /** Stable id of the save, unique on this storage. */
+  readonly id: string
+  /** Name the user gave it. */
+  readonly name: string
+  /** When it was last saved or renamed, in milliseconds since 1970 (UTC). */
+  readonly savedAt: number
+}
+
+/** A save with its contents. */
+export interface SavedScenario extends SaveSummary {
+  /** The scenario, already upgraded to the current format (TRK-9). */
+  readonly data: ScenarioData
+}
+
+/** Thrown when storage refuses a write, for example when the device is out of space. */
+export class StorageError extends Error {
+  /**
+   * Creates the error.
+   *
+   * @param message - What went wrong, in words the user can read.
+   */
+  constructor(message: string) {
+    super(message)
+    this.name = 'StorageError'
+  }
+}
+
+/** Saves, lists, loads, renames and deletes named scenarios (PREF-2, PREF-8). */
+export interface ScenarioStorage {
+  /** Short id of the implementation, such as `storage/local`. */
+  readonly id: string
+  /** Lists every save, newest first. */
+  list(): Promise<readonly SaveSummary[]>
+  /** Loads one save by id, or null if there is none or it cannot be read. */
+  load(id: string): Promise<SavedScenario | null>
+  /** Saves a scenario under a name: a new save, or over an existing one when its id is given. */
+  save(name: string, data: ScenarioData, id?: string): Promise<SaveSummary>
+  /** Renames a save; does nothing if it is gone. */
+  rename(id: string, name: string): Promise<void>
+  /** Deletes a save; does nothing if it is gone. */
+  remove(id: string): Promise<void>
+}

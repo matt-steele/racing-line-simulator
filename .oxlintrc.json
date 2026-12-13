@@ -23,7 +23,7 @@
       "error",
       {
         "patterns": [
-          { "group": ["../*", "../**"], "message": "Import other folders through their alias (@core/<category>, @render, @ui, @state), not a relative path." },
+          { "group": ["../*", "../**"], "message": "Import other folders through their alias (@core/<category>, @render, @ui, @state, @storage), not a relative path." },
           { "group": ["@core/*/*", "!@core/*/*.suite"], "message": "Import a category through its entry point, for example @core/geometry, not its internal files (NFR-12). Contract suites (*.suite) are the exception." }
         ]
       }
@@ -73,7 +73,8 @@
               { "name": "react-dom", "message": "The physics core must not import UI code (NFR-10)." },
               { "name": "@render", "message": "The physics core must not import rendering code (NFR-10)." },
               { "name": "@ui", "message": "The physics core must not import UI code (NFR-10)." },
-              { "name": "@state", "message": "The physics core must not import app state (NFR-10)." }
+              { "name": "@state", "message": "The physics core must not import app state (NFR-10)." },
+              { "name": "@storage", "message": "The physics core must not import storage (NFR-10)." }
             ],
             "patterns": [
               { "group": ["../*", "../**"], "message": "Import other folders through their alias, not a relative path." },
@@ -97,6 +98,7 @@
               { "name": "@render", "message": "The physics core must not import rendering code (NFR-10)." },
               { "name": "@ui", "message": "The physics core must not import UI code (NFR-10)." },
               { "name": "@state", "message": "The physics core must not import app state (NFR-10)." },
+              { "name": "@storage", "message": "The physics core must not import storage (NFR-10)." },
               { "name": "@core/geometry", "importNames": ["TrackSpec", "TrackElementSpec", "StraightSpec", "CornerSpec", "ChicaneSpec", "TrackElementKind", "ElementGeometry", "TurnDirection", "ApexType", "ChicaneDirection", "ChicaneRestriction", "arcIntegratorGeometry"], "message": "Line, solver, scoring, grip and run drawing work on sampled track geometry only, never the element list (NFR-14)." }
             ],
             "patterns": [
@@ -119,7 +121,7 @@
               { "name": "@core/geometry", "importNames": ["TrackSpec", "TrackElementSpec", "StraightSpec", "CornerSpec", "ChicaneSpec", "TrackElementKind", "ElementGeometry", "TurnDirection", "ApexType", "ChicaneDirection", "ChicaneRestriction", "arcIntegratorGeometry"], "message": "Line, solver, scoring, grip and run drawing work on sampled track geometry only, never the element list (NFR-14)." }
             ],
             "patterns": [
-              { "group": ["../*", "../**"], "message": "Import other folders through their alias (@core/<category>, @render, @ui, @state), not a relative path." },
+              { "group": ["../*", "../**"], "message": "Import other folders through their alias (@core/<category>, @render, @ui, @state, @storage), not a relative path." },
               { "group": ["@core/*/*", "!@core/*/*.suite"], "message": "Import a category through its entry point, for example @core/geometry, not its internal files (NFR-12). Contract suites (*.suite) are the exception." }
             ]
           }
@@ -149,7 +151,8 @@
               { "name": "react-dom", "message": "The physics core must not import UI code (NFR-10)." },
               { "name": "@render", "message": "The physics core must not import rendering code (NFR-10)." },
               { "name": "@ui", "message": "The physics core must not import UI code (NFR-10)." },
-              { "name": "@state", "message": "The physics core must not import app state (NFR-10)." }
+              { "name": "@state", "message": "The physics core must not import app state (NFR-10)." },
+              { "name": "@storage", "message": "The physics core must not import storage (NFR-10)." }
             ],
             "patterns": [
               { "group": ["../*", "../**"], "message": "Import other folders through their alias, not a relative path." },

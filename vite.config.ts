@@ -12,7 +12,7 @@ export default defineConfig({
     __BUILD_BRANCH__: JSON.stringify(branch),
     __BUILD_COMMIT__: JSON.stringify(commit),
   },
-  // Resolves the @core/*, @render, @ui and @state aliases from tsconfig.app.json.
+  // Resolves the @core/*, @render, @ui, @state and @storage aliases from tsconfig.app.json.
   resolve: { tsconfigPaths: true },
   plugins: [
     react(),

@@ -1,0 +1,37 @@
+// The versioned save format reads every released version and rejects anything else (TRK-9).
+import { describe, expect, it } from 'vitest'
+import { decodeScenario, encodeScenario, SAVE_FORMAT, SAVE_FORMAT_VERSION } from '@storage'
+import { SAMPLE } from './storage.suite'
+import v1 from './__fixtures__/scenario-v1.json'
+
+describe('save format (TRK-9)', () => {
+  it('writes the format name and current version', () => {
+    const file = encodeScenario(SAMPLE)
+    expect(file.format).toBe(SAVE_FORMAT)
+    expect(file.version).toBe(SAVE_FORMAT_VERSION)
+    expect(decodeScenario(JSON.parse(JSON.stringify(file)))).toEqual(SAMPLE)
+  })
+
+  it('leaves out empty line edits', () => {
+    expect(encodeScenario({ track: SAMPLE.track, lineEdits: {} })).not.toHaveProperty('lineEdits')
+  })
+
+  it('still opens a save written by version 1', () => {
+    // This file is frozen: never edit it. Add a new fixture for each new version.
+    const data = decodeScenario(v1)
+    expect(data?.track.elements.map((e) => e.kind)).toEqual(['straight', 'corner', 'chicane'])
+    expect(data?.lineEdits?.['c0-apex-0']).toEqual({ alongM: 30, offsetM: -1 })
+  })
+
+  it('rejects other JSON, newer versions and damaged tracks', () => {
+    const good = encodeScenario(SAMPLE)
+    expect(decodeScenario(null)).toBeNull()
+    expect(decodeScenario({ ...good, format: 'other' })).toBeNull()
+    expect(decodeScenario({ ...good, version: SAVE_FORMAT_VERSION + 1 })).toBeNull()
+    expect(decodeScenario({ ...good, version: 0 })).toBeNull()
+    expect(decodeScenario({ ...good, version: 1.5 })).toBeNull()
+    expect(decodeScenario({ ...good, track: { elements: [good.track.elements[0]] } })).toBeNull()
+    expect(decodeScenario({ ...good, track: { elements: [{ id: 'a', kind: 'loop', widthM: 8 }, { id: 'b', kind: 'straight', widthM: 8 }] } })).toBeNull()
+    expect(decodeScenario({ ...good, track: { elements: [{ id: 'a', kind: 'straight', widthM: Number.NaN }, { id: 'b', kind: 'straight', widthM: 8 }] } })).toBeNull()
+  })
+})
