@@ -11,7 +11,7 @@ import { create } from 'zustand'
 import type { AddedPoint, CornerHandleKind, HandleEdit } from '@core/line'
 import type { AddedRibbon, RibbonEdit } from '@core/solver'
 import { DEFAULT_CAR, type CarChoice, type Driveline, type TuneKey, type VehicleType } from '@core/vehicle'
-import { isEdited, withPoint, withPointMoved, withRibbonAdded, withRibbonEdit, withRibbonRemoved } from './line-edits'
+import { isEdited, nextInfoId, withPoint, withPointMoved, withRibbonAdded, withRibbonEdit, withRibbonRemoved, type InfoMarker } from './line-edits'
 import { exitWidthM, startBefore, startForRotation, TRACK_ORIGIN, type TrackElementKind, type TrackElementSpec, type TrackSpec } from '@core/geometry'
 import { withCarType } from './car-edits'
 import { createElement, switchKind, type KindMemory } from './element-factory'
@@ -43,6 +43,8 @@ export interface ScenarioState {
   readonly addedPoints: readonly AddedPoint[]
   /** The driver's ribbon changes by ribbon id (INP-1, INP-2). Empty means the optimal default ribbons. */
   readonly inputEdits: Readonly<Record<string, RibbonEdit>>
+  /** Read-only info markers on the resolved line (SCORE-1; Matt, Dec 13). */
+  readonly infoMarkers: readonly InfoMarker[]
   /** The car and its slider settings (CAR-1, CAR-2). */
   readonly car: CarChoice
   /** The named save this scenario came from or was last saved as, or null (PREF-2). */
@@ -52,7 +54,7 @@ export interface ScenarioState {
 }
 
 /** The part of the state that undo and redo restore: everything the user edits. */
-export type UndoSnapshot = Pick<ScenarioState, 'track' | 'kindMemory' | 'nextId' | 'lineEdits' | 'addedPoints' | 'inputEdits' | 'car' | 'openSave'>
+export type UndoSnapshot = Pick<ScenarioState, 'track' | 'kindMemory' | 'nextId' | 'lineEdits' | 'addedPoints' | 'inputEdits' | 'infoMarkers' | 'car' | 'openSave'>
 
 /** The store's actions. */
 export interface ScenarioActions {
@@ -104,6 +106,12 @@ export interface ScenarioActions {
   setDriveline(patch: Driveline): void
   /** Puts a saved car in place of the current one, leaving the track and the user's work on it alone (PREF-2). Undoable. */
   loadCar(car: CarChoice): void
+  /** Adds a read-only info marker at a distance along the line, metres (SCORE-1). Undoable. Returns its id. */
+  addInfo(s: number): string
+  /** Scrubs an info marker to a new distance along the line, metres. One slider drag is one undo step. */
+  moveInfo(id: string, s: number): void
+  /** Removes an info marker. Undoable. */
+  removeInfo(id: string): void
   /** Turns the whole track to a rotation, radians, about a world pivot that stays put (TRK-18). One drag is one undo step. */
   rotateTrack(rotationRad: number, pivot: { x: number; y: number }): void
   /** Opens a saved scenario in place of the current one (PREF-2). Undoable, so a mistaken load costs nothing. */
@@ -130,6 +138,7 @@ export const INITIAL_STATE: ScenarioState = {
   lineEdits: {},
   addedPoints: [],
   inputEdits: {},
+  infoMarkers: [],
   car: DEFAULT_CAR,
   openSave: null,
   history: EMPTY_HISTORY,
@@ -141,7 +150,7 @@ export const INITIAL_STATE: ScenarioState = {
  * @param state - Any scenario state.
  * @returns Its track, type memory, id counter, line edits and open save.
  */
-const snapshotOf = (state: ScenarioState): UndoSnapshot => ({ track: state.track, kindMemory: state.kindMemory, nextId: state.nextId, lineEdits: state.lineEdits, addedPoints: state.addedPoints, inputEdits: state.inputEdits, car: state.car, openSave: state.openSave })
+const snapshotOf = (state: ScenarioState): UndoSnapshot => ({ track: state.track, kindMemory: state.kindMemory, nextId: state.nextId, lineEdits: state.lineEdits, addedPoints: state.addedPoints, inputEdits: state.inputEdits, infoMarkers: state.infoMarkers, car: state.car, openSave: state.openSave })
 
 /**
  * The state fields a loaded scenario replaces (PREF-2).
@@ -150,7 +159,7 @@ const snapshotOf = (state: ScenarioState): UndoSnapshot => ({ track: state.track
  * @param openSave - The named save it came from, or null for the autosaved working copy with no name.
  * @returns The patch: the track and line edits, a fresh id counter and type memory, and no selection.
  */
-const loaded = (data: ScenarioData, openSave: OpenSave | null): Partial<ScenarioState> => ({ track: data.track, lineEdits: data.lineEdits ?? {}, addedPoints: data.addedPoints ?? [], inputEdits: data.inputEdits ?? {}, car: data.car ?? DEFAULT_CAR, nextId: nextIdFor(data.track), kindMemory: {}, selectedId: null, openSave })
+const loaded = (data: ScenarioData, openSave: OpenSave | null): Partial<ScenarioState> => ({ track: data.track, lineEdits: data.lineEdits ?? {}, addedPoints: data.addedPoints ?? [], inputEdits: data.inputEdits ?? {}, infoMarkers: data.infoMarkers ?? [], car: data.car ?? DEFAULT_CAR, nextId: nextIdFor(data.track), kindMemory: {}, selectedId: null, openSave })
 
 /**
  * Applies an edit and records the state before it as an undo step (NFR-5).
@@ -278,9 +287,30 @@ function kindChanged(state: ScenarioState, id: string, kind: TrackElementKind): 
   return commit(state, { track: { ...state.track, elements }, kindMemory: { ...state.kindMemory, [id]: memory } })
 }
 
+/**
+ * The info marker actions (SCORE-1; Matt, Dec 13).
+ *
+ * @param set - The store's setter.
+ * @param get - The store's getter.
+ * @returns Add, scrub and remove.
+ */
+function infoActions(set: (fn: (state: ScenarioState) => Partial<ScenarioState>) => void, get: () => ScenarioState): Pick<ScenarioActions, 'addInfo' | 'moveInfo' | 'removeInfo'> {
+  // Each change is an undo step; one scrub of one marker merges into one.
+  return {
+    addInfo: (s) => {
+      const id = nextInfoId(get().infoMarkers)
+      set((state) => commit(state, { infoMarkers: [...state.infoMarkers, { id, s }] }))
+      return id
+    },
+    moveInfo: (id, s) => set((state) => commit(state, { infoMarkers: state.infoMarkers.map((m) => (m.id === id ? { id, s } : m)) }, `info:${id}`)),
+    removeInfo: (id) => set((state) => commit(state, { infoMarkers: state.infoMarkers.filter((m) => m.id !== id) })),
+  }
+}
+
 /** The scenario store hook. */
 export const useScenarioStore = create<ScenarioState & ScenarioActions>()((set, get) => ({
   ...INITIAL_STATE,
+  ...infoActions(set, get),
   addElement: (kind) => set((state) => appendTo(state, kind)),
   prependElement: (kind) => set((state) => prependTo(state, kind)),
   insertElement: (kind, index) => set((state) => insertAt(state, kind, index)),

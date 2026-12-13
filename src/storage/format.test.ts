@@ -74,3 +74,12 @@ describe('car save format (PREF-2, TRK-9)', () => {
     expect(decodeCar(null)).toBeNull()
   })
 })
+
+describe('info markers (SCORE-1)', () => {
+  it('round-trips info markers and drops damaged ones', () => {
+    const file = JSON.parse(JSON.stringify(encodeScenario({ ...SAMPLE, infoMarkers: [{ id: 'i1', s: 4.5 }] })))
+    expect(decodeScenario(file)?.infoMarkers).toEqual([{ id: 'i1', s: 4.5 }])
+    expect(decodeScenario({ ...file, infoMarkers: [{ id: 'i2', s: 'x' }, null] })?.infoMarkers).toEqual([])
+    expect(encodeScenario({ ...SAMPLE, infoMarkers: [] })).not.toHaveProperty('infoMarkers')
+  })
+})

@@ -70,6 +70,8 @@ export interface ScenarioData {
   readonly lineEdits?: Readonly<Record<string, SavedHandleEdit>>
   /** Points the user added to the line (LINE-3); missing means none. */
   readonly addedPoints?: readonly SavedAddedPoint[]
+  /** Read-only info markers: an id and a distance along the line, metres (SCORE-1); missing means none. */
+  readonly infoMarkers?: readonly { readonly id: string; readonly s: number }[]
   /** The driver's ribbon changes by ribbon id; missing means the default ribbons (INP-1, INP-2). An older save's single pedal markers are ignored. */
   readonly inputEdits?: Readonly<Record<string, SavedRibbonEdit>>
   /** The car type and its slider settings; missing means a kart at its baseline (CAR-1, CAR-2). */
