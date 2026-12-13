@@ -60,13 +60,29 @@ describe.each(['coupe', 'openWheel'] as const)('%s driven wheels (CAR-3)', (type
   })
 })
 
+/** Engine push at a share of the car's top speed, as a share of what its peak power would give there: how power builds, whatever its size. */
+const shapeAt = (power: PowerSource, share: number) => {
+  const car = buildVehicle({ type: 'kart', tune: {}, driveline: { power } })
+  const v = share * topSpeed(car)
+  return powerAccel(car, v) / powerAccel({ ...car, powerCurve: undefined }, v)
+}
+
 describe('kart engines (CAR-3)', () => {
-  it('pulls hardest low down when electric and weakest with a 2-cycle', () => {
-    expect(pushAt('kart', 'electric', 0.2)).toBeGreaterThan(pushAt('kart', 'fourStroke', 0.2))
-    expect(pushAt('kart', 'fourStroke', 0.2)).toBeGreaterThan(pushAt('kart', 'twoCycle', 0.2))
+  it('builds power from low down most fully when electric and least with a 2-stroke', () => {
+    expect(shapeAt('electric', 0.2)).toBeGreaterThan(shapeAt('fourStroke', 0.2))
+    expect(shapeAt('fourStroke', 0.2)).toBeGreaterThan(shapeAt('twoCycle', 0.2))
   })
 
-  it('pushes hardest near top speed with a 2-cycle', () => {
+  it('starts each engine from its own power and grip, which the sliders scale (Matt, Dec 13)', () => {
+    const hp = (car: VehicleParams) => car.powerW / 745.7
+    const four = buildVehicle({ type: 'kart', tune: {} })
+    const two = buildVehicle({ type: 'kart', tune: {}, driveline: { power: 'twoCycle' } })
+    expect([hp(four), four.gripMu]).toEqual([expect.closeTo(13, 6), expect.closeTo(0.9, 9)])
+    expect([hp(two), two.gripMu]).toEqual([expect.closeTo(25, 6), expect.closeTo(1.7, 9)])
+    expect(hp(buildVehicle({ type: 'kart', tune: { power: 120 }, driveline: { power: 'twoCycle' } }))).toBeCloseTo(30, 6)
+  })
+
+  it('pushes hardest near top speed with a 2-stroke', () => {
     expect(pushAt('kart', 'twoCycle', 0.95)).toBeGreaterThan(pushAt('kart', 'fourStroke', 0.95))
     expect(pushAt('kart', 'twoCycle', 0.95)).toBeGreaterThan(pushAt('kart', 'electric', 0.95))
   })

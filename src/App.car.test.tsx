@@ -63,7 +63,7 @@ describe('vehicle editor', () => {
     const reset = screen.getByRole('button', { name: 'Reset sliders' })
     expect(reset).toBeDisabled()
     fireEvent.change(screen.getByRole('slider', { name: /Power/ }), { target: { value: '150' } })
-    expect(screen.getByText(/% · 23 kW/)).toBeInTheDocument()
+    expect(screen.getByText(/% · 15 kW/)).toBeInTheDocument()
     expect(lapTime()).toBeLessThan(before)
     fireEvent.click(reset)
     expect(lapTime()).toBe(before)

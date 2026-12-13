@@ -1,7 +1,7 @@
 // CAR-1, CAR-2: every car type loads its baseline, and every slider moves the lap the expected way.
 import fc from 'fast-check'
 import { describe, expect, it } from 'vitest'
-import { buildVehicle, getVehiclePreset, withDriveline, TUNE_RANGE, VEHICLE_TYPES, type CarChoice, type CarTune, type TuneKey, type VehicleType } from '@core/vehicle'
+import { buildVehicle, engineBaseline, getVehiclePreset, withDriveline, TUNE_RANGE, VEHICLE_TYPES, type CarChoice, type CarTune, type TuneKey, type VehicleType } from '@core/vehicle'
 import { pieceInput, pieceLine } from '@test/line-builders'
 import { chicane, corner, straight } from '@test/track-arbitraries'
 import { inputFor } from './solver-contract.suite'
@@ -48,8 +48,8 @@ function slider(type: VehicleType, key: TuneKey, check: (low: CarChoice, high: C
 }
 
 describe.each(VEHICLE_TYPES)('car type %s (CAR-1, CAR-2)', (type) => {
-  it('is the presets file baseline with its default driveline when the sliders are untouched', () => {
-    expect(buildVehicle({ type, tune: {} })).toEqual(withDriveline(getVehiclePreset(type), type))
+  it('is the presets file baseline, with the default engine power and grip and the default driveline, when the sliders are untouched', () => {
+    expect(buildVehicle({ type, tune: {} })).toEqual(withDriveline(engineBaseline(getVehiclePreset(type), type), type))
   })
 
   it('is never slower with more power or grip', () => {
