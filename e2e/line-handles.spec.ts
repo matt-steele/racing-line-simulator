@@ -1,4 +1,4 @@
-// M3 end-to-end: drag entry, apex and exit handles with one finger, and handles clamp to the track (LINE-3, NFR-2, NFR-5).
+// M3 end-to-end: tap entry, apex and exit points and move them with sliders; points stay on the track (LINE-3, NFR-2, NFR-5).
 import { expect, test, type Page } from '@playwright/test'
 
 /** Centre of an element on the page, in pixels. */
@@ -8,25 +8,15 @@ async function centreOf(page: Page, testId: string): Promise<{ x: number; y: num
 }
 
 /**
- * Drags a handle with one pointer, as touch on phones and tablets and as a mouse on desktop.
+ * Taps a point to select it, then sets one of its card's sliders.
  *
  * @param page - The page.
- * @param testId - The handle's test id.
- * @param to - Where to drag it, in page pixels.
+ * @param slider - Which slider: 'Earlier' (along the line) or 'Left' (across the track).
+ * @param value - The value to set, in the slider's units.
  */
-async function dragHandle(page: Page, testId: string, to: { x: number; y: number }) {
-  const from = await centreOf(page, testId)
-  await page.getByTestId(testId).evaluate(
-    (el, [a, b, touch]) => {
-      const type = touch ? 'touch' : 'mouse'
-      const fire = (name: string, x: number, y: number, buttons: number) =>
-        el.dispatchEvent(new PointerEvent(name, { pointerId: 7, pointerType: type, isPrimary: true, clientX: x, clientY: y, buttons, bubbles: true }))
-      fire('pointerdown', a.x, a.y, 1)
-      for (let k = 1; k <= 12; k++) fire('pointermove', a.x + ((b.x - a.x) * k) / 12, a.y + ((b.y - a.y) * k) / 12, 1)
-      fire('pointerup', b.x, b.y, 0)
-    },
-    [from, to, page.viewportSize()!.width < 1000] as const,
-  )
+async function slide(page: Page, slider: 'Earlier' | 'Left', value: number) {
+  // Range inputs take a value through fill() in Playwright.
+  await page.getByRole('slider', { name: new RegExp(slider) }).fill(String(value))
 }
 
 test.beforeEach(async ({ page }) => {
@@ -36,23 +26,24 @@ test.beforeEach(async ({ page }) => {
   await page.waitForTimeout(300)
 })
 
-test('drags the apex off the inside edge and the line follows (LINE-3)', async ({ page }) => {
+test('taps the apex and slides it across the track; the line follows (LINE-3)', async ({ page }) => {
   const line = page.getByTestId('racing-line').locator('path').first()
   const before = await line.getAttribute('d')
   const apex = await centreOf(page, 'drag-c0-apex-0')
-  const track = (await page.getByTestId('track-surface').boundingBox())!
-  // Toward the middle of the track's box, which is across the track from the inside of the bend.
-  const target = { x: (apex.x + track.x + track.width / 2) / 2, y: (apex.y + track.y + track.height / 2) / 2 }
-  await dragHandle(page, 'drag-c0-apex-0', target)
+  await page.getByTestId('drag-c0-apex-0').click()
+  await slide(page, 'Left', 0)
   const after = await centreOf(page, 'drag-c0-apex-0')
   expect(Math.hypot(after.x - apex.x, after.y - apex.y)).toBeGreaterThan(5)
   expect(await line.getAttribute('d')).not.toBe(before)
   await expect(page.getByRole('button', { name: 'Reset line' })).toBeVisible()
 })
 
-test('clamps a handle dragged off the track (NFR-5)', async ({ page }) => {
+test('the sliders keep a point on the track (NFR-5)', async ({ page }) => {
+  // The slider ends are the track's edges less the car's margin, so even the far end stays on the track.
   const track = (await page.getByTestId('track-surface').boundingBox())!
-  await dragHandle(page, 'drag-c0-entry', { x: track.x - 200, y: track.y - 200 })
+  await page.getByTestId('drag-c0-entry').click()
+  const across = page.getByRole('slider', { name: /Left/ })
+  await slide(page, 'Left', Number(await across.getAttribute('max')))
   const at = await centreOf(page, 'drag-c0-entry')
   expect(at.x).toBeGreaterThanOrEqual(track.x - 1)
   expect(at.x).toBeLessThanOrEqual(track.x + track.width + 1)
@@ -60,9 +51,11 @@ test('clamps a handle dragged off the track (NFR-5)', async ({ page }) => {
   expect(at.y).toBeLessThanOrEqual(track.y + track.height + 1)
 })
 
-test('undoes a drag and resets the line (LINE-5)', async ({ page }) => {
+test('undoes a slide and resets the line (LINE-5)', async ({ page }) => {
   const start = await centreOf(page, 'drag-c0-exit')
-  await dragHandle(page, 'drag-c0-exit', { x: start.x + 30, y: start.y })
+  await page.getByTestId('drag-c0-exit').click()
+  await slide(page, 'Earlier', 3)
+  await page.getByRole('button', { name: 'Close point' }).click()
   await page.getByRole('button', { name: 'Undo' }).click()
   const undone = await centreOf(page, 'drag-c0-exit')
   expect(Math.hypot(undone.x - start.x, undone.y - start.y)).toBeLessThan(2)
@@ -98,13 +91,13 @@ async function clearLineSpot(page: Page): Promise<{ x: number; y: number }> {
   })
 }
 
-test('taps the line to add a point, then taps the point to remove it (LINE-3)', async ({ page }) => {
+test('taps the line to add a point, then taps the point and removes it (LINE-3)', async ({ page }) => {
   const spot = await clearLineSpot(page)
   await page.mouse.click(spot.x, spot.y)
   const point = page.getByRole('button', { name: 'Added point, on the line' })
   await expect(point).toBeVisible()
   await point.click()
-  await page.getByRole('button', { name: 'Remove point' }).click()
+  await page.getByRole('button', { name: 'Remove', exact: true }).click()
   await expect(point).toHaveCount(0)
 })
 

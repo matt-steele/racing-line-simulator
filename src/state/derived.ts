@@ -15,6 +15,13 @@ import { useScenarioStore } from './scenario-store'
 const EDGE_GAP_M = 0.1
 
 /**
+ * How far the line's centre must stay from each track edge: half the kart's width plus a small gap.
+ *
+ * @returns The margin, metres.
+ */
+export const lineEdgeMarginM = (): number => getVehiclePreset('kart').widthM / 2 + EDGE_GAP_M
+
+/**
  * Track geometry for the current track, recomputed only when the track changes.
  *
  * @returns The geometry.
@@ -37,8 +44,7 @@ export function useRacingLine(geometry: TrackGeometry): RacingLine {
   const edits = useScenarioStore((s) => s.lineEdits)
   const added = useScenarioStore((s) => s.addedPoints)
   return useMemo(() => {
-    const edgeMarginM = getVehiclePreset('kart').widthM / 2 + EDGE_GAP_M
-    return widestArcLine.compute({ geometry, edgeMarginM, edits, added })
+    return widestArcLine.compute({ geometry, edgeMarginM: lineEdgeMarginM(), edits, added })
   }, [geometry, edits, added])
 }
 
@@ -51,7 +57,7 @@ export function useRacingLine(geometry: TrackGeometry): RacingLine {
  */
 export function useDefaultLine(geometry: TrackGeometry): RacingLine {
   // Same margin as the racing line, no edits; recomputed only when the track changes.
-  return useMemo(() => widestArcLine.compute({ geometry, edgeMarginM: getVehiclePreset('kart').widthM / 2 + EDGE_GAP_M }), [geometry])
+  return useMemo(() => widestArcLine.compute({ geometry, edgeMarginM: lineEdgeMarginM() }), [geometry])
 }
 
 /**
