@@ -57,6 +57,13 @@ describe('save format (TRK-9)', () => {
   })
 })
 
+describe('added point kinds (LINE-3)', () => {
+  it('keeps a known kind and drops a point of an unknown kind', () => {
+    const file = { ...encodeScenario(SAMPLE), addedPoints: [{ id: 'u1', trackS: 1, offsetM: 0, kind: 'apex' }, { id: 'u2', trackS: 2, offsetM: 0, kind: 'bogus' }] }
+    expect(decodeScenario(file)?.addedPoints).toEqual([{ id: 'u1', trackS: 1, offsetM: 0, kind: 'apex' }])
+  })
+})
+
 describe('car save format (PREF-2, TRK-9)', () => {
   it('round-trips a car and refuses anything else', () => {
     const car = { type: 'openWheel', tune: { mass: 90 }, driveline: { drive: 'fwd' } } as const
@@ -65,5 +72,14 @@ describe('car save format (PREF-2, TRK-9)', () => {
     expect(decodeCar({ format: 'rls-car', version: 2, car })).toBeNull()
     expect(decodeCar({ format: 'rls-car', version: 1, car: { type: 'tank', tune: {} } })).toBeNull()
     expect(decodeCar(null)).toBeNull()
+  })
+})
+
+describe('info markers (SCORE-1)', () => {
+  it('round-trips info markers and drops damaged ones', () => {
+    const file = JSON.parse(JSON.stringify(encodeScenario({ ...SAMPLE, infoMarkers: [{ id: 'i1', s: 4.5 }] })))
+    expect(decodeScenario(file)?.infoMarkers).toEqual([{ id: 'i1', s: 4.5 }])
+    expect(decodeScenario({ ...file, infoMarkers: [{ id: 'i2', s: 'x' }, null] })?.infoMarkers).toEqual([])
+    expect(encodeScenario({ ...SAMPLE, infoMarkers: [] })).not.toHaveProperty('infoMarkers')
   })
 })

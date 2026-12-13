@@ -1,7 +1,7 @@
 /**
  * The small chooser a tap on the line opens with the Inputs tool (INP-1, INP-2; Matt, Dec 13):
- * Brake or Throttle adds a ribbon of that kind where the tap landed and opens its card.
- * A kind with no room there is shown but cannot be picked.
+ * Brake or Throttle adds a ribbon of that kind where the tap landed and opens its card, and Info adds a
+ * read-only info marker (SCORE-1). A pedal with no room there is shown but cannot be picked.
  *
  * @module ui/AddInputMenu
  */
@@ -9,6 +9,7 @@ import type { RacingLine } from '@core/line'
 import type { InputPlan, RibbonKind } from '@core/solver'
 import { useScenarioStore, useUiStore } from '@state'
 import { newRibbonAt } from './input-tap'
+import { TapChooser } from './TapChooser'
 
 /** Props for the chooser. */
 export interface AddInputMenuProps {
@@ -18,17 +19,11 @@ export interface AddInputMenuProps {
   readonly plan: InputPlan
 }
 
-/** Closer to the map's side than this, pixels, the chooser is held in so it stays on screen. */
-const EDGE_PX = 110
-
-/** A tap closer to the map's top than this, pixels, opens the chooser below it instead of above. */
-const BELOW_PX = 70
-
 /** The two kinds, with their button labels. */
-const KINDS: readonly { kind: RibbonKind; label: string }[] = [
-  { kind: 'brake', label: 'Brake' },
-  { kind: 'throttle', label: 'Throttle' },
-]
+const KINDS: Readonly<Record<RibbonKind, string>> = { brake: 'Brake', throttle: 'Throttle' }
+
+/** What the chooser adds: a ribbon of either kind, or a read-only info marker (SCORE-1). */
+type Choice = RibbonKind | 'info'
 
 /**
  * The Brake / Throttle chooser, beside the tap, or nothing while it is closed.
@@ -43,24 +38,17 @@ export function AddInputMenu({ line, plan }: AddInputMenuProps) {
   const spot = useUiStore((s) => s.inputSpot)
   const setInputSpot = useUiStore((s) => s.setInputSpot)
   const setSelectedRibbon = useUiStore((s) => s.setSelectedRibbon)
+  const setSelectedInfo = useUiStore((s) => s.setSelectedInfo)
   const addRibbon = useScenarioStore((s) => s.addRibbon)
+  const addInfo = useScenarioStore((s) => s.addInfo)
   if (!spot) return null
-  const add = (kind: RibbonKind) => {
-    const ribbon = newRibbonAt(plan, { kind, s: spot.s }, line.lengthM)
+  const add = (choice: Choice) => {
     setInputSpot(null)
+    if (choice === 'info') return setSelectedInfo(addInfo(spot.s))
+    const ribbon = newRibbonAt(plan, { kind: choice, s: spot.s }, line.lengthM)
     if (ribbon) setSelectedRibbon({ id: addRibbon(ribbon), end: 'start' })
   }
-  // Step 2: two buttons and a close, just above the tap.
-  return (
-    <div className={spot.y < BELOW_PX ? 'add-input add-input-below' : 'add-input'} role="group" aria-label="Add a marker here" style={{ left: `clamp(${EDGE_PX}px, ${spot.x}px, calc(100% - ${EDGE_PX}px))`, top: `${spot.y}px` }}>
-      {KINDS.map(({ kind, label }) => (
-        <button key={kind} type="button" className={`add-input-option add-input-${kind}`} disabled={!newRibbonAt(plan, { kind, s: spot.s }, line.lengthM)} onClick={() => add(kind)}>
-          {label}
-        </button>
-      ))}
-      <button type="button" className="add-input-close" aria-label="Cancel" onClick={() => setInputSpot(null)}>
-        ×
-      </button>
-    </div>
-  )
+  // Step 2: the buttons and a close, just above the tap; a pedal with no room there cannot be picked, Info always can.
+  const pedals = (['brake', 'throttle'] as const).map((kind) => ({ key: kind, label: KINDS[kind], disabled: !newRibbonAt(plan, { kind, s: spot.s }, line.lengthM) }))
+  return <TapChooser<Choice> at={spot} options={[...pedals, { key: 'info', label: 'Info' }]} onPick={add} onCancel={() => setInputSpot(null)} />
 }

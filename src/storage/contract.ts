@@ -16,6 +16,8 @@ export interface SavedHandleEdit {
   readonly alongM: number
   /** Handle position across the track, in metres from the centreline (positive left). */
   readonly offsetM: number
+  /** True when the user removed this point (Matt, Dec 13). */
+  readonly removed?: boolean
 }
 
 /** A placement point the user added by tapping the line (LINE-3), as saved. */
@@ -26,6 +28,8 @@ export interface SavedAddedPoint {
   readonly trackS: number
   /** Offset from the centreline, metres; positive is left. */
   readonly offsetM: number
+  /** The kind it was added as; absent for a plain added point (Matt, Dec 13). */
+  readonly kind?: 'entry' | 'apex' | 'exit'
 }
 
 /** The driver's changes to one brake or throttle ribbon (INP-1, INP-2), as saved; absent fields keep the default. */
@@ -66,6 +70,8 @@ export interface ScenarioData {
   readonly lineEdits?: Readonly<Record<string, SavedHandleEdit>>
   /** Points the user added to the line (LINE-3); missing means none. */
   readonly addedPoints?: readonly SavedAddedPoint[]
+  /** Read-only info markers: an id and a distance along the line, metres (SCORE-1); missing means none. */
+  readonly infoMarkers?: readonly { readonly id: string; readonly s: number }[]
   /** The driver's ribbon changes by ribbon id; missing means the default ribbons (INP-1, INP-2). An older save's single pedal markers are ignored. */
   readonly inputEdits?: Readonly<Record<string, SavedRibbonEdit>>
   /** The car type and its slider settings; missing means a kart at its baseline (CAR-1, CAR-2). */

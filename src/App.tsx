@@ -11,7 +11,7 @@ import { summarizeRun, type RunSummary } from '@core/scoring'
 import type { SolverResult, SolverSample } from '@core/solver'
 import { TrackView, type Projection } from '@render'
 import { useDefaultLine, useDriverRun, useRacingLine, useScenarioStore, useTrackGeometry, useUiStore, type DriverRun } from '@state'
-import { AddInputMenu, AppMenu, CarPanel, CarSummary, EditorPanel, InputMarkers, LineHandles, MapEditControls, OutcomesStrip, TimeDelta, ToolPill, TrackRotateControl, TrackSettings, UndoControls, useAdjustmentDelta, useInputTap, useLineTap } from '@ui'
+import { AddInputMenu, AddLineMenu, AppMenu, CarPanel, CarSummary, EditorPanel, InfoMarkers, InputMarkers, LineHandles, MapEditControls, OutcomesStrip, TimeDelta, ToolPill, TrackRotateControl, TrackSettings, UndoControls, useAdjustmentDelta, useInputTap, useLineTap } from '@ui'
 
 /** How far the ghost must stray from the planned line before it is drawn, metres (INP-4). */
 const GHOST_SHOWN_M = 0.3
@@ -24,6 +24,8 @@ interface MapOverlayProps {
   readonly line: RacingLine
   /** The run's numbers for the outcomes strip. */
   readonly summary: RunSummary
+  /** The run shown on the map, which info markers read (SCORE-1). */
+  readonly run: SolverResult
   /** The fastest run, the ghost and the input ribbons. */
   readonly driver: DriverRun
   /** The view's projection (VIZ-9). */
@@ -34,25 +36,32 @@ interface MapOverlayProps {
 
 /**
  * The driving tools with editor mode off: the Line / Inputs pill, then either the line's
- * points (LINE-3) or the brake and throttle ribbons (INP-1, INP-2).
+ * points (LINE-3) or the brake and throttle ribbons (INP-1, INP-2) and info markers (SCORE-1).
  *
  * @param props - See {@link MapOverlayProps}.
  * @param props.geometry - The track.
  * @param props.line - The racing line.
+ * @param props.run - The run shown, for info markers.
  * @param props.driver - The fastest run, the ghost and the input ribbons.
  * @param props.projection - The view's projection.
  * @returns The driving controls.
  */
-function DrivingTools({ geometry, line, driver, projection }: Omit<MapOverlayProps, 'summary' | 'pinView'>) {
+function DrivingTools({ geometry, line, run, driver, projection }: Omit<MapOverlayProps, 'summary' | 'pinView'>) {
   // One tool at a time, so a finger on the line never grabs the wrong thing.
   const tool = useUiStore((s) => s.tool)
   return (
     <>
       <ToolPill />
-      {tool === 'line' && <LineHandles geometry={geometry} line={line} projection={projection} />}
+      {tool === 'line' && (
+        <>
+          <LineHandles geometry={geometry} line={line} projection={projection} />
+          <AddLineMenu />
+        </>
+      )}
       {tool === 'inputs' && driver.inputs && (
         <>
           <InputMarkers line={line} plan={driver.inputs.plan} basePlan={driver.inputs.basePlan} projection={projection} />
+          <InfoMarkers run={run} projection={projection} />
           <AddInputMenu line={line} plan={driver.inputs.plan} />
         </>
       )}
@@ -68,12 +77,13 @@ function DrivingTools({ geometry, line, driver, projection }: Omit<MapOverlayPro
  * @param props.geometry - The track.
  * @param props.line - The racing line.
  * @param props.summary - The run's numbers.
+ * @param props.run - The run shown.
  * @param props.driver - The fastest run, the ghost and the input ribbons.
  * @param props.projection - The view's projection.
  * @param props.pinView - Holds the view still during a bounds-changing gesture.
  * @returns The overlay controls.
  */
-function MapOverlay({ geometry, line, summary, driver, projection, pinView }: MapOverlayProps) {
+function MapOverlay({ geometry, line, summary, run, driver, projection, pinView }: MapOverlayProps) {
   // Step 1: the modes and preferences the overlay follows.
   const editorOn = useUiStore((s) => s.editorOn)
   const tool = useUiStore((s) => s.tool)
@@ -93,7 +103,7 @@ function MapOverlay({ geometry, line, summary, driver, projection, pinView }: Ma
       <UndoControls reset={editorOn ? undefined : tool} />
       {/* The gear stays in both modes; with editor mode off it holds only the units switch (PREF-1, PREF-5). */}
       <TrackSettings key={editorOn ? 'edit' : 'units'} unitsOnly={!editorOn} />
-      {!editorOn && <DrivingTools {...{ geometry, line, driver, projection }} />}
+      {!editorOn && <DrivingTools {...{ geometry, line, run, driver, projection }} />}
       {editorOn && (
         <>
           <TrackRotateControl geometry={geometry} projection={projection} pinView={pinView} />
@@ -170,7 +180,7 @@ function App() {
           onSelect={onSelect}
           onTap={onTap}
           showHandles={false}
-          overlay={(projection, pinView) => <MapOverlay {...{ geometry, line, summary, driver, projection, pinView }} />}
+          overlay={(projection, pinView) => <MapOverlay {...{ geometry, line, summary, run, driver, projection, pinView }} />}
         />
         {editorOn && <EditorPanel />}
         {carOpen && <CarPanel />}

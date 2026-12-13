@@ -96,9 +96,9 @@ function offsetAtRow(rows: LineRows, s: Meters): Meters {
  *
  * @param rows - Control rows of the default line.
  * @param points - Control points.
- * @returns One default handle per control point, in driving order.
+ * @returns One default handle per control point, in driving order. Removed points are dropped by the caller.
  */
-function defaultHandles(rows: LineRows, points: readonly ControlPoint[]): (DefaultHandle & Pick<ControlPoint, 'kind' | 'cornerIndex' | 'complexIndex'>)[] {
+function defaultHandles(rows: LineRows, points: readonly ControlPoint[]): (DefaultHandle & { kind: LineHandle['kind']; cornerIndex: number; complexIndex: number; added?: boolean })[] {
   // Number apexes within each corner so a double apex gets two distinct ids.
   const apexCount = new Map<number, number>()
   return points.map((p) => {
@@ -119,10 +119,10 @@ function defaultHandles(rows: LineRows, points: readonly ControlPoint[]): (Defau
  * @returns Every handle, sorted by distance along the track.
  */
 function withAdded(defaults: ReturnType<typeof defaultHandles>, added: readonly AddedPoint[], usableAt: (s: Meters) => Meters, totalM: Meters): ReturnType<typeof defaultHandles> {
-  // Points off the track are dropped; the rest join the defaults as 'point' handles.
+  // Points off the track are dropped; the rest join the defaults with the kind they were added as.
   const extra = added
     .filter((a) => a.trackS >= 0 && a.trackS <= totalM)
-    .map((a) => ({ id: a.id, kind: 'point' as const, cornerIndex: -1, complexIndex: -1, trackS: a.trackS, offsetM: Math.max(-usableAt(a.trackS), Math.min(usableAt(a.trackS), a.offsetM)) }))
+    .map((a) => ({ id: a.id, kind: a.kind ?? ('point' as const), cornerIndex: -1, complexIndex: -1, trackS: a.trackS, offsetM: Math.max(-usableAt(a.trackS), Math.min(usableAt(a.trackS), a.offsetM)), added: true }))
   return [...defaults, ...extra].sort((a, b) => a.trackS - b.trackS)
 }
 
@@ -145,7 +145,8 @@ function toHandles(defaults: ReturnType<typeof defaultHandles>, placed: readonly
     defaultTrackS: h.defaultTrackS,
     minTrackS: h.minTrackS,
     maxTrackS: h.maxTrackS,
-    edited: h.edited || defaults[i]!.kind === 'point',
+    edited: h.edited || defaults[i]!.added === true,
+    added: defaults[i]!.added === true,
   }))
 }
 
@@ -162,8 +163,10 @@ function computeLine(input: LineInput): RacingLine {
   const { rows, usable } = buildRows(input.geometry, points, marginM)
   // Step 2: place the points, moved where the user has dragged them (LINE-3, LINE-4).
   const usableAt = (s: Meters) => offsetAtRowOf(usable, rows, s)
-  const defaults = withAdded(defaultHandles(rows, points), input.added ?? [], usableAt, input.geometry.totalLengthM)
-  const placed = placeHandles(defaults, input.edits ?? {}, usableAt, input.geometry.totalLengthM)
+  const edits = input.edits ?? {}
+  const kept = defaultHandles(rows, points).filter((h) => !edits[h.id]?.removed)
+  const defaults = withAdded(kept, input.added ?? [], usableAt, input.geometry.totalLengthM)
+  const placed = placeHandles(defaults, edits, usableAt, input.geometry.totalLengthM)
   const handles = toHandles(defaults, placed)
   // Step 3: the path solver finds the least-bend path through the points (LINE-2).
   solvePath(input.geometry, rows, usable, handles)

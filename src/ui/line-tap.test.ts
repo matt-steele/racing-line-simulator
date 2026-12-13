@@ -2,9 +2,9 @@
 import { describe, expect, it } from 'vitest'
 import { arcIntegratorGeometry } from '@core/geometry'
 import { widestArcLine } from '@core/line'
-import { topDownProjection } from '@render'
+import { topDownProjection, trackToScreen } from '@render'
 import { INITIAL_STATE } from '@state'
-import { lineSpotAt } from './line-tap'
+import { lineSpotAt, trackSpotAt } from './line-tap'
 
 const geometry = arcIntegratorGeometry.compute(INITIAL_STATE.track)
 const line = widestArcLine.compute({ geometry, edgeMarginM: 0.6 })
@@ -47,5 +47,24 @@ describe('lineSpotAt', () => {
     const apex = line.handles.find((h) => h.kind === 'apex')!
     const i = line.points.findIndex((p) => p.trackS >= apex.trackS)
     expect(lineSpotAt(geometry, line, projection, screenOf(i))).toBeNull()
+  })
+})
+
+describe('trackSpotAt (Matt, Dec 13)', () => {
+  it('snaps to the line near it, and otherwise takes the tap\'s own place on the track', () => {
+    const p = line.points[clearIndex()]!
+    const near = projection.toScreen(p)
+    expect(trackSpotAt(geometry, line, projection, near)?.trackS).toBeCloseTo(p.trackS, 0)
+    // Move across the track, away from the line: the spot follows the tap, inside the usable width.
+    const across = { s: p.trackS, offsetM: p.offsetM > 0 ? p.offsetM - 3 : p.offsetM + 3 }
+    const tap = trackToScreen(projection, geometry, across)
+    const spot = trackSpotAt(geometry, line, projection, tap)!
+    expect(spot.trackS).toBeCloseTo(across.s, 0)
+    expect(spot.offsetM).toBeCloseTo(across.offsetM, 0)
+  })
+
+  it('ignores a tap off the track', () => {
+    const at = screenOf(clearIndex())
+    expect(trackSpotAt(geometry, line, projection, { x: at.x + 2000, y: at.y + 2000 })).toBeNull()
   })
 })

@@ -5,6 +5,9 @@
  * @module state/line-edits
  */
 import type { AddedPoint, HandleEdit } from '@core/line'
+
+/** A new point's place and kind, without its id. */
+export type NewPoint = Omit<AddedPoint, 'id'>
 import type { AddedRibbon, RibbonEdit } from '@core/solver'
 
 /** The line fields of the scenario state. */
@@ -15,6 +18,28 @@ export interface LineFields {
   readonly addedPoints: readonly AddedPoint[]
   /** The driver's pedal marker moves by brake zone id, as shifts from the default markers (INP-1 to INP-3). Empty means the default plan. */
   readonly inputEdits: Readonly<Record<string, RibbonEdit>>
+  /** Read-only info markers, which show the run's telemetry and change nothing (SCORE-1; Matt, Dec 13). */
+  readonly infoMarkers: readonly InfoMarker[]
+}
+
+/** A read-only info marker on the resolved line (SCORE-1; Matt, Dec 13). */
+export interface InfoMarker {
+  /** Stable id, such as "i2". */
+  readonly id: string
+  /** Distance along the line, metres. */
+  readonly s: number
+}
+
+/**
+ * The id for the next info marker: one more than the largest `i<number>` in use.
+ *
+ * @param markers - The markers already placed.
+ * @returns A new id, such as "i3".
+ */
+export function nextInfoId(markers: readonly InfoMarker[]): string {
+  // Numbers only grow, like added points' ids.
+  const used = markers.map((m) => Number(/^i(\d+)$/.exec(m.id)?.[1] ?? 0))
+  return `i${Math.max(0, ...used) + 1}`
 }
 
 /**
@@ -33,13 +58,12 @@ export function nextPointId(points: readonly AddedPoint[]): string {
  * Adds a point to the line.
  *
  * @param line - Current line fields.
- * @param trackS - Centreline distance, metres.
- * @param offsetM - Offset from the centreline, metres.
- * @returns The new added points.
+ * @param point - Its centreline distance and offset, metres, and the kind it was added as.
+ * @returns The new added points, the new one last.
  */
-export function withPoint(line: LineFields, trackS: number, offsetM: number): readonly AddedPoint[] {
+export function withPoint(line: LineFields, point: NewPoint): readonly AddedPoint[] {
   // New points go at the end; the line generator sorts them into driving order.
-  return [...line.addedPoints, { id: nextPointId(line.addedPoints), trackS, offsetM }]
+  return [...line.addedPoints, { id: nextPointId(line.addedPoints), ...point }]
 }
 
 /**
