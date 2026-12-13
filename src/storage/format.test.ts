@@ -31,6 +31,12 @@ describe('save format (TRK-9)', () => {
     expect(data).not.toHaveProperty('planEdits')
   })
 
+  it('keeps added and removed ribbons, and drops damaged ones (Matt, Dec 13)', () => {
+    const added = { kind: 'throttle', startS: 30, endS: 40, startPct: 100, endPct: 70 }
+    const inputEdits = { b0: { removed: true }, x1: { added, endShiftM: 2 }, x2: { added: { ...added, kind: 'clutch' } }, x3: { added: { ...added, endS: 'x' } }, b1: { removed: 'yes' } }
+    expect(decodeScenario({ ...encodeScenario(SAMPLE), inputEdits })?.inputEdits).toEqual({ b0: { removed: true }, x1: { added, endShiftM: 2 } })
+  })
+
   it('still opens a save written by version 1', () => {
     // This file is frozen: never edit it. Add a new fixture for each new version.
     const data = decodeScenario(v1)

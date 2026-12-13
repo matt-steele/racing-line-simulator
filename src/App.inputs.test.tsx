@@ -103,4 +103,28 @@ describe('input ribbons on the map', () => {
     fireEvent.click(screen.getByTestId('ribbon-t0-start'))
     expect(screen.getByRole('group', { name: /settings$/ })).toHaveStyle({ transform: 'translate(50px, 70px)' })
   })
+
+  it('removes a pair from its card, which costs time until undo brings it back (Matt, Dec 13)', () => {
+    useUiStore.setState({ tool: 'inputs' })
+    render(<App />)
+    fireEvent.click(screen.getByTestId('ribbon-t0-start'))
+    fireEvent.click(screen.getByRole('button', { name: 'Remove' }))
+    expect(screen.queryByTestId('ribbon-t0-start')).not.toBeInTheDocument()
+    expect(screen.queryByTestId('ribbon-t0-end')).not.toBeInTheDocument()
+    expect(screen.queryByRole('group', { name: /settings$/ })).not.toBeInTheDocument()
+    expect(screen.getByTestId('time-delta')).toHaveClass('time-delta-added')
+    fireEvent.click(screen.getByRole('button', { name: 'Undo' }))
+    expect(screen.getByTestId('ribbon-t0-start')).toBeInTheDocument()
+  })
+
+  it('shows and opens a ribbon the user added', () => {
+    useUiStore.setState({ tool: 'inputs' })
+    render(<App />)
+    act(() => {
+      const id = useScenarioStore.getState().addRibbon({ kind: 'throttle', startS: 1, endS: 5, startPct: 100, endPct: 70 })
+      useUiStore.getState().setSelectedRibbon({ id, end: 'start' })
+    })
+    expect(screen.getByTestId('ribbon-x1-end')).toHaveTextContent('70')
+    expect(screen.getByRole('group', { name: 'Throttle 1 start settings' })).toBeInTheDocument()
+  })
 })

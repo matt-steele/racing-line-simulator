@@ -1,7 +1,7 @@
 // Pedal levels along the ribbons, and the user's ribbon changes kept in their room (INP-1, INP-2).
 import { describe, expect, it } from 'vitest'
 import type { InputPlan, InputRibbon } from './contract'
-import { applyInputEdits } from './input-edits'
+import { applyInputEdits, withAddedRibbons } from './input-edits'
 import { pedalLevels } from './pedal-levels'
 
 /**
@@ -56,5 +56,22 @@ describe('ribbon changes', () => {
     expect(edited.brakes[0]).toMatchObject({ startS: 25, endS: 25 })
     const far = applyInputEdits(PLAN, { b0: { startShiftM: 100, endShiftM: 100 } })
     expect(far.brakes[0]).toMatchObject({ startS: 40, endS: 40 })
+  })
+
+  it('removes a ribbon, while its unshifted place still bounds its neighbours (Matt, Dec 13)', () => {
+    const edited = applyInputEdits(PLAN, { b0: { removed: true }, b1: { startShiftM: -100 } })
+    expect(edited.brakes.map((r) => r.id)).toEqual(['b1'])
+    expect(edited.brakes[0]).toMatchObject({ startS: 20 })
+  })
+
+  it('puts an added ribbon among its kind in driving order, and shifts it like a default (Matt, Dec 13)', () => {
+    const added = { kind: 'throttle', startS: 30, endS: 38, startPct: 100, endPct: 70 } as const
+    const base = withAddedRibbons(PLAN, { x1: { added } })
+    expect(base.throttles.map((r) => r.id)).toEqual(['t0', 'x1'])
+    expect(base.brakes).toEqual(PLAN.brakes)
+    const edited = applyInputEdits(PLAN, { x1: { added, startShiftM: -10, endPct: 50 } })
+    expect(edited.throttles[1]).toMatchObject({ id: 'x1', kind: 'throttle', startS: 25, endS: 38, startPct: 100, endPct: 50 })
+    expect(applyInputEdits(PLAN, { x1: { added, removed: true } }).throttles).toHaveLength(1)
+    expect(withAddedRibbons(PLAN, {})).toBe(PLAN)
   })
 })

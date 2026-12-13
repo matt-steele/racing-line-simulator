@@ -218,6 +218,20 @@ describe('input ribbons (INP-1, INP-2, LINE-5)', () => {
     expect(state().inputEdits).toEqual({ b0: { startShiftM: 5, endPct: 40 } })
   })
 
+  it('adds and removes ribbons, each one undo step, and reset drops added ones and brings removed ones back (Matt, Dec 13)', () => {
+    const lift = { kind: 'throttle', startS: 30, endS: 40, startPct: 100, endPct: 70 } as const
+    expect(state().addRibbon(lift)).toBe('x1')
+    expect(state().addRibbon(lift)).toBe('x2')
+    state().removeRibbon('x1')
+    state().removeRibbon('b0')
+    expect(state().inputEdits).toEqual({ x2: { added: lift }, b0: { removed: true } })
+    expect(state().history.past).toHaveLength(4)
+    state().undo()
+    expect(state().inputEdits).not.toHaveProperty('b0')
+    state().resetInputs()
+    expect(state().inputEdits).toEqual({})
+  })
+
   it('does not record a reset when no ribbon has changed', () => {
     state().resetInputs()
     expect(state().history.past).toHaveLength(0)

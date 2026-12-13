@@ -1,6 +1,7 @@
 /**
  * The card for a selected ribbon point (INP-1, INP-2, NFR-5): an Earlier/Later slider moves the
- * point along the line within its room, and a 0 to 100 slider sets the pedal value there.
+ * point along the line within its room, a 0 to 100 slider sets the pedal value there, and Remove
+ * takes the whole ribbon away (Matt, Dec 13).
  *
  * @module ui/RibbonEditor
  */
@@ -42,6 +43,7 @@ export function RibbonEditor({ ribbon, defaultRibbon, end, room, title, onClose 
   // Step 1: units, where the point sits now and by default, and where it may go.
   const units = useScenarioStore((s) => s.units)
   const editRibbon = useScenarioStore((s) => s.editRibbon)
+  const removeRibbon = useScenarioStore((s) => s.removeRibbon)
   const isStart = end === 'start'
   const at = isStart ? ribbon.startS : ribbon.endS
   const unmoved = isStart ? defaultRibbon.startS : defaultRibbon.endS
@@ -61,6 +63,9 @@ export function RibbonEditor({ ribbon, defaultRibbon, end, room, title, onClose 
       <div className="point-editor-head" {...card.handle}>
         <span className="point-editor-grip" aria-hidden="true">⠿</span>
         <span className="point-editor-title">{title}</span>
+        <button type="button" className="point-editor-remove" onClick={() => (removeRibbon(ribbon.id), onClose())}>
+          Remove
+        </button>
         <button type="button" className="point-editor-close" aria-label="Close marker" onClick={onClose}>
           ×
         </button>

@@ -22,6 +22,16 @@ export interface UiState {
   readonly tool: MapTool
   /** How far the user dragged the marker and point cards from their usual place, pixels (LINE-3, INP-1). */
   readonly cardOffset: CardOffset
+  /** The input circle whose card is open, or null (INP-1, INP-2). Not kept on reload. */
+  readonly selectedRibbon: RibbonSelection | null
+}
+
+/** An input circle: its ribbon's id and which end. */
+export interface RibbonSelection {
+  /** The ribbon's id. */
+  readonly id: string
+  /** Which end. */
+  readonly end: 'start' | 'end'
 }
 
 /** A card's shift from its usual place, pixels: right and down are positive. */
@@ -47,10 +57,12 @@ export interface UiActions {
   setTool(tool: MapTool): void
   /** Moves the marker and point cards. */
   setCardOffset(offset: CardOffset): void
+  /** Opens an input circle's card, or closes it with null. */
+  setSelectedRibbon(selection: RibbonSelection | null): void
 }
 
 /** Starting layout: editor mode on, so a new user can build a track straight away, and the outcomes strip open. */
-export const INITIAL_UI: UiState = { editorOn: true, outcomesOpen: true, savesOpen: false, tool: 'line', cardOffset: { x: 0, y: 0 } }
+export const INITIAL_UI: UiState = { editorOn: true, outcomesOpen: true, savesOpen: false, tool: 'line', cardOffset: { x: 0, y: 0 }, selectedRibbon: null }
 
 /** Key used in local storage. */
 const STORAGE_KEY = 'rls-ui'
@@ -96,8 +108,9 @@ export const useUiStore = create<UiState & UiActions>()(
       setEditorOn: (editorOn) => set({ editorOn }),
       setOutcomesOpen: (outcomesOpen) => set({ outcomesOpen }),
       setSavesOpen: (savesOpen) => set({ savesOpen }),
-      setTool: (tool) => set({ tool }),
+      setTool: (tool) => set({ tool, selectedRibbon: null }),
       setCardOffset: (cardOffset) => set({ cardOffset }),
+      setSelectedRibbon: (selectedRibbon) => set({ selectedRibbon }),
     }),
     {
       name: STORAGE_KEY,

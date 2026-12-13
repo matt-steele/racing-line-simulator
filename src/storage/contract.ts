@@ -37,6 +37,21 @@ export interface SavedRibbonEdit {
   readonly startPct?: number
   /** Pedal value at the end, 0 to 100. */
   readonly endPct?: number
+  /** True for a default ribbon the user removed. */
+  readonly removed?: boolean
+  /** For a ribbon the user added: its kind, place and values before any shift. */
+  readonly added?: {
+    /** Which pedal. */
+    readonly kind: 'brake' | 'throttle'
+    /** Start, metres along the line. */
+    readonly startS: number
+    /** End, metres along the line. */
+    readonly endS: number
+    /** Pedal value at the start, 0 to 100. */
+    readonly startPct: number
+    /** Pedal value at the end, 0 to 100. */
+    readonly endPct: number
+  }
 }
 
 /**

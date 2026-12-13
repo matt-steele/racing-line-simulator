@@ -7,7 +7,7 @@
 import { useDeferredValue, useMemo } from 'react'
 import { arcIntegratorGeometry, type TrackGeometry } from '@core/geometry'
 import { widestArcLine, type RacingLine } from '@core/line'
-import { applyInputEdits, defaultInputs, ghostRun, ghostTime, prepareGhost, quasiSteadySolver, type GhostRun, type InputPlan, type SolverResult } from '@core/solver'
+import { applyInputEdits, defaultInputs, ghostRun, ghostTime, prepareGhost, quasiSteadySolver, withAddedRibbons, type GhostRun, type InputPlan, type SolverResult } from '@core/solver'
 import { getVehiclePreset } from '@core/vehicle'
 import { useScenarioStore } from './scenario-store'
 
@@ -80,8 +80,8 @@ export interface InputRun {
   readonly gapS: number
   /** The ribbons driven: the defaults with the user's changes applied (INP-1, INP-2). */
   readonly plan: InputPlan
-  /** The optimal default ribbons, from which the user's changes are measured (INP-5). */
-  readonly defaultPlan: InputPlan
+  /** The optimal default ribbons (INP-5) plus any the user added, before any shift: what the sliders measure from. */
+  readonly basePlan: InputPlan
   /** True when the user has changed any ribbon. */
   readonly edited: boolean
 }
@@ -126,6 +126,6 @@ export function useDriverRun(geometry: TrackGeometry, line: RacingLine, inPlay: 
     if (!base) return { fastest, inputs: null }
     const plan = applyInputEdits(base.defaultPlan, edits)
     const ghost = ghostRun(base.setup, plan, base.startSpeed)
-    return { fastest, inputs: { ghost, gapS: ghost.totalTimeS - base.optimalTimeS, plan, defaultPlan: base.defaultPlan, edited } }
+    return { fastest, inputs: { ghost, gapS: ghost.totalTimeS - base.optimalTimeS, plan, basePlan: withAddedRibbons(base.defaultPlan, edits), edited } }
   }, [base, edits, edited, fastest])
 }
