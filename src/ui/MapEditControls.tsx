@@ -1,7 +1,7 @@
 /**
  * Editing buttons drawn over the track map in track editor mode (PREF-6):
- * a + at the open end of the track and another before its start, each offering
- * Straight, Corner or Chicane (the start one builds backwards), and a red X beside the selected element that deletes it.
+ * a + at the open end of the track, another before its start and a smaller one at every
+ * seam, each offering Straight, Corner or Chicane (the start one builds backwards, a seam one inserts), and a red X beside the selected element that deletes it.
  *
  * @module ui/MapEditControls
  */
@@ -10,7 +10,7 @@ import type { TrackElementKind, TrackGeometry } from '@core/geometry'
 import type { Projection } from '@render'
 import { MIN_ELEMENTS, useScenarioStore } from '@state'
 import { KIND_LABELS } from './describe'
-import { addAnchor, deleteAnchor, startAddAnchor } from './map-anchors'
+import { addAnchor, deleteAnchor, seamAnchor, startAddAnchor } from './map-anchors'
 
 /** Gap kept between a map button's centre and the edge of the map, in pixels. */
 const EDGE_MARGIN_PX = 28
@@ -63,43 +63,48 @@ export interface MapEditControlsProps {
   readonly projection: Projection
 }
 
-/** Which end of the track a + button adds at. */
-type TrackEnd = 'start' | 'end'
-
-/** Per end: where the + sits, what it does and what it is called. */
-const ENDS = {
-  end: { anchor: addAnchor, label: 'Add element', testId: 'add-end' },
-  start: { anchor: startAddAnchor, label: 'Add before start', testId: 'add-start' },
-} as const
+/** Props for one + button. */
+interface AddButtonProps {
+  /** The button's centre, in pixels from the map's top-left. */
+  readonly at: { readonly x: number; readonly y: number }
+  /** Accessible name, also used for the menu. */
+  readonly label: string
+  /** Test id for end-to-end tests. */
+  readonly testId: string
+  /** Adds an element of the chosen kind. */
+  readonly onChoose: (kind: TrackElementKind) => void
+  /** True for a seam's smaller +, which is not pulled back onto the map when its seam is off screen. */
+  readonly seam?: boolean
+}
 
 /**
- * A + button and its menu of element kinds, at one end of the track.
+ * A + button and its menu of element kinds.
  *
- * @param props - Track, projection and which end.
- * @param props.geometry - The track.
- * @param props.projection - The view's projection.
- * @param props.end - Which end it adds at; the start builds backwards.
+ * @param props - See {@link AddButtonProps}.
+ * @param props.at - The button's centre, in pixels.
+ * @param props.label - Accessible name.
+ * @param props.testId - Test id.
+ * @param props.onChoose - Adds the chosen kind.
+ * @param props.seam - True for a seam's smaller +.
  * @returns The button, and the menu while it is open.
  */
-function AddButton({ geometry, projection, end }: MapEditControlsProps & { end: TrackEnd }) {
+function AddButton({ at, label, testId, onChoose, seam = false }: AddButtonProps) {
   // Step 1: the menu opens on tap and closes when a kind is chosen or focus leaves.
   const [open, setOpen] = useState(false)
   const [placement, setPlacement] = useState<MenuPlacement>({ up: false, align: 'centre' })
   const wrapper = useRef<HTMLDivElement>(null)
-  const addElement = useScenarioStore((s) => (end === 'start' ? s.prependElement : s.addElement))
-  const { anchor, label, testId } = ENDS[end]
-  const at = anchor(geometry, projection)
   const choose = (kind: TrackElementKind) => {
-    addElement(kind)
+    onChoose(kind)
     setOpen(false)
   }
   const toggle = () => {
     setPlacement(placeMenu(wrapper.current))
     setOpen(!open)
   }
-  // Step 2: the anchor is the button's centre; CSS centres the button on it.
+  // Step 2: the anchor is the button's centre; CSS centres the button on it. End buttons stay on the map; seam buttons follow their seam.
+  const style = seam ? { left: `${at.x}px`, top: `${at.y}px` } : clampedPosition(at)
   return (
-    <div ref={wrapper} className="map-add" style={clampedPosition(at)} onBlur={(e) => !e.currentTarget.contains(e.relatedTarget) && setOpen(false)}>
+    <div ref={wrapper} className={seam ? 'map-add map-add-seam' : 'map-add'} style={style} onBlur={(e) => !e.currentTarget.contains(e.relatedTarget) && setOpen(false)}>
       <button type="button" className="map-button map-add-button" data-testid={testId} aria-label={label} aria-haspopup="menu" aria-expanded={open} onClick={toggle}>
         <span aria-hidden="true">+</span>
       </button>
@@ -119,12 +124,38 @@ function AddButton({ geometry, projection, end }: MapEditControlsProps & { end: 
 }
 
 /**
+ * The + buttons: one past the end, one before the start, and a smaller one at every seam (TRK-1, PREF-6).
+ *
+ * @param props - See {@link MapEditControlsProps}.
+ * @param props.geometry - The track.
+ * @param props.projection - The view's projection.
+ * @returns The + buttons.
+ */
+function AddButtons({ geometry, projection }: MapEditControlsProps) {
+  // Step 1: the store actions for each kind of +.
+  const addElement = useScenarioStore((s) => s.addElement)
+  const prependElement = useScenarioStore((s) => s.prependElement)
+  const insertElement = useScenarioStore((s) => s.insertElement)
+  // Step 2: one seam + in front of every element but the first.
+  const seams = geometry.elements.slice(1).map((_, i) => ({ index: i + 1, at: seamAnchor(geometry, projection, i + 1) }))
+  return (
+    <>
+      <AddButton at={startAddAnchor(geometry, projection)} label="Add before start" testId="add-start" onChoose={prependElement} />
+      {seams.map(({ index, at }) =>
+        at ? <AddButton key={index} at={at} seam label={`Insert between elements ${index} and ${index + 1}`} testId={`add-seam-${index}`} onChoose={(kind) => insertElement(kind, index)} /> : null,
+      )}
+      <AddButton at={addAnchor(geometry, projection)} label="Add element" testId="add-end" onChoose={addElement} />
+    </>
+  )
+}
+
+/**
  * The map editing controls.
  *
  * @param props - See {@link MapEditControlsProps}.
  * @param props.geometry - The track.
  * @param props.projection - The view's projection.
- * @returns The two + buttons, and the red X when an element is selected and the track has more than the minimum.
+ * @returns The + buttons, and the red X when an element is selected and the track has more than the minimum.
  */
 export function MapEditControls({ geometry, projection }: MapEditControlsProps) {
   // Step 1: find the selected element.
@@ -136,8 +167,7 @@ export function MapEditControls({ geometry, projection }: MapEditControlsProps) 
   const at = elements.length > MIN_ELEMENTS && selectedId ? deleteAnchor(geometry, projection, index) : null
   return (
     <>
-      <AddButton geometry={geometry} projection={projection} end="start" />
-      <AddButton geometry={geometry} projection={projection} end="end" />
+      <AddButtons geometry={geometry} projection={projection} />
       {at && selectedId && (
         <button type="button" className="map-delete" style={clampedPosition(at)} aria-label={`Delete element ${index + 1}`} onClick={() => removeElement(selectedId)}>
           <span aria-hidden="true">✕</span>

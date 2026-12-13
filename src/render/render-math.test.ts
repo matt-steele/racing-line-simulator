@@ -95,3 +95,11 @@ describe('display units', () => {
     expect(niceScaleLength(10, 'imperial').value).toBe(20)
   })
 })
+
+describe('wheel zoom sensitivity (VIZ-1)', () => {
+  it('zooms about 1.57x for a typical 100 px wheel notch, three times the old sensitivity', async () => {
+    const { WHEEL_ZOOM } = await import('./use-pan-zoom')
+    expect(WHEEL_ZOOM ** 100).toBeCloseTo(1.0015 ** 300, 9)
+    expect(WHEEL_ZOOM ** 100).toBeGreaterThan(1.5)
+  })
+})
