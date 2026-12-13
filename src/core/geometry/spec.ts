@@ -26,6 +26,10 @@ interface ElementSpecBase {
   readonly id: string
   /** Track width in metres, 5 to 20 (TRK-2). */
   readonly widthM: Meters
+}
+
+/** A length the user can set. Corners have none: their length follows radius and degrees (TRK-3). */
+export interface SettableLength {
   /**
    * Length along the centreline in metres, set by the length slider (TRK-3).
    * Leave undefined to use the dynamic default from width and attributes.
@@ -34,7 +38,7 @@ interface ElementSpecBase {
 }
 
 /** A straight piece of track. */
-export interface StraightSpec extends ElementSpecBase {
+export interface StraightSpec extends ElementSpecBase, SettableLength {
   /** Discriminator. */
   readonly kind: 'straight'
 }
@@ -67,7 +71,7 @@ export interface CornerSpec extends ElementSpecBase {
 }
 
 /** Two short corners in opposite directions with two apexes (TRK-5). */
-export interface ChicaneSpec extends ElementSpecBase {
+export interface ChicaneSpec extends ElementSpecBase, SettableLength {
   /** Discriminator. */
   readonly kind: 'chicane'
   /** Order of the two corners. */

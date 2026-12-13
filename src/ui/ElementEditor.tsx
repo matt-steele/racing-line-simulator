@@ -26,7 +26,7 @@ export function ElementEditor() {
   const spec = elements[index]
   if (!spec) return <p className="hint">Tap a piece of track to edit it, or + at the end of the track to add one.</p>
   // Step 2: every field patches this one element.
-  // Fields follow the fixed order (PREF-7); corners slot the width in before Width Change.
+  // Fields follow the fixed order (PREF-7); corners slot the width in before Width Change and have no length (TRK-3).
   const onPatch = (patch: Partial<TrackElementSpec>) => updateElement(spec.id, patch)
   const widthField = <WidthField spec={spec} units={units} onPatch={onPatch} />
   return (
@@ -37,7 +37,7 @@ export function ElementEditor() {
       {spec.kind === 'corner' && <CornerFields spec={spec} units={units} onPatch={onPatch} widthField={widthField} />}
       {spec.kind === 'chicane' && <ChicaneFields spec={spec} onPatch={onPatch} />}
       {spec.kind !== 'corner' && widthField}
-      <LengthField spec={spec} units={units} onPatch={onPatch} />
+      {spec.kind !== 'corner' && <LengthField spec={spec} units={units} onPatch={onPatch} />}
       <OrderField id={spec.id} index={index} count={elements.length} />
     </section>
   )

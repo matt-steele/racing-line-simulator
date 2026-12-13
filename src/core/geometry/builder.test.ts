@@ -161,10 +161,17 @@ describe('dynamic length (TRK-3)', () => {
 })
 
 describe('fold limit', () => {
-  it('a corner squeezed shorter than its minimum is built at the minimum', () => {
-    const spec = corner('x', { tightness: 1, turnDeg: 180, widthM: 20, apexType: 'multi', radiusChange: 1, lengthM: 5 })
+  it('a corner whose default would fold is built at the minimum', () => {
+    const spec = corner('x', { tightness: 1, turnDeg: 180, widthM: 20, apexType: 'multi', radiusChange: 1 })
+    expect(defaultLengthM(spec)).toBeLessThan(minimumLengthM(spec))
     const g = build({ elements: [spec] })
     expect(g.elements[0]!.lengthM).toBeCloseTo(minimumLengthM(spec), 9)
+  })
+
+  it('a corner\'s length always follows radius and degrees, ignoring any length saved by an older version (TRK-3)', () => {
+    const spec = corner('x', { turnDeg: 90 })
+    const stale = { ...spec, lengthM: 3 * defaultLengthM(spec) }
+    expect(build({ elements: [stale] }).elements[0]!.lengthM).toBeCloseTo(build({ elements: [spec] }).elements[0]!.lengthM, 9)
   })
 
   it('the inside edge never folds: radius stays above the half width everywhere', () => {

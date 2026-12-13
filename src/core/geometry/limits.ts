@@ -64,8 +64,10 @@ export function minimumLengthM(spec: TrackElementSpec): Meters {
  * @returns Length in metres.
  */
 export function effectiveLengthM(spec: TrackElementSpec): Meters {
-  // Respect the slider, but never let the element fold over.
-  return Math.max(minimumLengthM(spec), spec.lengthM ?? defaultLengthM(spec))
+  // Step 1: corners always use radius × degrees; any length stored by an older version is ignored (TRK-3).
+  const set = spec.kind === 'corner' ? undefined : spec.lengthM
+  // Step 2: respect the slider, but never let the element fold over.
+  return Math.max(minimumLengthM(spec), set ?? defaultLengthM(spec))
 }
 
 /**

@@ -109,9 +109,9 @@ export function describeGeometryContract(builder: TrackGeometryBuilder): void {
 
     it('the drawn element matches the set length within 1% (TRK-3)', () => {
       fc.assert(
-        fc.property(fc.double({ min: 0, max: 1, noNaN: true }), fc.integer({ min: 0, max: 2 }), (fraction, kind) => {
-          // Pick any length the slider offers for this element.
-          const base = [straight('x'), corner('x'), chicane('x')][kind]!
+        fc.property(fc.double({ min: 0, max: 1, noNaN: true }), fc.integer({ min: 0, max: 1 }), (fraction, kind) => {
+          // Pick any length the slider offers; only straights and chicanes have one (corners follow radius and degrees).
+          const base = [straight('x'), chicane('x')][kind]!
           const range = lengthRangeM(base)
           const lengthM = range.min + fraction * (range.max - range.min)
           const element = { ...base, lengthM }
