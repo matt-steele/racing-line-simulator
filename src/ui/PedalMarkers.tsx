@@ -1,22 +1,21 @@
 /**
- * Draggable pedal markers on the racing line (INP-1 to INP-3, NFR-2, NFR-5): for each
- * corner a brake point, a turn-in point and a throttle point. Each slides along the line
- * only; the markers stay in driving order and the throttle never sits before the brake.
+ * Pedal markers on the racing line (INP-1 to INP-3, NFR-2, NFR-5): for each corner a brake
+ * point, a turn-in point and a throttle point. As with the line's points, a tap selects a
+ * marker and a card's Earlier/Later slider moves it along the line; markers are never dragged,
+ * so a finger on the map is always free to pan, pinch or twist (Matt, Dec 13). The markers
+ * stay in driving order and the throttle never sits before the brake.
  *
  * @module ui/PedalMarkers
  */
-import { useRef, type PointerEvent as ReactPointerEvent } from 'react'
+import { useState } from 'react'
 import type { RacingLine } from '@core/line'
 import type { BrakeZone, DriverPlan, PlanMarker } from '@core/solver'
-import { isMultiPointer, type Projection } from '@render'
-import { useScenarioStore } from '@state'
-import { pointAtS, sAtScreen } from './line-position'
-
-/** How far either side of a marker a drag searches along the line, metres. */
-const SEARCH_M = 40
+import type { Projection } from '@render'
+import { pointAtS } from './line-position'
+import { PedalEditor, type MarkerKind } from './PedalEditor'
 
 /** Each marker's distance field, letter and spoken name. */
-const MARKERS: readonly { marker: PlanMarker; field: 'brakeS' | 'turnInS' | 'throttleS'; letter: string; name: string }[] = [
+const MARKERS: readonly MarkerKind[] = [
   { marker: 'brake', field: 'brakeS', letter: 'B', name: 'Brake point' },
   { marker: 'turnIn', field: 'turnInS', letter: 'T', name: 'Turn-in point' },
   { marker: 'throttle', field: 'throttleS', letter: 'G', name: 'Throttle point' },
@@ -34,60 +33,38 @@ export interface PedalMarkersProps {
   readonly projection: Projection
 }
 
-/**
- * Pointer position relative to the map, the element the markers are placed in.
- *
- * @param e - The pointer event.
- * @returns Pixels from the map's top-left corner.
- */
-function mapPoint(e: ReactPointerEvent<HTMLElement>): { x: number; y: number } {
-  // The marker is absolutely positioned inside the map, so its offset parent is the map.
-  const map = (e.currentTarget.offsetParent ?? e.currentTarget.parentElement) as HTMLElement
-  const rect = map.getBoundingClientRect()
-  return { x: e.clientX - rect.left, y: e.clientY - rect.top }
+/** Which marker is selected: its zone and kind. */
+interface Selection {
+  /** The zone's id. */
+  readonly zoneId: string
+  /** The marker. */
+  readonly marker: PlanMarker
 }
 
 /**
- * One draggable marker.
+ * One marker's button.
  *
  * @param props - The shared props plus this marker.
  * @param props.zone - The marker's zone in the plan driven.
- * @param props.defaultS - Where the marker sits unmoved, metres along the line.
  * @param props.kind - Which marker it is.
- * @param props.index - The zone's number, for its label.
+ * @param props.label - Its spoken name, for example "Brake point, corner 1".
+ * @param props.selected - True when it is selected.
+ * @param props.onTap - Selects or deselects it.
  * @returns The marker button.
  */
-function Marker(props: PedalMarkersProps & { zone: BrakeZone; defaultS: number; kind: (typeof MARKERS)[number]; index: number }) {
-  // Step 1: where it sits on screen.
+function Marker(props: PedalMarkersProps & { zone: BrakeZone; kind: MarkerKind; label: string; selected: boolean; onTap: () => void }) {
+  // Where it sits on screen; the selected one is ringed.
   const { zone, kind } = props
-  const movePedal = useScenarioStore((s) => s.movePedal)
   const at = props.projection.toScreen(pointAtS(props.line, zone[kind.field]))
-  const dragging = useRef(false)
-  // Step 2: follow one finger along the line; let go when a second finger joins (a pinch).
-  const onPointerDown = (e: ReactPointerEvent<HTMLButtonElement>) => {
-    e.stopPropagation()
-    dragging.current = true
-    try {
-      e.currentTarget.setPointerCapture(e.pointerId)
-    } catch {
-      // Synthetic pointers (tests) cannot be captured; the drag still works while over the button.
-    }
-  }
-  const onPointerMove = (e: ReactPointerEvent<HTMLButtonElement>) => {
-    if (!dragging.current || isMultiPointer()) return
-    const s = sAtScreen(props.line, props.projection, mapPoint(e), { from: zone[kind.field] - SEARCH_M, to: zone[kind.field] + SEARCH_M })
-    movePedal(zone.id, kind.marker, s - props.defaultS)
-  }
   return (
     <button
       type="button"
-      className={`pedal-marker pedal-marker-${kind.marker}`}
+      className={`pedal-marker pedal-marker-${kind.marker}${props.selected ? ' pedal-marker-selected' : ''}`}
       data-testid={`pedal-${zone.id}-${kind.marker}`}
-      aria-label={`${kind.name}, corner ${props.index + 1}`}
+      aria-label={props.label}
+      aria-pressed={props.selected}
       style={{ left: `${at.x}px`, top: `${at.y}px` }}
-      onPointerDown={onPointerDown}
-      onPointerMove={onPointerMove}
-      onPointerUp={() => (dragging.current = false)}
+      onClick={props.onTap}
     >
       <span aria-hidden="true">{kind.letter}</span>
     </button>
@@ -95,23 +72,31 @@ function Marker(props: PedalMarkersProps & { zone: BrakeZone; defaultS: number; 
 }
 
 /**
- * The pedal markers, three per brake zone.
+ * The pedal markers, three per brake zone, and the card for the selected one.
  *
  * @param props - See {@link PedalMarkersProps}.
  * @param props.line - The racing line.
  * @param props.plan - The plan driven.
  * @param props.defaultPlan - The fastest run's plan.
  * @param props.projection - The view's projection.
- * @returns One draggable button per marker.
+ * @returns One button per marker, and the selected marker's card.
  */
 export function PedalMarkers(props: PedalMarkersProps) {
-  // Each zone's markers, with the unmoved place each shift is measured from.
+  // Step 1: a tap selects a marker; a second tap on it, or the card's close button, deselects it.
+  const [selected, setSelected] = useState<Selection | null>(null)
+  const isSelected = (zoneId: string, marker: PlanMarker) => selected?.zoneId === zoneId && selected.marker === marker
+  const index = props.plan.zones.findIndex((z) => z.id === selected?.zoneId)
+  const kind = MARKERS.find((k) => k.marker === selected?.marker)
+  const labelOf = (k: MarkerKind, n: number) => `${k.name}, corner ${n + 1}`
+  // Step 2: the markers, then the selected one's card.
   return (
     <>
-      {props.plan.zones.map((zone, index) => {
-        const unmoved = props.defaultPlan.zones.find((z) => z.id === zone.id) ?? zone
-        return MARKERS.map((kind) => <Marker key={`${zone.id}-${kind.marker}`} {...props} zone={zone} defaultS={unmoved[kind.field]} kind={kind} index={index} />)
-      })}
+      {props.plan.zones.map((zone, n) =>
+        MARKERS.map((k) => (
+          <Marker key={`${zone.id}-${k.marker}`} {...props} zone={zone} kind={k} label={labelOf(k, n)} selected={isSelected(zone.id, k.marker)} onTap={() => setSelected(isSelected(zone.id, k.marker) ? null : { zoneId: zone.id, marker: k.marker })} />
+        )),
+      )}
+      {index >= 0 && kind && <PedalEditor key={`${selected!.zoneId}-${kind.marker}`} plan={props.plan} defaultPlan={props.defaultPlan} index={index} kind={kind} title={labelOf(kind, index)} onClose={() => setSelected(null)} />}
     </>
   )
 }

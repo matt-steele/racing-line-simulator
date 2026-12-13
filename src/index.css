@@ -412,7 +412,7 @@ button {
   padding: 0.2rem 0.5rem 0 0.9rem;
   border: 1px solid var(--line-soft);
   border-radius: var(--radius);
-  background: rgb(22 33 58 / 0.96);
+  background: rgb(22 33 58);
   box-shadow: 0 12px 30px rgb(0 0 0 / 0.45);
 }
 
@@ -1214,7 +1214,7 @@ button:disabled {
   background: transparent;
   transform: translate(-50%, -50%);
   touch-action: none;
-  cursor: grab;
+  cursor: pointer;
 }
 
 .pedal-marker span {
@@ -1246,8 +1246,8 @@ button:disabled {
   background: #4ade80;
 }
 
-.pedal-marker:active span,
-.pedal-marker:focus-visible span {
+.pedal-marker-selected span {
+  box-shadow: 0 0 0 4px #fff;
   transform: scale(1.3);
 }
 

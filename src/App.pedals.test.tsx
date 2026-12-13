@@ -54,12 +54,14 @@ describe('pedal markers on the map', () => {
     expect(screen.queryByTestId('overcook-flag')).not.toBeInTheDocument()
   })
 
-  it('drags a marker along the line into a stored move', () => {
+  it('taps a marker and slides it later into a stored move; the card closes on a second tap', () => {
     useUiStore.setState({ tool: 'pedals' })
     render(<App />)
     const brake = screen.getByRole('button', { name: 'Brake point, corner 1' })
-    fireEvent.pointerDown(brake, { pointerId: 1, clientX: 100, clientY: 100, buttons: 1 })
-    fireEvent.pointerMove(brake, { pointerId: 1, clientX: 400, clientY: 300, buttons: 1 })
-    expect(useScenarioStore.getState().planEdits['b0']?.brake).toEqual(expect.any(Number))
+    fireEvent.click(brake)
+    fireEvent.change(screen.getByRole('slider', { name: /Earlier/ }), { target: { value: '3' } })
+    expect(useScenarioStore.getState().planEdits['b0']?.brake).toBeCloseTo(3, 9)
+    fireEvent.click(brake)
+    expect(screen.queryByRole('slider', { name: /Earlier/ })).not.toBeInTheDocument()
   })
 })
