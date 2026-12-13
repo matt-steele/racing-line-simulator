@@ -430,6 +430,23 @@ button {
   gap: 0.25rem;
 }
 
+.point-editor-head {
+  /* The header is the handle the card is dragged by (LINE-3, INP-1). */
+  cursor: grab;
+  touch-action: none;
+  user-select: none;
+}
+
+.point-editor-head:active {
+  cursor: grabbing;
+}
+
+.point-editor-grip {
+  color: var(--muted);
+  font-size: 0.9rem;
+  margin-right: 0.2rem;
+}
+
 .point-editor-title {
   flex: 1;
   font-size: 0.85rem;
@@ -987,12 +1004,42 @@ button:disabled {
   color: var(--muted);
 }
 
-/* Time lost against the optimal inputs (INP-4). */
-.outcomes-gap {
-  margin-left: 0.35rem;
-  color: #fca5a5;
-  font-size: 0.8rem;
+/* What the driver's inputs cost against the optimal inputs, under the outcomes strip (SCORE-1, INP-4). */
+.time-delta {
+  position: absolute;
+  z-index: 4;
+  top: calc(0.75rem + var(--tap) + 0.75rem);
+  left: 0.75rem;
+  display: flex;
+  align-items: baseline;
+  gap: 0.15rem;
+  padding: 0.2rem 0.8rem;
+  border-radius: var(--radius);
   font-variant-numeric: tabular-nums;
+  box-shadow: 0 8px 20px rgb(0 0 0 / 0.35);
+  pointer-events: none;
+}
+
+.time-delta-added {
+  border: 1px solid rgb(248 113 113 / 0.6);
+  background: rgb(69 10 10 / 0.9);
+  color: #f87171;
+}
+
+.time-delta-saved {
+  border: 1px solid rgb(74 222 128 / 0.6);
+  background: rgb(5 46 22 / 0.9);
+  color: #4ade80;
+}
+
+.time-delta-value {
+  font-size: 1.6rem;
+  font-weight: 800;
+  letter-spacing: -0.01em;
+}
+
+.time-delta-unit {
+  font-size: 0.85rem;
 }
 
 .outcomes-speeds {

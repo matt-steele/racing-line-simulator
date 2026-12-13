@@ -10,6 +10,7 @@ import type { LineHandle, RacingLine } from '@core/line'
 import { fromDisplayLength, lengthUnit, toDisplayLength } from '@render'
 import { useScenarioStore } from '@state'
 import { pointRoom, storeMove } from './point-move'
+import { useCardDrag } from './card-drag'
 import { SliderControl } from './SliderControl'
 
 /** Props for the point editor. */
@@ -52,9 +53,12 @@ export function PointEditor({ geometry, line, handle, title, onClose }: PointEdi
   // Step 2: earlier is negative and right is positive, so each slider reads the way it moves.
   const moveAlong = (v: number) => storeMove(handle, { trackS: openedAt + fromDisplayLength(v, units), offsetM: handle.offsetM })
   const moveAcross = (v: number) => storeMove(handle, { trackS: handle.trackS, offsetM: -fromDisplayLength(v, units) })
+  // Step 3: the card, which the user can drag by its header to anywhere on the map.
+  const card = useCardDrag()
   return (
-    <div className="point-editor" role="group" aria-label={`${title} position`}>
-      <div className="point-editor-head">
+    <div className="point-editor" role="group" aria-label={`${title} position`} ref={card.ref} style={card.style}>
+      <div className="point-editor-head" {...card.handle}>
+        <span className="point-editor-grip" aria-hidden="true">⠿</span>
         <span className="point-editor-title">{title}</span>
         {handle.kind === 'point' && (
           <button type="button" className="point-editor-remove" onClick={() => (removePoint(handle.id), onClose())}>
