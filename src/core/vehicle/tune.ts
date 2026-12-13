@@ -6,7 +6,7 @@
  */
 import type { VehicleParams, VehicleType } from './contract'
 import { VEHICLE_TYPES } from './contract'
-import { parseDriveline, withDriveline, type Driveline } from './driveline'
+import { engineBaseline, parseDriveline, withDriveline, type Driveline } from './driveline'
 import { getVehiclePreset } from './presets'
 
 /** The sliders the user can move (CAR-2). */
@@ -101,14 +101,14 @@ export function tuneValue(car: CarChoice, key: TuneKey): number {
  * @returns Parameters in SI units for the solver and the ghost.
  */
 export function buildVehicle(car: CarChoice): VehicleParams {
-  // Step 1: power, grip and mass scale the baseline; heavier tyres grip a little less per kilogram.
-  const base = getVehiclePreset(car.type)
+  // Step 1: power, grip and mass scale the baseline, with the engine's own power and grip on a kart; heavier tyres grip a little less per kilogram.
+  const base = engineBaseline(getVehiclePreset(car.type), car.type, car.driveline)
   const scale = (key: TuneKey) => tuneValue(car, key) / 100
   // Step 2: aero sets downforce on the no-to-high scale; drag rises and falls with it. Unset, it is the baseline exactly.
   const downforceClA = car.tune.aero === undefined ? base.downforceClA : scale('aero') * highDownforce(base)
   const dragCdA = Math.max(MIN_DRAG_SHARE * base.dragCdA, base.dragCdA + DRAG_PER_DOWNFORCE * (downforceClA - base.downforceClA))
   const tuned = { ...base, powerW: base.powerW * scale('power'), gripMu: base.gripMu * scale('grip') * scale('mass') ** -LOAD_SENSITIVITY, massKg: base.massKg * scale('mass'), downforceClA, dragCdA }
-  // Step 3: the driveline sets how power builds, how much grip can push, and adjusts mass and power.
+  // Step 3: the driveline sets how power builds, how much grip can push, and adjusts mass.
   return withDriveline(tuned, car.type, car.driveline)
 }
 

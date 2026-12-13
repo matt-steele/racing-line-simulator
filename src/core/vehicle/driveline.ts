@@ -6,7 +6,7 @@
  */
 import type { VehicleParams, VehicleType } from './contract'
 
-/** Power sources: ICE or EV for Coupe and Open-wheel; 4-stroke, 2-cycle or electric for Kart. */
+/** Power sources: ICE or EV for Coupe and Open-wheel; 4-stroke, 2-stroke (`twoCycle`, its saved name) or electric for Kart. */
 export type PowerSource = 'ice' | 'ev' | 'fourStroke' | 'twoCycle' | 'electric'
 
 /** Driven wheels, for Coupe and Open-wheel. A kart's solid rear axle always counts as rear drive. */
@@ -20,10 +20,15 @@ export interface Driveline {
   readonly drive?: DriveLayout
 }
 
+/** Watts per mechanical horsepower. */
+const W_PER_HP = 745.7
+
 /** How one option changes the car. */
 interface Effect {
-  /** Multiplier on peak power. */
-  readonly power?: number
+  /** The engine's own baseline peak power, watts, in place of the car type's; the power slider scales it (Matt, Dec 13). */
+  readonly powerW?: number
+  /** The engine's own baseline grip, μ, in place of the car type's; the grip slider scales it (Matt, Dec 13). */
+  readonly gripMu?: number
   /** Multiplier on mass. */
   readonly mass?: number
   /** Share of peak power at low speed, 0 to 1. */
@@ -41,8 +46,8 @@ const AIR_DENSITY = 1.225
 const POWER: Readonly<Record<PowerSource, Effect>> = {
   ice: { lowShare: 0.7, fullAt: 0.7 },
   ev: { mass: 1.15, lowShare: 1, fullAt: 0 },
-  fourStroke: { lowShare: 0.8, fullAt: 0.6 },
-  twoCycle: { power: 1.2, mass: 0.97, lowShare: 0.5, fullAt: 0.8 },
+  fourStroke: { powerW: 13 * W_PER_HP, gripMu: 0.9, lowShare: 0.8, fullAt: 0.6 },
+  twoCycle: { powerW: 25 * W_PER_HP, gripMu: 1.7, mass: 0.97, lowShare: 0.5, fullAt: 0.8 },
   electric: { mass: 1.1, lowShare: 1, fullAt: 0 },
 }
 
@@ -72,7 +77,7 @@ export const DRIVELINE_LABELS: Readonly<Record<PowerSource | DriveLayout, string
   ice: 'ICE',
   ev: 'EV',
   fourStroke: '4-stroke',
-  twoCycle: '2-cycle',
+  twoCycle: '2-stroke',
   electric: 'Electric',
   fwd: 'FWD',
   rwd: 'RWD',
@@ -94,12 +99,26 @@ export function drivelineOf(type: VehicleType, driveline: Driveline = {}): { pow
 }
 
 /**
+ * A car type's baseline with its engine's own power and grip, before the sliders (CAR-3; Matt, Dec 13).
+ *
+ * @param base - The car type's baseline.
+ * @param type - Its type.
+ * @param driveline - The user's choice.
+ * @returns The baseline, with the engine's power and grip where it has its own.
+ */
+export function engineBaseline(base: VehicleParams, type: VehicleType, driveline?: Driveline): VehicleParams {
+  // Only kart engines carry their own numbers; the rest keep the car type's.
+  const p = POWER[drivelineOf(type, driveline).power]
+  return { ...base, powerW: p.powerW ?? base.powerW, gripMu: p.gripMu ?? base.gripMu }
+}
+
+/**
  * Applies a driveline to a car (CAR-3).
  *
  * @param car - The car with its sliders applied.
  * @param type - Its type.
  * @param driveline - The user's choice.
- * @returns The car with its power, mass, power curve and drive share set.
+ * @returns The car with its mass, power curve and drive share set.
  */
 export function withDriveline(car: VehicleParams, type: VehicleType, driveline?: Driveline): VehicleParams {
   // Step 1: the two effects; full power arrives at a share of this car's top speed.
@@ -107,10 +126,9 @@ export function withDriveline(car: VehicleParams, type: VehicleType, driveline?:
   const p = POWER[power]
   const d = DRIVE[drive]
   const topSpeed = Math.cbrt((2 * car.powerW) / (AIR_DENSITY * car.dragCdA))
-  // Step 2: scale power and mass, and set how power builds and how much grip can push.
+  // Step 2: scale mass, and set how power builds and how much grip can push.
   return {
     ...car,
-    powerW: car.powerW * (p.power ?? 1),
     massKg: car.massKg * (p.mass ?? 1) * (d.mass ?? 1),
     powerCurve: { lowShare: p.lowShare ?? 1, fullAtMps: (p.fullAt ?? 0) * topSpeed },
     driveShare: d.driveShare ?? 1,
