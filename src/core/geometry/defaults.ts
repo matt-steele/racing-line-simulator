@@ -10,7 +10,7 @@ import { degToRad, type Meters, type Radians } from '@core/units'
 import type { ChicaneRestriction, ChicaneSpec, CornerSpec, TrackElementSpec } from './spec'
 
 /** Inside edge radius of a corner at the hairpin end of the speed slider, metres (TRK-4). */
-export const HAIRPIN_INSIDE_RADIUS_M = 3
+export const HAIRPIN_INSIDE_RADIUS_M = 1
 
 /** A radius rule: radius = factor × width + offset. */
 interface RadiusRule {
@@ -22,8 +22,8 @@ interface RadiusRule {
 
 /**
  * Radius rules at the fast (tightness 0), medium (0.5) and hairpin (1) points of the
- * corner speed slider. The hairpin rule is half the width plus 3 m, so its
- * inside edge has a 3 m radius on any width (TRK-4).
+ * corner speed slider. The hairpin rule is half the width plus 1 m, so its
+ * inside edge has a 1 m radius on any width (TRK-4).
  */
 const RADIUS_ANCHORS: readonly [RadiusRule, RadiusRule, RadiusRule] = [
   { factor: 5, offsetM: 10 },
