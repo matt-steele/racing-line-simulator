@@ -3,7 +3,8 @@
  *
  * @module state
  */
-export { INITIAL_STATE, MIN_ELEMENTS, useScenarioStore, type ScenarioActions, type ScenarioState, type UnitSystem } from './scenario-store'
+export { INITIAL_STATE, MIN_ELEMENTS, useScenarioStore, type ScenarioActions, type ScenarioState, type UndoSnapshot, type UnitSystem } from './scenario-store'
+export { HISTORY_LIMIT } from './history'
 export { createElement } from './element-factory'
 export { useDefaultLine, useSolvedRun, useTrackGeometry } from './derived'
 export { INITIAL_UI, useUiStore, type UiActions, type UiState } from './ui-store'

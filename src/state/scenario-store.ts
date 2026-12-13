@@ -1,14 +1,16 @@
 /**
  * The single scenario store: the track being built, the selected element and preferences.
  *
- * Everything in it is plain, serializable data, so undo, share links and saved
- * attempts can be added later without changing its shape.
+ * Everything in it is plain, serializable data. Every change to the track goes
+ * through {@link commit}, which records an undo step (LINE-5, NFR-5); selection
+ * and display units are not undoable, because they are not edits.
  *
  * @module state/scenario-store
  */
 import { create } from 'zustand'
 import { exitWidthM, startBefore, TRACK_ORIGIN, type TrackElementKind, type TrackElementSpec, type TrackSpec } from '@core/geometry'
 import { createElement, switchKind, type KindMemory } from './element-factory'
+import { EMPTY_HISTORY, record, redo, undo, type History } from './history'
 
 /** Display units (PREF-1). The simulation is always SI. */
 export type UnitSystem = 'metric' | 'imperial'
@@ -28,7 +30,12 @@ export interface ScenarioState {
   readonly nextId: number
   /** Per element id, the last settings of each type it has been, so a type change can be undone by changing back (TRK-1). */
   readonly kindMemory: Readonly<Record<string, KindMemory>>
+  /** Undo and redo stacks of {@link UndoSnapshot}s (LINE-5). */
+  readonly history: History<UndoSnapshot>
 }
+
+/** The part of the state that undo and redo restore: everything the user edits. */
+export type UndoSnapshot = Pick<ScenarioState, 'track' | 'kindMemory' | 'nextId'>
 
 /** The store's actions. */
 export interface ScenarioActions {
@@ -48,6 +55,10 @@ export interface ScenarioActions {
   select(id: string | null): void
   /** Switches display units. */
   setUnits(units: UnitSystem): void
+  /** Steps back one edit, if there is one (LINE-5). */
+  undo(): void
+  /** Steps forward one undone edit, if there is one (LINE-5). */
+  redo(): void
 }
 
 /** The starting track: a straight into a 90° right-hander and out onto another straight. */
@@ -59,6 +70,42 @@ export const INITIAL_STATE: ScenarioState = {
   units: 'metric',
   nextId: 4,
   kindMemory: {},
+  history: EMPTY_HISTORY,
+}
+
+/**
+ * The undoable part of a state.
+ *
+ * @param state - Any scenario state.
+ * @returns Its track, type memory and id counter.
+ */
+const snapshotOf = (state: ScenarioState): UndoSnapshot => ({ track: state.track, kindMemory: state.kindMemory, nextId: state.nextId })
+
+/**
+ * Applies an edit and records the state before it as an undo step (NFR-5).
+ *
+ * @param state - State before the edit.
+ * @param patch - The edited fields.
+ * @param key - Merge key: edits with the same key in quick succession (one slider drag) make one undo step. Null always makes a new step.
+ * @returns The patch plus the updated history.
+ */
+function commit(state: ScenarioState, patch: Partial<ScenarioState>, key: string | null = null): Partial<ScenarioState> {
+  // The snapshot is taken from the state before the patch, so undo returns to it.
+  return { ...patch, history: record(state.history, snapshotOf(state), key, Date.now()) }
+}
+
+/**
+ * Restores an undo or redo snapshot, keeping the selection only if its element still exists.
+ *
+ * @param state - Current state.
+ * @param step - The snapshot and history from undo or redo, or null when there was nothing to do.
+ * @returns The state patch.
+ */
+function restore(state: ScenarioState, step: { snapshot: UndoSnapshot; history: History<UndoSnapshot> } | null): Partial<ScenarioState> {
+  // Nothing to restore leaves the state alone.
+  if (!step) return {}
+  const keep = step.snapshot.track.elements.some((e) => e.id === state.selectedId)
+  return { ...step.snapshot, history: step.history, selectedId: keep ? state.selectedId : null }
 }
 
 /** The scenario store hook. */
@@ -72,7 +119,7 @@ export const useScenarioStore = create<ScenarioState & ScenarioActions>()((set) 
       const widthM = before ? exitWidthM(before) : 8
       const id = `e${state.nextId}`
       const next = [...elements, createElement(kind, id, widthM)]
-      return { track: { ...state.track, elements: next }, selectedId: id, nextId: state.nextId + 1 }
+      return commit(state, { track: { ...state.track, elements: next }, selectedId: id, nextId: state.nextId + 1 })
     }),
   prependElement: (kind) =>
     set((state) => {
@@ -82,7 +129,7 @@ export const useScenarioStore = create<ScenarioState & ScenarioActions>()((set) 
       const element = createElement(kind, id, first?.widthM ?? 8)
       // Step 2: move the track's start back so the new element ends where the track used to begin.
       const start = startBefore(element, state.track.start ?? TRACK_ORIGIN)
-      return { track: { elements: [element, ...state.track.elements], start }, selectedId: id, nextId: state.nextId + 1 }
+      return commit(state, { track: { elements: [element, ...state.track.elements], start }, selectedId: id, nextId: state.nextId + 1 })
     }),
   removeElement: (id) =>
     set((state) => {
@@ -90,7 +137,7 @@ export const useScenarioStore = create<ScenarioState & ScenarioActions>()((set) 
       if (state.track.elements.length <= MIN_ELEMENTS) return state
       const elements = state.track.elements.filter((e) => e.id !== id)
       const { [id]: _forgotten, ...kindMemory } = state.kindMemory
-      return { track: { ...state.track, elements }, selectedId: state.selectedId === id ? null : state.selectedId, kindMemory }
+      return commit(state, { track: { ...state.track, elements }, selectedId: state.selectedId === id ? null : state.selectedId, kindMemory })
     }),
   changeKind: (id, kind) =>
     set((state) => {
@@ -100,17 +147,19 @@ export const useScenarioStore = create<ScenarioState & ScenarioActions>()((set) 
       // Step 2: swap it in place, remembering the old type's settings.
       const { element, memory } = switchKind(current, kind, state.kindMemory[id])
       const elements = state.track.elements.map((e) => (e.id === id ? element : e))
-      return { track: { ...state.track, elements }, kindMemory: { ...state.kindMemory, [id]: memory } }
+      return commit(state, { track: { ...state.track, elements }, kindMemory: { ...state.kindMemory, [id]: memory } })
     }),
   updateElement: (id, patch) =>
-    set((state) => ({
-      // Merge the patch, but never let it change the id or kind.
-      track: {
-        ...state.track,
-        elements: state.track.elements.map((e) => (e.id === id ? ({ ...e, ...patch, id: e.id, kind: e.kind } as TrackElementSpec) : e)),
-      },
-    })),
-  setAllWidths: (widthM) => set((state) => ({ track: { ...state.track, elements: state.track.elements.map((e) => ({ ...e, widthM })) } })),
+    set((state) => {
+      // Merge the patch, but never let it change the id or kind. One slider drag on one field is one undo step.
+      const elements = state.track.elements.map((e) => (e.id === id ? ({ ...e, ...patch, id: e.id, kind: e.kind } as TrackElementSpec) : e))
+      return commit(state, { track: { ...state.track, elements } }, `update:${id}:${Object.keys(patch).sort().join(',')}`)
+    }),
+  setAllWidths: (widthM) =>
+    // One drag of the global width slider is one undo step.
+    set((state) => commit(state, { track: { ...state.track, elements: state.track.elements.map((e) => ({ ...e, widthM })) } }, 'all-widths')),
   select: (id) => set({ selectedId: id }),
   setUnits: (units) => set({ units }),
+  undo: () => set((state) => restore(state, undo(state.history, snapshotOf(state)))),
+  redo: () => set((state) => restore(state, redo(state.history, snapshotOf(state)))),
 }))

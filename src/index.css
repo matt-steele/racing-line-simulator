@@ -509,6 +509,33 @@ button {
   border-top: none;
 }
 
+/* Undo and redo, bottom-right of the map (LINE-5, NFR-5). */
+.undo-controls {
+  position: absolute;
+  z-index: 3;
+  right: 0.75rem;
+  bottom: 0.9rem;
+  display: flex;
+  gap: 0.5rem;
+}
+
+.map-round-button {
+  width: var(--tap);
+  height: var(--tap);
+  border: 1px solid var(--line-soft);
+  border-radius: 50%;
+  background: rgb(15 23 42 / 0.85);
+  color: inherit;
+  font-size: 1.3rem;
+  backdrop-filter: blur(6px);
+  cursor: pointer;
+}
+
+.map-round-button:disabled {
+  opacity: 0.35;
+  cursor: default;
+}
+
 /* ---------- Panel ---------- */
 
 .panel-section {
