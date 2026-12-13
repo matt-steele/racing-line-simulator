@@ -7,6 +7,7 @@
 import { useRef, type PointerEvent as ReactPointerEvent, type ReactNode } from 'react'
 import type { TrackGeometry } from '@core/geometry'
 import type { RacingLine } from '@core/line'
+import type { SolverResult } from '@core/solver'
 import { elementAtPoint, screenToWorld } from './hit-test'
 import { KerbLayer } from './KerbLayer'
 import { RacingLineLayer } from './RacingLineLayer'
@@ -23,6 +24,8 @@ export interface TrackViewProps {
   readonly geometry: TrackGeometry
   /** The racing line to draw. */
   readonly line: RacingLine
+  /** The solved run along the line; when given, the line is coloured by speed (VIZ-5). */
+  readonly run?: SolverResult
   /** Index of the selected element, or -1. */
   readonly selectedIndex: number
   /** Display units for the scale bar. */
@@ -71,13 +74,14 @@ function useTapDetection(base: ReturnType<typeof usePanZoom>['handlers'], onTap:
  * @param props - See {@link TrackViewProps}.
  * @param props.geometry - The track to draw.
  * @param props.line - The racing line to draw.
+ * @param props.run - The solved run, for speed colours.
  * @param props.selectedIndex - Index of the selected element, or -1.
  * @param props.units - Display units for the scale bar.
  * @param props.onSelect - Called when the user taps an element or empty space.
  * @param props.overlay - Extra controls drawn over the map.
  * @returns The interactive SVG view with its fit button, scale bar and any overlay.
  */
-export function TrackView({ geometry, line, selectedIndex, units, onSelect, overlay }: TrackViewProps) {
+export function TrackView({ geometry, line, run, selectedIndex, units, onSelect, overlay }: TrackViewProps) {
   // Step 1: pan and zoom, fitted to the track until the user takes over.
   const svgRef = useRef<SVGSVGElement>(null)
   const { view, fit, handlers } = usePanZoom(svgRef, geometry.bounds)
@@ -91,7 +95,7 @@ export function TrackView({ geometry, line, selectedIndex, units, onSelect, over
           <TrackSurfaceLayer data={geometry} pxPerMeter={px} />
           <KerbLayer data={{ geometry, line }} pxPerMeter={px} />
           <SelectionLayer data={{ geometry, selectedIndex }} pxPerMeter={px} />
-          <RacingLineLayer data={{ geometry, line }} pxPerMeter={px} />
+          <RacingLineLayer data={{ geometry, line, run }} pxPerMeter={px} />
         </g>
       </svg>
       <button type="button" className="fit-button" onClick={fit} aria-label="Fit track to screen">

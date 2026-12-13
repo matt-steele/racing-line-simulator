@@ -1,12 +1,15 @@
 /**
- * Draws the racing line and its entry, apex and exit handles (VIZ-1, LINE-1).
+ * Draws the racing line, coloured by speed when a solved run is given, and its
+ * entry, apex and exit handles (VIZ-1, VIZ-5, LINE-1).
  *
  * @module render/RacingLineLayer
  */
 import { offsetPoint, trackAt, type TrackGeometry } from '@core/geometry'
 import type { LineHandle, RacingLine } from '@core/line'
+import type { SolverResult } from '@core/solver'
 import type { LayerProps } from './contract'
 import { polylinePath } from './paths'
+import { speedRuns } from './speed-colors'
 
 /** Data for the racing line layer. */
 export interface RacingLineData {
@@ -14,6 +17,10 @@ export interface RacingLineData {
   readonly geometry: TrackGeometry
   /** The line. */
   readonly line: RacingLine
+  /** The solved run along the line; when given, the line is coloured by speed (VIZ-5). */
+  readonly run?: SolverResult
+  /** Speeds drawn in the slowest and fastest colours, m/s. Defaults to the run's own range. */
+  readonly speedRange?: { readonly min: number; readonly max: number }
 }
 
 /** On-screen handle radius in pixels for each handle kind. Apexes are biggest. */
@@ -37,20 +44,44 @@ function HandleMarker({ handle, geometry, pxPerMeter }: { handle: LineHandle; ge
 }
 
 /**
+ * The crisp line: one accent path, or speed-coloured stretches when a run is given.
+ *
+ * @param props - The layer data and zoom.
+ * @param props.data - Line, optional run and speed range.
+ * @param props.pxPerMeter - Current zoom.
+ * @returns The line paths.
+ */
+function MainLine({ data, pxPerMeter }: LayerProps<RacingLineData>) {
+  // Step 1: without a run, draw the plain accent line.
+  const width = 3 / pxPerMeter
+  if (!data.run || data.run.samples.length < 2) return <path d={polylinePath(data.line.points)} className="line-main" strokeWidth={width} />
+  // Step 2: with a run, draw one path per colour stretch.
+  const speeds = data.run.samples.map((p) => p.speed)
+  const range = data.speedRange ?? { min: Math.min(...speeds), max: Math.max(...speeds) }
+  return (
+    <g data-testid="speed-line">
+      {speedRuns(data.run.samples, range.min, range.max).map((r, i) => (
+        <path key={i} d={r.d} className="line-speed" stroke={r.color} strokeWidth={width} />
+      ))}
+    </g>
+  )
+}
+
+/**
  * The racing line layer.
  *
  * @param props - Layer props.
- * @param props.data - Geometry and line.
+ * @param props.data - Geometry, line and optional solved run.
  * @param props.pxPerMeter - Current zoom, so the line and handles keep a constant screen size.
  * @returns A soft glow, the line itself and its handles.
  */
 export function RacingLineLayer({ data, pxPerMeter }: LayerProps<RacingLineData>) {
-  // The glow is a wide, blurred copy under a crisp line.
+  // The glow is a wide, soft copy under the crisp line.
   const d = polylinePath(data.line.points)
   return (
     <g data-testid="racing-line">
-      <path d={d} className="line-glow" strokeWidth={10 / pxPerMeter} />
-      <path d={d} className="line-main" strokeWidth={3 / pxPerMeter} />
+      <path d={d} className={data.run ? 'line-glow line-glow-neutral' : 'line-glow'} strokeWidth={10 / pxPerMeter} />
+      <MainLine data={data} pxPerMeter={pxPerMeter} />
       {data.line.handles.map((h) => (
         <HandleMarker key={h.id} handle={h} geometry={data.geometry} pxPerMeter={pxPerMeter} />
       ))}
