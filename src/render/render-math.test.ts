@@ -3,7 +3,8 @@ import { describe, expect, it } from 'vitest'
 import { arcIntegratorGeometry } from '@core/geometry'
 import { corner, straight } from '@test/track-arbitraries'
 import { applyPointerMove } from './gesture'
-import { elementAtPoint, screenToWorld } from './hit-test'
+import { elementAtPoint } from './hit-test'
+import { topDownProjection } from './projection'
 import { niceScaleLength } from './scale'
 import { formatLength, formatSpeed, fromDisplayLength, toDisplayLength } from './units'
 import { fitView, panBy, SCALE_LIMITS, svgTransform, zoomAt } from './view-transform'
@@ -30,8 +31,8 @@ describe('view transform', () => {
   it('zooms about a fixed screen point', () => {
     const v = { scale: 2, tx: 10, ty: 20 }
     const z = zoomAt(v, 3, 100, 50)
-    const before = screenToWorld(v, 100, 50)
-    const after = screenToWorld(z, 100, 50)
+    const before = topDownProjection(v).toWorld({ x: 100, y: 50 })!
+    const after = topDownProjection(z).toWorld({ x: 100, y: 50 })!
     expect(after.x).toBeCloseTo(before.x, 9)
     expect(after.y).toBeCloseTo(before.y, 9)
     expect(z.scale).toBe(6)
@@ -58,7 +59,7 @@ describe('gestures', () => {
   it('two pointers spreading apart zoom in about their midpoint', () => {
     const next = applyPointerMove(v, [{ x: 90, y: 50 }, { x: 110, y: 50 }], [{ x: 80, y: 50 }, { x: 120, y: 50 }])
     expect(next.scale).toBeCloseTo(2, 9)
-    expect(screenToWorld(next, 100, 50).x).toBeCloseTo(100, 9)
+    expect(topDownProjection(next).toWorld({ x: 100, y: 50 })!.x).toBeCloseTo(100, 9)
   })
 
   it('no pointers changes nothing', () => {

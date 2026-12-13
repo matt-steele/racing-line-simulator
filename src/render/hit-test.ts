@@ -1,36 +1,11 @@
 /**
- * Finds what is under a tap on the track view.
+ * Finds what is under a tap on the track view. Taps reach here as world points,
+ * converted by the view's projection (VIZ-9).
  *
  * @module render/hit-test
  */
 import type { TrackGeometry } from '@core/geometry'
 import type { Vec2 } from '@core/units'
-import type { ViewTransform } from './view-transform'
-
-/**
- * Converts a viewport pixel to world metres.
- *
- * @param view - Current view.
- * @param px - Pixel x from the viewport's left.
- * @param py - Pixel y from the viewport's top.
- * @returns The world point.
- */
-export function screenToWorld(view: ViewTransform, px: number, py: number): Vec2 {
-  // Invert screenX = x·scale + tx and screenY = -y·scale + ty.
-  return { x: (px - view.tx) / view.scale, y: -(py - view.ty) / view.scale }
-}
-
-/**
- * Converts world metres to a viewport pixel, the inverse of {@link screenToWorld}.
- *
- * @param view - Current view.
- * @param point - World point, metres.
- * @returns Pixel position from the viewport's top-left corner.
- */
-export function worldToScreen(view: ViewTransform, point: Vec2): Vec2 {
-  // screenX = x·scale + tx and screenY = -y·scale + ty.
-  return { x: point.x * view.scale + view.tx, y: -point.y * view.scale + view.ty }
-}
 
 /**
  * Index of the track element under a world point.

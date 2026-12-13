@@ -9,6 +9,7 @@
  * @module render/contract
  */
 import type { ComponentType } from 'react'
+import type { Vec2 } from '@core/units'
 
 /** Props every drawing layer receives. */
 export interface LayerProps<Data> {
@@ -23,3 +24,37 @@ export interface LayerProps<Data> {
 
 /** A drawing layer component. */
 export type Layer<Data> = ComponentType<LayerProps<Data>>
+
+/**
+ * Converts between screen pixels and world metres (VIZ-9).
+ *
+ * Every tap, drag, hit test and on-map button goes through a projection, never
+ * through a 2D transform directly, so a 3D camera can replace the top-down view in
+ * v2 (VIZ-7) without touching the code that uses it. World points are on the track
+ * surface; screen points are pixels from the view's top-left corner.
+ */
+export interface Projection {
+  /** Stable name of the implementation, for example "projection/top-down". */
+  readonly id: string
+  /**
+   * Screen position of a world point.
+   *
+   * @param world - Point on the track surface, metres.
+   * @returns Pixels from the view's top-left corner.
+   */
+  toScreen(world: Vec2): Vec2
+  /**
+   * World point under a screen position.
+   *
+   * @param screen - Pixels from the view's top-left corner.
+   * @returns The point on the track surface, or null when the pixel shows no ground (a 3D sky, say).
+   */
+  toWorld(screen: Vec2): Vec2 | null
+  /**
+   * On-screen size of one metre at a world point, for sizing markers and gaps.
+   *
+   * @param world - Point on the track surface, metres.
+   * @returns Pixels per metre there; constant in the top-down view.
+   */
+  pxPerMeterAt(world: Vec2): number
+}

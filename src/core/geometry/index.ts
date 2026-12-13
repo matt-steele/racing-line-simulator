@@ -13,6 +13,7 @@ export { CHICANE_RESTRICTION, DEFAULT_TIGHTNESS, defaultCornerRadius, HAIRPIN_IN
 export { effectiveLengthM, lengthRangeM, minimumLengthM } from './limits'
 export { edgePoint, offsetPoint } from './edges'
 export { trackAt } from './lookup'
+export { trackPositionOf, worldPointOf, type TrackPosition } from './track-position'
 export { clampChange, exitWidthMultiplier, MAX_TURN_DEG, MAX_WIDTH_CHANGE, smootherstep } from './shapes'
 export { arcIntegratorGeometry } from './builder'
 export { startBefore, TRACK_ORIGIN } from './prepend'
