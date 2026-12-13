@@ -1,6 +1,6 @@
 /**
  * A smooth slider between two named ends, with a plain-words readout of where it sits
- * (UI contract: ControlProps). Used for corner speed, radius change and width change (TRK-4).
+ * (UI contract: ControlProps). Used for corner radius, radius change and width change (TRK-4).
  *
  * @module ui/SpectrumSlider
  */
@@ -14,10 +14,10 @@ export interface SpectrumExtra {
   readonly min: number
   /** Value at the right end. */
   readonly max: number
-  /** Word under the left end, for example "Fast". */
-  readonly startLabel: string
-  /** Word under the right end, for example "Hairpin". */
-  readonly endLabel: string
+  /** Word under the left end, for example "Decreasing". Leave out both ends for a slider whose readout says it all. */
+  readonly startLabel?: string
+  /** Word under the right end, for example "Increasing". */
+  readonly endLabel?: string
   /** Word under the middle, for example "Constant". Values near the middle snap to it. */
   readonly middleLabel?: string
   /** Plain-words readout of the current value, shown beside the label. */
@@ -36,8 +36,8 @@ const STEPS = 100
  * @param props.label - Visible label.
  * @param props.min - Value at the left end.
  * @param props.max - Value at the right end.
- * @param props.startLabel - Word under the left end.
- * @param props.endLabel - Word under the right end.
+ * @param props.startLabel - Word under the left end, if any.
+ * @param props.endLabel - Word under the right end, if any.
  * @param props.middleLabel - Word under the middle, if the middle is special.
  * @param props.readout - Plain-words readout of the current value.
  * @param props.disabled - Disables the slider.
@@ -69,11 +69,13 @@ export function SpectrumSlider({ value, onChange, label, min, max, startLabel, e
         aria-valuetext={readout}
         onChange={(e) => handle(Number(e.currentTarget.value))}
       />
-      <div className="spectrum-ends" aria-hidden="true">
-        <span>{startLabel}</span>
-        {middleLabel && <span>{middleLabel}</span>}
-        <span>{endLabel}</span>
-      </div>
+      {(startLabel || endLabel) && (
+        <div className="spectrum-ends" aria-hidden="true">
+          <span>{startLabel}</span>
+          {middleLabel && <span>{middleLabel}</span>}
+          <span>{endLabel}</span>
+        </div>
+      )}
     </div>
   )
 }

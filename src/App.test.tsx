@@ -62,8 +62,16 @@ describe('App', () => {
   it('lists corner attributes in the fixed order (PREF-7)', () => {
     render(<App />)
     const labels = [...screen.getByRole('region', { name: 'Edit element 2' }).querySelectorAll('.control-label > span:first-child, .control-label:not(.control-label-row)')].map((el) => el.textContent?.trim())
-    const order = ['Direction', 'Apex', 'Degrees', 'Speed', 'Radius', 'Width', 'Width Change']
+    const order = ['Direction', 'Apex', 'Degrees', 'Radius', 'Radius Change', 'Width', 'Width Change']
     expect(labels.filter((l) => order.includes(l ?? ''))).toEqual(order)
+  })
+
+  it('shows the corner Radius as just the inside radius, with no speed words (TRK-4)', () => {
+    render(<App />)
+    const pane = screen.getByRole('region', { name: 'Edit element 2' })
+    const texts = screen.getAllByRole('slider').map((el) => el.getAttribute('aria-valuetext') ?? '')
+    expect(texts.some((t) => /^\d+(\.\d)? (m|ft)$/.test(t))).toBe(true)
+    expect(pane).not.toHaveTextContent(/Hairpin|Fast|Speed/)
   })
 
   it('deletes the selected element with the red X on the map, down to two (PREF-6)', () => {
