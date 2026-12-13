@@ -84,20 +84,31 @@ describe('solve time (NFR-1)', () => {
     expect(ms).toBeLessThan(FRAME_MS / PHONE_SLOWDOWN)
   })
 
-  // Only once a ribbon has been changed does a line edit also rebuild the default ribbons, time their
-  // ghost and drive the user's. That rarer path gets one frame on CI (about three on a phone); every
-  // other line edit stays on the third-of-a-frame path above.
-  it('rebuilds the line, speed, default inputs and both ghosts for a typical track inside one frame on CI (INP-5)', () => {
+  // With the Inputs tool open or changed ribbons, a line edit also drives the ghost twice (the
+  // default ribbons' time and the user's ribbons) on the new line: half a frame on CI.
+  it('rebuilds the line, speed and both ghosts for a typical track inside half a frame on CI (INP-4)', () => {
+    const g0 = arcIntegratorGeometry.compute(TYPICAL_TRACK)
+    const l0 = widestArcLine.compute({ geometry: g0, edgeMarginM: 0.8 })
+    const plan = defaultInputs(prepareGhost(l0, g0, kart), quasiSteadySolver.compute({ line: l0, track: g0, vehicle: kart, boundary: 'flyingStartFreeFinish' }))
     const ms = medianMs(() => {
       const g = arcIntegratorGeometry.compute(TYPICAL_TRACK)
       const l = widestArcLine.compute({ geometry: g, edgeMarginM: 0.8 })
       const fastest = quasiSteadySolver.compute({ line: l, track: g, vehicle: kart, boundary: 'flyingStartFreeFinish' })
       const setup = prepareGhost(l, g, kart)
-      const plan = defaultInputs(setup, fastest)
       ghostTime(setup, plan, fastest.samples[0]?.speed ?? 0)
       ghostRun(setup, plan, fastest.samples[0]?.speed ?? 0)
     })
-    console.info(`geometry + line + solver + inputs + ghosts: ${ms.toFixed(2)} ms`)
+    console.info(`geometry + line + solver + ghosts: ${ms.toFixed(2)} ms`)
+    expect(ms).toBeLessThan(FRAME_MS / 2)
+  })
+
+  // The default ribbons are worked out again in the background once a line edit settles: one frame on CI.
+  it('works out the default ribbons for a typical track inside one frame on CI (INP-5)', () => {
+    const g = arcIntegratorGeometry.compute(TYPICAL_TRACK)
+    const l = widestArcLine.compute({ geometry: g, edgeMarginM: 0.8 })
+    const fastest = quasiSteadySolver.compute({ line: l, track: g, vehicle: kart, boundary: 'flyingStartFreeFinish' })
+    const ms = medianMs(() => defaultInputs(prepareGhost(l, g, kart), fastest))
+    console.info(`default inputs: ${ms.toFixed(2)} ms`)
     expect(ms).toBeLessThan(FRAME_MS)
   })
 })
