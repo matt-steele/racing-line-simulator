@@ -1267,9 +1267,10 @@ button:disabled {
   pointer-events: none;
 }
 
-/* A brake marker dragged onto the turn-in point stays on top, so it can be dragged back. */
+/* A brake marker slid onto the turn-in point stays on top, so it can still be tapped. */
 .pedal-marker-brake {
   z-index: 3;
+}
 
 /* Direction-of-travel chevrons (VIZ-1): faint, so they read without competing with the line. */
 .direction-arrow {
