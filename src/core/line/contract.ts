@@ -13,6 +13,34 @@ export interface LineInput {
   readonly geometry: TrackGeometry
   /** Closest the line's centre may come to a track edge, in metres: half the car width plus a safety gap. */
   readonly edgeMarginM: Meters
+  /**
+   * The user's moves of entry, apex and exit handles (LINE-3, LINE-4). Absent or empty
+   * gives the default line exactly (LINE-5 reset). Edits for handles that no longer exist are ignored.
+   */
+  readonly edits?: Readonly<Record<string, HandleEdit>>
+  /** Points the user added by tapping the line (LINE-3). The line passes through each one, like any other point. */
+  readonly added?: readonly AddedPoint[]
+}
+
+/** A placement point the user added by tapping the line (LINE-3). */
+export interface AddedPoint {
+  /** Stable id, unique within the line, for example "u3". */
+  readonly id: string
+  /** Centreline distance, metres. */
+  readonly trackS: Meters
+  /** Offset from the centreline, metres; positive is left. Clamped to the usable width. */
+  readonly offsetM: Meters
+}
+
+/**
+ * Where the user has moved one handle (LINE-3). Stored relative to the handle's default
+ * place along the track, so the edit survives track changes before the corner.
+ */
+export interface HandleEdit {
+  /** Distance moved along the track from the handle's default place, in metres. Positive is later. */
+  readonly alongM: Meters
+  /** Offset from the centreline, in metres. Positive is left. Clamped to the usable width. */
+  readonly offsetM: Meters
 }
 
 /** One sample along the racing line. */
@@ -29,8 +57,8 @@ export interface LinePoint extends Vec2 {
   readonly curvature: PerMeter
 }
 
-/** What a handle marks on a corner (LINE-3, LINE-4). */
-export type HandleKind = 'entry' | 'apex' | 'exit'
+/** What a handle marks on a corner (LINE-3, LINE-4); 'point' is one the user added. */
+export type HandleKind = 'entry' | 'apex' | 'exit' | 'point'
 
 /** A draggable point that shapes the line. Placed on the track by centreline distance and offset. */
 export interface LineHandle {
@@ -40,6 +68,8 @@ export interface LineHandle {
   readonly kind: HandleKind
   /** Index of the corner feature this handle belongs to. */
   readonly cornerIndex: number
+  /** Index of the complex it belongs to: corners joined by a straight shorter than two track widths share one entry and exit (LINE-3). */
+  readonly complexIndex: number
   /**
    * Centreline distance of the handle, in metres. The first entry and last exit
    * may lie before 0 or past the track's end when the track starts or ends
@@ -48,6 +78,14 @@ export interface LineHandle {
   readonly trackS: Meters
   /** Signed offset from the centreline, in metres. Positive is left. */
   readonly offsetM: Meters
+  /** Where the default line puts this handle along the track, in metres. Edits are measured from here. */
+  readonly defaultTrackS: Meters
+  /** Earliest the handle may sit along the track, in metres: halfway back to the previous handle, or the track start. */
+  readonly minTrackS: Meters
+  /** Latest the handle may sit along the track, in metres: halfway on to the next handle, or the track end. */
+  readonly maxTrackS: Meters
+  /** True when the user has moved this handle. */
+  readonly edited: boolean
 }
 
 /** A complete racing line. */

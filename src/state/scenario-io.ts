@@ -5,6 +5,7 @@
  */
 import type { TrackSpec } from '@core/geometry'
 import type { ScenarioData } from '@storage'
+import type { LineFields } from './line-edits'
 
 /** The named save the scenario came from or was last saved as, so Save can update it. */
 export interface OpenSave {
@@ -15,7 +16,7 @@ export interface OpenSave {
 }
 
 /** The store fields a saved scenario is made from. */
-export interface ScenarioFields {
+export interface ScenarioFields extends LineFields {
   /** The track being built. */
   readonly track: TrackSpec
 }
@@ -27,8 +28,8 @@ export interface ScenarioFields {
  * @returns The scenario to save.
  */
 export function scenarioOf(state: ScenarioFields): ScenarioData {
-  // Only the track for now; line edits and the driver plan join it as they land.
-  return { track: state.track }
+  // The track and the user's line; the driver plan joins it when it lands.
+  return { track: state.track, lineEdits: state.lineEdits, addedPoints: state.addedPoints }
 }
 
 /**

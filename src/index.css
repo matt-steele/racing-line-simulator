@@ -338,6 +338,80 @@ button {
   stroke: #1f1300;
 }
 
+/* Draggable line handles (LINE-3): a 44 px touch target around a small dot. */
+.line-handle {
+  position: absolute;
+  z-index: 2;
+  width: var(--tap);
+  height: var(--tap);
+  padding: 0;
+  border: none;
+  background: transparent;
+  transform: translate(-50%, -50%);
+  touch-action: none;
+  cursor: grab;
+}
+
+.line-handle:active {
+  cursor: grabbing;
+}
+
+.line-handle span {
+  position: absolute;
+  inset: 50%;
+  width: 14px;
+  height: 14px;
+  margin: -7px;
+  border: 2.5px solid var(--accent);
+  border-radius: 50%;
+  background: var(--panel);
+  box-shadow: 0 0 0 4px rgb(15 23 42 / 0.35);
+  transition: transform 0.1s;
+}
+
+.line-handle-apex span {
+  width: 18px;
+  height: 18px;
+  margin: -9px;
+  border-color: #1f1300;
+  background: var(--apex);
+}
+
+.line-handle-edited span {
+  box-shadow: 0 0 0 4px rgb(34 211 238 / 0.35);
+}
+
+.line-handle:active span,
+.line-handle:focus-visible span {
+  transform: scale(1.35);
+}
+
+/* Added points (LINE-3) are smaller cyan dots, so they read apart from entry, apex and exit. */
+.line-handle-point span {
+  width: 12px;
+  height: 12px;
+  margin: -6px;
+  border-color: var(--panel);
+  background: #22d3ee;
+}
+
+/* Remove button beside a tapped added point: a full 44 px target. */
+.line-point-remove {
+  position: absolute;
+  z-index: 3;
+  width: var(--tap);
+  height: var(--tap);
+  border: none;
+  border-radius: 50%;
+  background: #dc2626;
+  color: #fff;
+  font-size: 1.5rem;
+  line-height: 1;
+  transform: translate(-50%, -50%);
+  box-shadow: 0 2px 8px rgb(0 0 0 / 0.4);
+  cursor: pointer;
+}
+
 .fit-button {
   position: absolute;
   z-index: 3;

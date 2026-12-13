@@ -172,6 +172,39 @@ describe('undo and redo (LINE-5, NFR-5)', () => {
   })
 })
 
+describe('line handles (LINE-3, LINE-5)', () => {
+  it('stores a handle move, merges one drag into one undo step, and resets the line', () => {
+    state().moveHandle('c0-apex-0', { alongM: 1, offsetM: 0 })
+    state().moveHandle('c0-apex-0', { alongM: 2, offsetM: 0.5 })
+    expect(state().lineEdits).toEqual({ 'c0-apex-0': { alongM: 2, offsetM: 0.5 } })
+    expect(state().history.past).toHaveLength(1)
+    state().resetLine()
+    expect(state().lineEdits).toEqual({})
+    state().undo()
+    expect(state().lineEdits).toEqual({ 'c0-apex-0': { alongM: 2, offsetM: 0.5 } })
+  })
+
+  it('does not record a reset when the line is already the default', () => {
+    state().resetLine()
+    expect(state().history.past).toHaveLength(0)
+  })
+
+  it('adds, drags and removes points, each as one undo step, and reset clears them', () => {
+    state().addPoint(10, 0.5)
+    state().addPoint(20, -0.5)
+    expect(state().addedPoints.map((p) => p.id)).toEqual(['u1', 'u2'])
+    state().movePoint({ id: 'u1', trackS: 11, offsetM: 1 })
+    state().movePoint({ id: 'u1', trackS: 12, offsetM: 1 })
+    expect(state().history.past).toHaveLength(3)
+    state().removePoint('u2')
+    expect(state().addedPoints).toEqual([{ id: 'u1', trackS: 12, offsetM: 1 }])
+    state().resetLine()
+    expect(state().addedPoints).toEqual([])
+    state().undo()
+    expect(state().addedPoints).toHaveLength(1)
+  })
+})
+
 describe('rotating the whole track (TRK-18)', () => {
   it('turns about the pivot, keeps it fixed over several turns, and undoes in one step per drag', () => {
     const pivot = { x: 30, y: -10 }

@@ -1,5 +1,5 @@
 /**
- * Places the entry, apex and exit points of the default widest-arc line (LINE-1, LINE-4).
+ * Places the entry, apex and exit points of the default widest-arc line (LINE-1, LINE-3, LINE-4).
  *
  * Each point is a centreline distance plus a "side" from -1 (right usable edge)
  * to +1 (left usable edge). Entry and exit sit on the corner's outside, apexes
@@ -16,8 +16,10 @@ import { cornerLead } from './widest-arc'
 export interface ControlPoint {
   /** What the point marks. */
   readonly kind: HandleKind
-  /** Index of the corner feature it belongs to. */
+  /** Index of the corner feature it belongs to: the first corner of its complex for an entry, the last for an exit. */
   readonly cornerIndex: number
+  /** Index of the complex it belongs to (LINE-3). A lone corner is a complex of one. */
+  readonly complexIndex: number
   /** Centreline distance, metres. */
   readonly trackS: Meters
   /** -1 = right usable edge, 0 = centreline, +1 = left usable edge. */
@@ -37,32 +39,62 @@ const SMOOTHERSTEP_PEAK_BEND = 5.7735
 const GAP_SHARE = 0.5
 
 /**
- * Builds the outside-inside-outside points for one corner.
+ * Corners closer than this many track widths form one complex (LINE-3, Matt, Dec 13): the
+ * straight between them is too short to get back to the outside edge, so the complex shares
+ * one entry and one exit, with an apex point per apex and no entry or exit in between.
+ */
+export const COMPLEX_GAP_WIDTHS = 2
+
+/**
+ * Groups neighbouring corners into complexes: runs of corners joined directly or by a straight shorter than {@link COMPLEX_GAP_WIDTHS} track widths.
  *
  * @param geometry - The track.
- * @param corners - All corners in driving order.
- * @param index - Which corner.
- * @param edgeMarginM - Edge margin, metres.
- * @returns Entry, apex(es) and exit for this corner.
+ * @returns Each complex as the first and last corner index in it.
  */
-function cornerPoints(geometry: TrackGeometry, corners: readonly CornerFeature[], index: number, edgeMarginM: Meters): ControlPoint[] {
-  // Step 1: measure the corner's turn and usable width at its middle.
-  const corner = corners[index]!
-  const turn = Math.abs(trackAt(geometry, corner.endS).heading - trackAt(geometry, corner.startS).heading)
-  const usable = Math.max(0, trackAt(geometry, (corner.startS + corner.endS) / 2).halfWidthM - edgeMarginM)
-  const lead = cornerLead(corner, turn, usable)
-  // Step 2: cap the lead by its share of the straight to any neighbouring corner. At the
+export function cornerComplexes(geometry: TrackGeometry): { first: number; last: number }[] {
+  // Walk the corners in order, starting a new complex wherever the straight before a corner is long enough.
+  const corners = geometry.corners
+  const groups: { first: number; last: number }[] = []
+  corners.forEach((corner, i) => {
+    const prev = corners[i - 1]
+    const gap = prev ? corner.startS - prev.endS : Infinity
+    const width = prev ? 2 * trackAt(geometry, (prev.endS + corner.startS) / 2).halfWidthM : 0
+    if (gap < COMPLEX_GAP_WIDTHS * width) groups[groups.length - 1]!.last = i
+    else groups.push({ first: i, last: i })
+  })
+  return groups
+}
+
+/**
+ * Builds the outside-inside-outside points for one complex: one entry, every apex of every corner in it, and one exit.
+ *
+ * @param geometry - The track.
+ * @param groups - All complexes in driving order.
+ * @param index - Which complex.
+ * @param edgeMarginM - Edge margin, metres.
+ * @returns Entry, apexes and exit for this complex.
+ */
+function complexPoints(geometry: TrackGeometry, groups: readonly { first: number; last: number }[], index: number, edgeMarginM: Meters): ControlPoint[] {
+  // Step 1: the entry follows the first corner and the exit the last; measure each one's lead.
+  const corners = geometry.corners
+  const { first, last } = groups[index]!
+  const leadOf = (c: CornerFeature) => {
+    const turn = Math.abs(trackAt(geometry, c.endS).heading - trackAt(geometry, c.startS).heading)
+    return cornerLead(c, turn, Math.max(0, trackAt(geometry, (c.startS + c.endS) / 2).halfWidthM - edgeMarginM))
+  }
+  const a = corners[first]!
+  const b = corners[last]!
+  // Step 2: cap each lead by its share of the straight to the neighbouring complex. At the
   // track's start and end there is no cap: the point may sit past the end, so the line is
   // simply cut mid-transition instead of being forced to the outside in too short a space.
-  const before = index === 0 ? Infinity : GAP_SHARE * (corner.startS - corners[index - 1]!.endS)
-  const after = index === corners.length - 1 ? Infinity : GAP_SHARE * (corners[index + 1]!.startS - corner.endS)
-  // Step 3: outside on entry and exit, inside at every apex.
-  const outside = -corner.side
-  const apexes = corner.apexS.map((s): ControlPoint => ({ kind: 'apex', cornerIndex: index, trackS: s, side: corner.side }))
+  const before = index === 0 ? Infinity : GAP_SHARE * (a.startS - corners[groups[index - 1]!.last]!.endS)
+  const after = index === groups.length - 1 ? Infinity : GAP_SHARE * (corners[groups[index + 1]!.first]!.startS - b.endS)
+  // Step 3: outside on entry and exit, inside at every apex of every corner.
+  const apexes = corners.slice(first, last + 1).flatMap((c, k) => c.apexS.map((s): ControlPoint => ({ kind: 'apex', cornerIndex: first + k, complexIndex: index, trackS: s, side: c.side })))
   return [
-    { kind: 'entry', cornerIndex: index, trackS: corner.startS - Math.min(lead, before), side: outside },
+    { kind: 'entry', cornerIndex: first, complexIndex: index, trackS: a.startS - Math.min(leadOf(a), before), side: -a.side },
     ...apexes,
-    { kind: 'exit', cornerIndex: index, trackS: corner.endS + Math.min(lead, after), side: outside },
+    { kind: 'exit', cornerIndex: last, complexIndex: index, trackS: b.endS + Math.min(leadOf(b), after), side: -b.side },
   ]
 }
 
@@ -125,11 +157,12 @@ export function limitSwings(points: readonly ControlPoint[], usableAt: (s: Meter
  * @returns The control points; empty when the track has no corners.
  */
 export function defaultControlPoints(geometry: TrackGeometry, edgeMarginM: Meters): ControlPoint[] {
-  // Step 1: points for each corner on its own.
-  const perCorner = geometry.corners.map((_, i) => cornerPoints(geometry, geometry.corners, i, edgeMarginM))
-  // Step 2: join corners, resolving any exit that crowds the next entry.
+  // Step 1: points for each complex on its own.
+  const groups = cornerComplexes(geometry)
+  const perComplex = groups.map((_, i) => complexPoints(geometry, groups, i, edgeMarginM))
+  // Step 2: join complexes, resolving any exit that crowds the next entry.
   const result: ControlPoint[] = []
-  perCorner.forEach((points, i) => {
+  perComplex.forEach((points, i) => {
     if (i === 0) {
       result.push(...points)
       return

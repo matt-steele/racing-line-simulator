@@ -16,24 +16,39 @@ export interface TrackPosition {
   readonly offsetM: Meters
 }
 
+/** A stretch of the track to search, by centreline distance in metres. */
+export interface TrackRange {
+  /** Start of the stretch, metres. */
+  readonly fromS: Meters
+  /** End of the stretch, metres. */
+  readonly toS: Meters
+}
+
 /**
  * Index of the centreline sample nearest a world point.
  *
  * @param geometry - The track.
  * @param point - World point, metres.
+ * @param range - Only search this stretch; the whole track when absent.
  * @returns The sample index.
  */
-function nearestSampleIndex(geometry: TrackGeometry, point: Vec2): number {
-  // A straight scan: tracks have a few thousand samples, and this runs once per pointer move.
-  let best = 0
+function nearestSampleIndex(geometry: TrackGeometry, point: Vec2, range?: TrackRange): number {
+  // Step 1: the samples to look at; a range keeps a drag on its own leg of a hairpin.
+  const step = geometry.sampleStepM
+  const last = geometry.samples.length - 1
+  const from = range ? Math.max(0, Math.floor(range.fromS / step)) : 0
+  const to = range ? Math.min(last, Math.ceil(range.toS / step)) : last
+  // Step 2: a straight scan: tracks have a few thousand samples, and this runs once per pointer move.
+  let best = Math.min(from, last)
   let bestD = Infinity
-  geometry.samples.forEach((p, i) => {
+  for (let i = from; i <= to; i++) {
+    const p = geometry.samples[i]!
     const d = (point.x - p.x) ** 2 + (point.y - p.y) ** 2
     if (d < bestD) {
       bestD = d
       best = i
     }
-  })
+  }
   return best
 }
 
@@ -42,11 +57,12 @@ function nearestSampleIndex(geometry: TrackGeometry, point: Vec2): number {
  *
  * @param geometry - The track.
  * @param point - World point, metres.
+ * @param range - Only consider this stretch of the track; the whole track when absent.
  * @returns Distance along the track (clamped to the track) and offset across it, metres.
  */
-export function trackPositionOf(geometry: TrackGeometry, point: Vec2): TrackPosition {
+export function trackPositionOf(geometry: TrackGeometry, point: Vec2, range?: TrackRange): TrackPosition {
   // Step 1: start from the nearest sample.
-  const near = geometry.samples[nearestSampleIndex(geometry, point)]!
+  const near = geometry.samples[nearestSampleIndex(geometry, point, range)]!
   // Step 2: slide along the tangent by the point's forward distance, staying within one sample step either way.
   const dx = point.x - near.x
   const dy = point.y - near.y

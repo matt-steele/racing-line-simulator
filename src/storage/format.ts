@@ -42,7 +42,9 @@ const KINDS = new Set(['straight', 'corner', 'chicane'])
 export function encodeScenario(data: ScenarioData): SaveFile {
   // Only known fields are written, so nothing stray from the app state leaks in.
   const file: SaveFile = { format: SAVE_FORMAT, version: SAVE_FORMAT_VERSION, track: data.track }
-  return data.lineEdits && Object.keys(data.lineEdits).length > 0 ? { ...file, lineEdits: data.lineEdits } : file
+  const edits = data.lineEdits && Object.keys(data.lineEdits).length > 0 ? { lineEdits: data.lineEdits } : {}
+  const added = data.addedPoints && data.addedPoints.length > 0 ? { addedPoints: data.addedPoints } : {}
+  return { ...file, ...edits, ...added }
 }
 
 /**
@@ -57,6 +59,18 @@ function isTrack(track: unknown): track is ScenarioData['track'] {
   if (!Array.isArray(elements) || elements.length < 2) return false
   // Step 2: every element needs the fields every kind shares.
   return elements.every((e: { id?: unknown; kind?: unknown; widthM?: unknown } | null) => typeof e?.id === 'string' && KINDS.has(String(e.kind)) && typeof e.widthM === 'number' && Number.isFinite(e.widthM))
+}
+
+/**
+ * Checks that a saved added point has an id and a finite position.
+ *
+ * @param p - One entry of the saved list.
+ * @returns True if the line can use it.
+ */
+function isAddedPoint(p: unknown): p is NonNullable<ScenarioData['addedPoints']>[number] {
+  // A damaged entry is dropped rather than failing the whole save.
+  const e = p as { id?: unknown; trackS?: unknown; offsetM?: unknown } | null
+  return typeof e?.id === 'string' && Number.isFinite(e.trackS) && Number.isFinite(e.offsetM)
 }
 
 /**
@@ -92,8 +106,9 @@ export function decodeScenario(raw: unknown): ScenarioData | null {
   // Step 2: bring it up to date, then check the fields the app relies on.
   const current = upgrade(raw as Record<string, unknown>, version)
   if (!current || !isTrack(current.track)) return null
-  // Step 3: hand back only the scenario fields.
+  // Step 3: hand back only the scenario fields; optional ones only when present and well formed.
   const edits = current.lineEdits
-  const lineEdits = edits && typeof edits === 'object' ? (edits as ScenarioData['lineEdits']) : undefined
-  return lineEdits ? { track: current.track, lineEdits } : { track: current.track }
+  const lineEdits = edits && typeof edits === 'object' ? { lineEdits: edits as ScenarioData['lineEdits'] } : {}
+  const addedPoints = Array.isArray(current.addedPoints) ? { addedPoints: current.addedPoints.filter(isAddedPoint) } : {}
+  return { track: current.track, ...lineEdits, ...addedPoints }
 }

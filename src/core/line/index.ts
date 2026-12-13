@@ -4,4 +4,5 @@
  * @module core/line
  */
 export type * from './contract'
+export { MIN_HANDLE_GAP_M } from './handle-edits'
 export { widestArcLine } from './generator'

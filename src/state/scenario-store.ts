@@ -8,6 +8,8 @@
  * @module state/scenario-store
  */
 import { create } from 'zustand'
+import type { AddedPoint, HandleEdit } from '@core/line'
+import { isEdited, withPoint, withPointMoved } from './line-edits'
 import { exitWidthM, startBefore, startForRotation, TRACK_ORIGIN, type TrackElementKind, type TrackElementSpec, type TrackSpec } from '@core/geometry'
 import { createElement, switchKind, type KindMemory } from './element-factory'
 import { EMPTY_HISTORY, record, redo, undo, type History } from './history'
@@ -32,6 +34,10 @@ export interface ScenarioState {
   readonly nextId: number
   /** Per element id, the last settings of each type it has been, so a type change can be undone by changing back (TRK-1). */
   readonly kindMemory: Readonly<Record<string, KindMemory>>
+  /** The user's moves of the line's entry, apex and exit handles, by handle id (LINE-3). Empty means the default line. */
+  readonly lineEdits: Readonly<Record<string, HandleEdit>>
+  /** Points the user added by tapping the line (LINE-3). */
+  readonly addedPoints: readonly AddedPoint[]
   /** The named save this scenario came from or was last saved as, or null (PREF-2). */
   readonly openSave: OpenSave | null
   /** Undo and redo stacks of {@link UndoSnapshot}s (LINE-5). */
@@ -39,7 +45,7 @@ export interface ScenarioState {
 }
 
 /** The part of the state that undo and redo restore: everything the user edits. */
-export type UndoSnapshot = Pick<ScenarioState, 'track' | 'kindMemory' | 'nextId' | 'openSave'>
+export type UndoSnapshot = Pick<ScenarioState, 'track' | 'kindMemory' | 'nextId' | 'lineEdits' | 'addedPoints' | 'openSave'>
 
 /** The store's actions. */
 export interface ScenarioActions {
@@ -61,6 +67,16 @@ export interface ScenarioActions {
   select(id: string | null): void
   /** Switches display units. */
   setUnits(units: UnitSystem): void
+  /** Moves a line handle: a distance along the track from its default place and an offset across it (LINE-3). One drag is one undo step. */
+  moveHandle(id: string, edit: HandleEdit): void
+  /** Adds a point to the line where the user tapped it (LINE-3). Undoable. */
+  addPoint(trackS: number, offsetM: number): void
+  /** Moves an added point to a new centreline distance and offset. One drag is one undo step. */
+  movePoint(point: AddedPoint): void
+  /** Removes an added point. Undoable. */
+  removePoint(id: string): void
+  /** Puts the line back to the default line: no moved or added points (LINE-5). Undoable. */
+  resetLine(): void
   /** Turns the whole track to a rotation, radians, about a world pivot that stays put (TRK-18). One drag is one undo step. */
   rotateTrack(rotationRad: number, pivot: { x: number; y: number }): void
   /** Opens a saved scenario in place of the current one (PREF-2). Undoable, so a mistaken load costs nothing. */
@@ -84,6 +100,8 @@ export const INITIAL_STATE: ScenarioState = {
   units: 'metric',
   nextId: 4,
   kindMemory: {},
+  lineEdits: {},
+  addedPoints: [],
   openSave: null,
   history: EMPTY_HISTORY,
 }
@@ -92,18 +110,18 @@ export const INITIAL_STATE: ScenarioState = {
  * The undoable part of a state.
  *
  * @param state - Any scenario state.
- * @returns Its track, type memory and id counter.
+ * @returns Its track, type memory, id counter, line edits and open save.
  */
-const snapshotOf = (state: ScenarioState): UndoSnapshot => ({ track: state.track, kindMemory: state.kindMemory, nextId: state.nextId, openSave: state.openSave })
+const snapshotOf = (state: ScenarioState): UndoSnapshot => ({ track: state.track, kindMemory: state.kindMemory, nextId: state.nextId, lineEdits: state.lineEdits, addedPoints: state.addedPoints, openSave: state.openSave })
 
 /**
  * The state fields a loaded scenario replaces (PREF-2).
  *
  * @param data - The scenario from storage.
  * @param openSave - The named save it came from, or null for the autosaved working copy with no name.
- * @returns The patch: the track, a fresh id counter and type memory, and no selection.
+ * @returns The patch: the track and line edits, a fresh id counter and type memory, and no selection.
  */
-const loaded = (data: ScenarioData, openSave: OpenSave | null): Partial<ScenarioState> => ({ track: data.track, nextId: nextIdFor(data.track), kindMemory: {}, selectedId: null, openSave })
+const loaded = (data: ScenarioData, openSave: OpenSave | null): Partial<ScenarioState> => ({ track: data.track, lineEdits: data.lineEdits ?? {}, addedPoints: data.addedPoints ?? [], nextId: nextIdFor(data.track), kindMemory: {}, selectedId: null, openSave })
 
 /**
  * Applies an edit and records the state before it as an undo step (NFR-5).
@@ -226,6 +244,11 @@ export const useScenarioStore = create<ScenarioState & ScenarioActions>()((set) 
     set((state) => commit(state, { track: { ...state.track, elements: state.track.elements.map((e) => ({ ...e, widthM })) } }, 'all-widths')),
   select: (id) => set({ selectedId: id }),
   setUnits: (units) => set({ units }),
+  moveHandle: (id, edit) => set((state) => commit(state, { lineEdits: { ...state.lineEdits, [id]: edit } }, `handle:${id}`)),
+  addPoint: (trackS, offsetM) => set((state) => commit(state, { addedPoints: withPoint(state, trackS, offsetM) })),
+  movePoint: (point) => set((state) => commit(state, { addedPoints: withPointMoved(state, point) }, `point:${point.id}`)),
+  removePoint: (id) => set((state) => commit(state, { addedPoints: state.addedPoints.filter((p) => p.id !== id) })),
+  resetLine: () => set((state) => (isEdited(state) ? commit(state, { lineEdits: {}, addedPoints: [] }) : state)),
   rotateTrack: (rotationRad, pivot) => set((state) => commit(state, { track: rotated(state.track, rotationRad, pivot) }, 'rotate')),
   loadScenario: (data, openSave) => set((state) => commit(state, loaded(data, openSave))),
   restoreScenario: (data, openSave) => set({ ...loaded(data, openSave), history: EMPTY_HISTORY }),

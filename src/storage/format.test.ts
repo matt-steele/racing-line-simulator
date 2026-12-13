@@ -12,8 +12,15 @@ describe('save format (TRK-9)', () => {
     expect(decodeScenario(JSON.parse(JSON.stringify(file)))).toEqual(SAMPLE)
   })
 
-  it('leaves out empty line edits', () => {
-    expect(encodeScenario({ track: SAMPLE.track, lineEdits: {} })).not.toHaveProperty('lineEdits')
+  it('leaves out empty line edits and added points', () => {
+    const file = encodeScenario({ track: SAMPLE.track, lineEdits: {}, addedPoints: [] })
+    expect(file).not.toHaveProperty('lineEdits')
+    expect(file).not.toHaveProperty('addedPoints')
+  })
+
+  it('drops damaged added points', () => {
+    const file = { ...encodeScenario(SAMPLE), addedPoints: [{ id: 'u1', trackS: 'x', offsetM: 0 }, { id: 'u2', trackS: 3, offsetM: 0 }] }
+    expect(decodeScenario(file)?.addedPoints).toEqual([{ id: 'u2', trackS: 3, offsetM: 0 }])
   })
 
   it('still opens a save written by version 1', () => {
