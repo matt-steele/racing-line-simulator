@@ -43,6 +43,18 @@ export function useRacingLine(geometry: TrackGeometry): RacingLine {
 }
 
 /**
+ * The default line for the current track, ignoring the user's points. Kerbs are placed from it,
+ * so they stay fixed to the track while the user moves the line (VIZ-6).
+ *
+ * @param geometry - Geometry from {@link useTrackGeometry}.
+ * @returns The default line.
+ */
+export function useDefaultLine(geometry: TrackGeometry): RacingLine {
+  // Same margin as the racing line, no edits; recomputed only when the track changes.
+  return useMemo(() => widestArcLine.compute({ geometry, edgeMarginM: getVehiclePreset('kart').widthM / 2 + EDGE_GAP_M }), [geometry])
+}
+
+/**
  * The fastest run along a line for the kart (SIM-1), recomputed only when the line changes.
  *
  * @param geometry - Geometry from {@link useTrackGeometry}, for the track conditions under the line (SIM-6).

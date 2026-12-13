@@ -9,18 +9,26 @@ import type { Projection } from './contract'
 import type { ViewTransform } from './view-transform'
 
 /**
- * The top-down projection for a pan and zoom: screenX = x·scale + tx, screenY = -y·scale + ty.
+ * The top-down projection for a pan, zoom and turn: the world is scaled with y flipped (north
+ * up), turned by the view's rotation, then moved by (tx, ty). The same matrix as the SVG's.
  *
- * @param view - Current pan and zoom.
- * @returns A projection that maps world metres to pixels with north up.
+ * @param view - Current pan, zoom and rotation.
+ * @returns A projection that maps world metres to pixels.
  */
 export function topDownProjection(view: ViewTransform): Projection {
-  // World y points up and screen y points down, so y flips; nothing else is needed in 2D.
+  // World y points up and screen y points down, so y flips; the rotation turns the result.
+  const c = Math.cos(view.rotation ?? 0)
+  const n = Math.sin(view.rotation ?? 0)
+  const k = view.scale
   return {
     id: 'projection/top-down',
-    toScreen: (w) => ({ x: w.x * view.scale + view.tx, y: -w.y * view.scale + view.ty }),
-    toWorld: (p) => ({ x: (p.x - view.tx) / view.scale, y: -(p.y - view.ty) / view.scale }),
-    pxPerMeterAt: () => view.scale,
+    toScreen: (w) => ({ x: k * (c * w.x + n * w.y) + view.tx, y: k * (n * w.x - c * w.y) + view.ty }),
+    toWorld: (p) => {
+      const dx = (p.x - view.tx) / k
+      const dy = (p.y - view.ty) / k
+      return { x: c * dx + n * dy, y: n * dx - c * dy }
+    },
+    pxPerMeterAt: () => k,
   }
 }
 

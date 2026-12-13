@@ -64,4 +64,13 @@ describe('line handles on the map', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Reset line' }))
     expect(useScenarioStore.getState().addedPoints).toEqual([])
   })
+
+  it('keeps the kerbs fixed to the track while the line moves (VIZ-6)', () => {
+    render(<App />)
+    const kerbs = () => screen.getByTestId('kerbs').innerHTML
+    const before = kerbs()
+    act(() => useScenarioStore.getState().moveHandle('c0-apex-0', { alongM: 2, offsetM: 1.5 }))
+    act(() => useScenarioStore.getState().addPoint(5, 1))
+    expect(kerbs()).toBe(before)
+  })
 })

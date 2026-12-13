@@ -16,6 +16,8 @@ export interface ViewTransform {
   readonly tx: number
   /** Screen y of the world origin, in pixels. */
   readonly ty: number
+  /** Turn of the drawing on screen, radians, clockwise as seen; 0 or absent is north up (VIZ-1). */
+  readonly rotation?: number
 }
 
 /** Size of the drawing area, in pixels. */
@@ -77,7 +79,7 @@ export function zoomAt(view: ViewTransform, factor: number, px: number, py: numb
   // Scale the offsets about the pivot so the world point under it does not move.
   const scale = clampScale(view.scale * factor)
   const k = scale / view.scale
-  return { scale, tx: px - (px - view.tx) * k, ty: py - (py - view.ty) * k }
+  return { ...view, scale, tx: px - (px - view.tx) * k, ty: py - (py - view.ty) * k }
 }
 
 /**
@@ -100,6 +102,26 @@ export function panBy(view: ViewTransform, dx: number, dy: number): ViewTransfor
  * @returns A `matrix(...)` string with the y axis flipped.
  */
 export function svgTransform(view: ViewTransform): string {
-  // x scales normally; y scales negatively so north is up on screen.
-  return `matrix(${view.scale} 0 0 ${-view.scale} ${view.tx} ${view.ty})`
+  // x scales normally and y negatively so north is up, then the whole drawing turns by the view's rotation.
+  const c = Math.cos(view.rotation ?? 0) * view.scale
+  const n = Math.sin(view.rotation ?? 0) * view.scale
+  return `matrix(${c} ${n} ${n} ${-c} ${view.tx} ${view.ty})`
+}
+
+/**
+ * Turns the view about a screen point, which stays put (two-finger twist, VIZ-1).
+ *
+ * @param view - Current view.
+ * @param angle - Turn, radians, clockwise as seen.
+ * @param px - Pivot x in pixels.
+ * @param py - Pivot y in pixels.
+ * @returns The turned view.
+ */
+export function rotateAt(view: ViewTransform, angle: number, px: number, py: number): ViewTransform {
+  // Turn the origin's offset from the pivot, and add the angle.
+  const c = Math.cos(angle)
+  const n = Math.sin(angle)
+  const dx = view.tx - px
+  const dy = view.ty - py
+  return { ...view, tx: px + c * dx - n * dy, ty: py + n * dx + c * dy, rotation: (view.rotation ?? 0) + angle }
 }

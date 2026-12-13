@@ -13,7 +13,7 @@
 import { useRef, useState, type PointerEvent as ReactPointerEvent } from 'react'
 import { trackAt, type TrackGeometry } from '@core/geometry'
 import type { LineHandle, RacingLine } from '@core/line'
-import { screenToTrack, trackToScreen, type Projection } from '@render'
+import { isMultiPointer, screenToTrack, trackToScreen, type Projection } from '@render'
 import { useScenarioStore } from '@state'
 
 /** Extra track searched either side of a handle's range while dragging, metres, so a drag never jumps to another leg. */
@@ -106,6 +106,11 @@ function useHandleDrag(props: LineHandlesProps & { handle: LineHandle }, onTap: 
     // Step 2: follow the pointer once it leaves the tap slop.
     onPointerMove: (e: ReactPointerEvent<HTMLButtonElement>) => {
       if (!e.currentTarget.hasPointerCapture?.(e.pointerId) && e.buttons === 0) return
+      // A second finger on the map turns this into a pinch or twist of the view: let go of the handle.
+      if (isMultiPointer()) {
+        if (start.current) start.current.moved = true
+        return
+      }
       const s = start.current
       if (s && !s.moved && Math.hypot(e.clientX - s.x, e.clientY - s.y) < TAP_SLOP_PX) return
       if (s) s.moved = true
