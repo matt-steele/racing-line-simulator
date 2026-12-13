@@ -4,7 +4,11 @@ import { pieceInput, pieceLine, testCar } from '@test/line-builders'
 import { AIR_DENSITY, GRAVITY } from './constants'
 import { quasiSteadySolver } from './qss-solver'
 import { describeSolverContract } from './solver-contract.suite'
-import { topSpeed } from './vehicle-model'
+import { arcIntegratorGeometry, type TrackSpec } from '@core/geometry'
+import { frictionCircleGrip } from '@core/grip'
+import { widestArcLine } from '@core/line'
+import { getVehiclePreset } from '@core/vehicle'
+import { dragAccel, topSpeed } from './vehicle-model'
 
 describeSolverContract(quasiSteadySolver)
 
@@ -101,5 +105,30 @@ describe('channels (SIM-2)', () => {
   it('handles a line with a single segment', () => {
     const result = solve(pieceLine([{ lengthM: 0.05, curvature: 0 }]))
     expect(result.samples).toHaveLength(2)
+  })
+})
+
+describe('steady cornering shares grip with drag (SIM-1)', () => {
+  it('never asks the tyres for more than the friction circle in a bend taken at top speed', () => {
+    // The track CI's property test found: a wide open chicane taken flat out, where holding top
+    // speed needs a push against drag on top of all the sideways grip.
+    const spec = {
+      elements: [
+        { id: 'e0', kind: 'chicane', widthM: 6.603119040908138, direction: 'left-right', restriction: 0 },
+        { id: 'e1', kind: 'straight', widthM: 5, lengthM: 10 },
+        { id: 'e2', kind: 'straight', widthM: 5, lengthM: 53.04645369644006 },
+        { id: 'e3', kind: 'chicane', widthM: 5.09885543399404, direction: 'right-left', restriction: 0 },
+        { id: 'e4', kind: 'corner', widthM: 5, direction: 'left', tightness: 0, turnDeg: 0, radiusChange: 0, widthChange: 0, apexType: 'single' },
+      ],
+    } as const satisfies TrackSpec
+    const car = getVehiclePreset('kart')
+    const geometry = arcIntegratorGeometry.compute(spec)
+    const line = widestArcLine.compute({ geometry, edgeMarginM: 0.8 })
+    const result = quasiSteadySolver.compute({ line, track: geometry, vehicle: car, boundary: 'flyingStartFreeFinish' })
+    for (const p of result.samples) {
+      const used = Math.hypot(p.latG * GRAVITY, p.longG * GRAVITY + dragAccel(car, p.speed))
+      const circle = frictionCircleGrip.lateralLimit({ car, speed: p.speed, loadAccel: GRAVITY, gripFactor: 1, lateralAccel: 0 })
+      expect(used).toBeLessThanOrEqual(circle * 1.01)
+    }
   })
 })
