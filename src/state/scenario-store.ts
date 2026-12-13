@@ -11,6 +11,8 @@ import { create } from 'zustand'
 import { exitWidthM, startBefore, startForRotation, TRACK_ORIGIN, type TrackElementKind, type TrackElementSpec, type TrackSpec } from '@core/geometry'
 import { createElement, switchKind, type KindMemory } from './element-factory'
 import { EMPTY_HISTORY, record, redo, undo, type History } from './history'
+import { nextIdFor, type OpenSave } from './scenario-io'
+import type { ScenarioData } from '@storage'
 
 /** Display units (PREF-1). The simulation is always SI. */
 export type UnitSystem = 'metric' | 'imperial'
@@ -30,12 +32,14 @@ export interface ScenarioState {
   readonly nextId: number
   /** Per element id, the last settings of each type it has been, so a type change can be undone by changing back (TRK-1). */
   readonly kindMemory: Readonly<Record<string, KindMemory>>
+  /** The named save this scenario came from or was last saved as, or null (PREF-2). */
+  readonly openSave: OpenSave | null
   /** Undo and redo stacks of {@link UndoSnapshot}s (LINE-5). */
   readonly history: History<UndoSnapshot>
 }
 
 /** The part of the state that undo and redo restore: everything the user edits. */
-export type UndoSnapshot = Pick<ScenarioState, 'track' | 'kindMemory' | 'nextId'>
+export type UndoSnapshot = Pick<ScenarioState, 'track' | 'kindMemory' | 'nextId' | 'openSave'>
 
 /** The store's actions. */
 export interface ScenarioActions {
@@ -59,6 +63,12 @@ export interface ScenarioActions {
   setUnits(units: UnitSystem): void
   /** Turns the whole track to a rotation, radians, about a world pivot that stays put (TRK-18). One drag is one undo step. */
   rotateTrack(rotationRad: number, pivot: { x: number; y: number }): void
+  /** Opens a saved scenario in place of the current one (PREF-2). Undoable, so a mistaken load costs nothing. */
+  loadScenario(data: ScenarioData, openSave: OpenSave | null): void
+  /** Puts back the autosaved scenario at startup (PREF-2), with no undo step. */
+  restoreScenario(data: ScenarioData, openSave: OpenSave | null): void
+  /** Records which named save the scenario now belongs to, after Save, rename or delete. */
+  setOpenSave(openSave: OpenSave | null): void
   /** Steps back one edit, if there is one (LINE-5). */
   undo(): void
   /** Steps forward one undone edit, if there is one (LINE-5). */
@@ -74,6 +84,7 @@ export const INITIAL_STATE: ScenarioState = {
   units: 'metric',
   nextId: 4,
   kindMemory: {},
+  openSave: null,
   history: EMPTY_HISTORY,
 }
 
@@ -83,7 +94,16 @@ export const INITIAL_STATE: ScenarioState = {
  * @param state - Any scenario state.
  * @returns Its track, type memory and id counter.
  */
-const snapshotOf = (state: ScenarioState): UndoSnapshot => ({ track: state.track, kindMemory: state.kindMemory, nextId: state.nextId })
+const snapshotOf = (state: ScenarioState): UndoSnapshot => ({ track: state.track, kindMemory: state.kindMemory, nextId: state.nextId, openSave: state.openSave })
+
+/**
+ * The state fields a loaded scenario replaces (PREF-2).
+ *
+ * @param data - The scenario from storage.
+ * @param openSave - The named save it came from, or null for the autosaved working copy with no name.
+ * @returns The patch: the track, a fresh id counter and type memory, and no selection.
+ */
+const loaded = (data: ScenarioData, openSave: OpenSave | null): Partial<ScenarioState> => ({ track: data.track, nextId: nextIdFor(data.track), kindMemory: {}, selectedId: null, openSave })
 
 /**
  * Applies an edit and records the state before it as an undo step (NFR-5).
@@ -199,6 +219,9 @@ export const useScenarioStore = create<ScenarioState & ScenarioActions>()((set) 
   select: (id) => set({ selectedId: id }),
   setUnits: (units) => set({ units }),
   rotateTrack: (rotationRad, pivot) => set((state) => commit(state, { track: rotated(state.track, rotationRad, pivot) }, 'rotate')),
+  loadScenario: (data, openSave) => set((state) => commit(state, loaded(data, openSave))),
+  restoreScenario: (data, openSave) => set({ ...loaded(data, openSave), history: EMPTY_HISTORY }),
+  setOpenSave: (openSave) => set({ openSave }),
   undo: () => set((state) => restore(state, undo(state.history, snapshotOf(state)))),
   redo: () => set((state) => restore(state, redo(state.history, snapshotOf(state)))),
 }))
