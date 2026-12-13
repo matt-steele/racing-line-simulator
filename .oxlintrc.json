@@ -86,7 +86,7 @@
     },
     {
       // why: Tests are allowed long describe blocks and inline callbacks without doc comments.
-      "files": ["**/*.test.ts", "**/*.test.tsx", "**/*.suite.ts", "**/*.spec.ts", "e2e/**", "src/test/**"],
+      "files": ["**/*.test.ts", "**/*.test.tsx", "**/*.suite.ts", "**/*.perf.ts", "**/*.spec.ts", "e2e/**", "src/test/**"],
       "rules": {
         "max-lines-per-function": "off",
         "jsdoc-js/require-jsdoc": "off",

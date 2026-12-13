@@ -27,6 +27,8 @@ jobs:
       - run: npm run typecheck
       # NFR-10: unit, property and component tests, with the 90% physics coverage gate.
       - run: npm run test:coverage
+      # NFR-1: a single solve, and a full geometry + line + solve rebuild, fit inside one phone frame.
+      - run: npm run test:perf
 
   build:
     name: Build and bundle size
