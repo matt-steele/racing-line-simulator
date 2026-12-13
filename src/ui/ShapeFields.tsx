@@ -7,7 +7,7 @@ import { degToRad } from '@core/units'
 import type { ReactNode } from 'react'
 import { effectiveLengthM, MAX_TURN_DEG, type ChicaneSpec, type CornerSpec } from '@core/geometry'
 import { formatLength, type DisplayUnits } from '@render'
-import { changeLabel, speedLabel } from './describe'
+import { changeLabel } from './describe'
 import { SegmentedControl } from './SegmentedControl'
 import { SliderControl } from './SliderControl'
 import { SpectrumSlider } from './SpectrumSlider'
@@ -18,20 +18,22 @@ const RADIUS_WORDS = { down: 'Decreasing', middle: 'Constant', up: 'Increasing' 
 /** Words for the width change slider. */
 const WIDTH_WORDS = { down: 'Narrows', middle: 'Constant', up: 'Widens' } as const
 
+/** Readout for a corner that does not turn, so has no radius to show. */
+const NO_RADIUS = '—'
+
 /**
- * Readout for the corner speed slider: its name and the average inside edge
+ * Readout for the corner Radius slider: just the average inside (apex-side) edge
  * radius it gives, the figure drivers use for a corner (TRK-4).
  *
  * @param spec - The corner.
  * @param units - Display units.
- * @returns For example "Medium · 21.0 m inside radius".
+ * @returns For example "21.0 m", or a dash for a 0° corner.
  */
-function speedReadout(spec: CornerSpec, units: DisplayUnits): string {
+function radiusReadout(spec: CornerSpec, units: DisplayUnits): string {
   // Average centreline radius is length over turn, less half the width for the inside edge; a 0° corner has no radius worth showing.
-  const name = speedLabel(spec.tightness)
   const turn = degToRad(spec.turnDeg)
-  if (turn <= 0) return name
-  return `${name} · ${formatLength(effectiveLengthM(spec) / turn - spec.widthM / 2, units)} inside radius`
+  if (turn <= 0) return NO_RADIUS
+  return formatLength(effectiveLengthM(spec) / turn - spec.widthM / 2, units)
 }
 
 /** Props for the corner fields. */
@@ -42,13 +44,13 @@ export interface CornerFieldsProps {
   readonly units: DisplayUnits
   /** Applies a change. */
   readonly onPatch: (patch: Partial<CornerSpec>) => void
-  /** The width field, placed between Radius and Width Change (PREF-7). */
+  /** The width field, placed between Radius Change and Width Change (PREF-7). */
   readonly widthField: ReactNode
 }
 
 /**
- * Corner fields in the fixed order (PREF-7): Left/Right, Apex, Degrees, Speed,
- * Radius, Width and Width Change.
+ * Corner fields in the fixed order (PREF-7): Left/Right, Apex, Degrees, Radius,
+ * Radius Change, Width and Width Change.
  *
  * @param props - See {@link CornerFieldsProps}.
  * @param props.spec - The corner being edited.
@@ -59,24 +61,22 @@ export interface CornerFieldsProps {
  */
 export function CornerFields({ spec, units, onPatch, widthField }: CornerFieldsProps) {
   // One control per TRK-4 attribute; each change redraws the track immediately.
-  // Moving the speed slider returns the length to auto, so the new radius always shows.
+  // Moving the Radius slider returns the length to auto, so the new radius always shows.
   return (
     <>
       <SegmentedControl label="Direction" value={spec.direction} onChange={(direction) => onPatch({ direction })} options={[{ value: 'left', label: 'Left' }, { value: 'right', label: 'Right' }]} />
       <SegmentedControl label="Apex" value={spec.apexType} onChange={(apexType) => onPatch({ apexType })} options={[{ value: 'single', label: 'Single' }, { value: 'multi', label: 'Double' }]} />
       <SliderControl label="Degrees" value={spec.turnDeg} onChange={(turnDeg) => onPatch({ turnDeg })} min={0} max={MAX_TURN_DEG} step={5} unit="°" />
       <SpectrumSlider
-        label="Speed"
+        label="Radius"
         value={spec.tightness}
         onChange={(tightness) => onPatch({ tightness, lengthM: undefined })}
         min={0}
         max={1}
-        startLabel="Fast"
-        endLabel="Hairpin"
-        readout={speedReadout(spec, units)}
+        readout={radiusReadout(spec, units)}
       />
       <SpectrumSlider
-        label="Radius"
+        label="Radius Change"
         value={spec.radiusChange}
         onChange={(radiusChange) => onPatch({ radiusChange })}
         min={-1}

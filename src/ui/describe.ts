@@ -13,19 +13,6 @@ export const KIND_LABELS: Readonly<Record<TrackElementSpec['kind'], string>> = {
 }
 
 /**
- * Plain-words name for a point on the corner speed slider (TRK-4).
- *
- * @param tightness - 0 fast to 1 hairpin.
- * @returns For example "Fast", "Medium" or "Hairpin".
- */
-export function speedLabel(tightness: number): string {
-  // Five even bands across the slider.
-  const names = ['Fast', 'Medium-fast', 'Medium', 'Tight', 'Hairpin'] as const
-  const band = Math.min(names.length - 1, Math.max(0, Math.floor(tightness * names.length)))
-  return names[band]!
-}
-
-/**
  * Plain-words name for a point on a -1 to 1 change slider (TRK-4).
  *
  * @param change - -1 to 1; 0 is the middle.
