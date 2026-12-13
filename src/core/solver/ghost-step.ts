@@ -1,8 +1,8 @@
 /**
  * The ghost car (INP-4): a point mass that follows the driver's pedals and steers to follow
- * the planned line. Cornering, braking and throttle share one friction circle, and holding the
- * line comes first: when the tyres cannot give the turn the line needs, the car turns as much
- * as they allow and runs wide, off the line and perhaps off the track onto lower grip.
+ * the planned line. Cornering, braking and throttle share one friction circle. Braking and turning
+ * share it in proportion; the throttle gets what turning leaves. When the tyres cannot give the turn
+ * the line needs, the car runs wide, off the line and perhaps off the track onto lower grip.
  *
  * The car's place is kept relative to the planned line: its sideways offset n (positive left)
  * and its heading relative to the line ψ. Per step Δs along the line, with line curvature κ:
@@ -25,10 +25,17 @@ const STEER_DAMPING = 2 * Math.sqrt(STEER_GAIN)
 export const OFF_TRACK_GRIP = 0.5
 /** How far past the track edge the car can go before the barrier stops it running wider, metres. */
 export const RUNOFF_M = 2.5
-/** Speed scrubbed per metre while sliding along the barrier, m/s per metre. */
-const BARRIER_SCRUB = 1.5
+/** Share of its speed the car loses per metre while sliding along the barrier: hard at speed, gentle at a crawl. */
+const BARRIER_SCRUB = 0.1
 /** Slowest the car ever goes, m/s, so time stays finite. */
 const MIN_SPEED = 1
+/**
+ * Below this speed the driver lets go of the brake and is back on full throttle (Matt, Dec 13):
+ * after braking to a crawl or sliding into the barrier, nobody holds the brake at a standstill or
+ * sits still waiting for the next throttle marker. Without it the car crawled at {@link MIN_SPEED}
+ * and moving a brake end 3 m could cost 27 s. m/s.
+ */
+export const RECOVER_SPEED = 5
 
 /** The ghost car at one sample. */
 export interface GhostState {
@@ -114,6 +121,26 @@ function gripState(env: GhostEnv, i: number, at: { v: number; kc: number; off: b
 }
 
 /**
+ * Shares the tyres between turning and braking (Matt, Dec 13). When the two together ask for more
+ * than the friction circle holds, both are scaled back along the asked-for direction, as a tyre does:
+ * the car runs a little wide and still slows. Giving turning all of it instead left nothing for the
+ * brake at the limit, so a car that arrived a fraction too fast could not slow at all, and one a
+ * fraction slower braked to a crawl: a 1 m change to a brake marker could cost seconds.
+ *
+ * @param lateral - Sideways grip the line asks for, m/s², signed.
+ * @param brake - Braking asked for, m/s².
+ * @param most - The friction circle's radius, m/s².
+ * @returns The sideways and braking grip the car gets, m/s².
+ */
+function shareGrip(lateral: number, brake: number, most: number): { lateral: number; brake: number } {
+  // Inside the circle both are met; outside, both shrink by the same factor.
+  const asked = Math.hypot(lateral, brake)
+  if (asked <= most || asked === 0) return { lateral, brake }
+  const f = most / asked
+  return { lateral: lateral * f, brake: brake * f }
+}
+
+/**
  * Turn and push for one step: the curvature the car manages and its longitudinal acceleration.
  *
  * @param env - The ghost's world.
@@ -128,21 +155,25 @@ function controls(env: GhostEnv, i: number, s: GhostState, off: boolean): { kc: 
   const k = g.curvature[i]!
   const scale = Math.max(0.2, 1 - k * s.n)
   const wanted = (k * Math.cos(s.psi)) / scale - STEER_GAIN * s.n - STEER_DAMPING * s.psi
-  // Step 2: turning comes first, up to the sideways grip the tyres have (banking helps or hurts).
+  // Step 2: a car slowed to a crawl is off the brake and on full throttle.
+  const crawling = s.v < RECOVER_SPEED
+  const pressure = crawling ? 0 : env.pedals.brake[i]!
+  const throttle = crawling ? 1 : env.pedals.throttle[i]!
+  // Step 3: turning and braking share the friction circle; with the brake off, turning comes first (banking helps or hurts).
   const bank = g.crossSlope[i]!
   const v2c = s.v * s.v * Math.cos(bank)
-  const most = env.grip.lateralLimit(gripState(env, i, { v: s.v, kc: wanted, off }))
+  const here = gripState(env, i, { v: s.v, kc: wanted, off })
+  const most = env.grip.lateralLimit(here)
   const lean = GRAVITY * Math.sin(bank)
-  const kc = Math.max((lean - most) / v2c, Math.min((lean + most) / v2c, wanted))
-  // Step 3: brake and throttle get the grip left over; 100% brake is the straight-line limit.
+  const asked = pressure > 0 ? pressure * env.grip.brakeLimit({ ...here, lateralAccel: 0 }) : 0
+  const shared = shareGrip(v2c * wanted - lean, asked, most)
+  const kc = Math.max((lean - most) / v2c, Math.min((lean + most) / v2c, (shared.lateral + lean) / v2c))
+  // Step 4: the throttle gets what turning leaves.
   const left = gripState(env, i, { v: s.v, kc, off })
-  // A pedal that is off needs no grip worked out, which keeps the step cheap.
-  const pressure = env.pedals.brake[i]!
-  const throttle = env.pedals.throttle[i]!
-  const brake = pressure > 0 ? Math.min(pressure * env.grip.brakeLimit({ ...left, lateralAccel: 0 }), env.grip.brakeLimit(left)) : 0
+  const brake = shared.brake
   const drive = throttle > 0 ? throttle * Math.min(tractionAccel(env.car, env.grip.driveLimit(left)), powerAccel(env.car, s.v)) : 0
   const resist = dragAccel(env.car, s.v) + GRAVITY * Math.sin(g.slope[i]!)
-  // Step 4: over the driver's limit, off the throttle and onto the brake as hard as it takes.
+  // Step 5: over the driver's limit, off the throttle and onto the brake as hard as it takes.
   const cap = env.cap?.[i + 1] ?? Infinity
   if (s.v <= cap) return { kc, a: drive - brake - resist }
   const need = (s.v * s.v - cap * cap) / (2 * g.stepM) - resist
@@ -177,7 +208,7 @@ export function step(env: GhostEnv, i: number, s: GhostState, trace?: GhostTrace
   if (Math.abs(across) > edge) {
     n = Math.sign(across) * edge - g.lineOffset[i + 1]!
     psi = 0
-    v = Math.max(MIN_SPEED, v - BARRIER_SCRUB * dl)
+    v = Math.max(MIN_SPEED, v * (1 - BARRIER_SCRUB * dl))
   }
   if (trace) record(trace, i, { s, kc, a, off })
   return { n, psi, v, t }
