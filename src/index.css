@@ -395,21 +395,65 @@ button {
   background: #22d3ee;
 }
 
-/* Remove button beside a tapped added point: a full 44 px target. */
-.line-point-remove {
+/* The selected point gets a white ring, so it is clear which point the sliders move. */
+.line-handle-selected span {
+  box-shadow: 0 0 0 4px #fff;
+  transform: scale(1.25);
+}
+
+/* Selected point's card (LINE-3): along the bottom of the map, above undo and redo. */
+.point-editor {
   position: absolute;
-  z-index: 3;
-  width: var(--tap);
-  height: var(--tap);
+  z-index: 4;
+  left: 0.75rem;
+  right: 0.75rem;
+  bottom: calc(0.9rem + var(--tap) + 0.5rem);
+  max-width: 420px;
+  padding: 0.2rem 0.5rem 0 0.9rem;
+  border: 1px solid var(--line-soft);
+  border-radius: var(--radius);
+  background: rgb(22 33 58 / 0.96);
+  box-shadow: 0 12px 30px rgb(0 0 0 / 0.45);
+}
+
+.point-editor .control {
+  margin-bottom: 0.35rem;
+}
+
+.point-editor .control-label {
+  margin-bottom: 0;
+}
+
+.point-editor-head {
+  display: flex;
+  align-items: center;
+  gap: 0.25rem;
+}
+
+.point-editor-title {
+  flex: 1;
+  font-size: 0.85rem;
+  font-weight: 600;
+}
+
+.point-editor-remove,
+.point-editor-close {
+  min-width: var(--tap);
+  min-height: var(--tap);
   border: none;
-  border-radius: 50%;
-  background: #dc2626;
-  color: #fff;
-  font-size: 1.5rem;
-  line-height: 1;
-  transform: translate(-50%, -50%);
-  box-shadow: 0 2px 8px rgb(0 0 0 / 0.4);
+  background: transparent;
+  color: var(--muted);
+  font: inherit;
   cursor: pointer;
+}
+
+.point-editor-remove {
+  color: #f87171;
+  font-size: 0.85rem;
+}
+
+.point-editor-close {
+  font-size: 1.4rem;
 }
 
 .fit-button {
