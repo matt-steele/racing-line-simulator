@@ -52,6 +52,12 @@ export interface GhostEnv {
   readonly grip: GripModel
   /** The driver's pedals at each sample. */
   readonly pedals: PedalLevels
+  /**
+   * The most speed the driver allows at each sample, m/s: where the driver's own ribbons are
+   * untouched they brake as much as it takes to keep to it (Matt, Dec 13). Absent, or Infinity
+   * at a sample, means the ribbons are followed exactly.
+   */
+  readonly cap?: Float64Array
 }
 
 /** Per-sample channels a full run records. */
@@ -135,8 +141,12 @@ function controls(env: GhostEnv, i: number, s: GhostState, off: boolean): { kc: 
   const throttle = env.pedals.throttle[i]!
   const brake = pressure > 0 ? Math.min(pressure * env.grip.brakeLimit({ ...left, lateralAccel: 0 }), env.grip.brakeLimit(left)) : 0
   const drive = throttle > 0 ? throttle * Math.min(env.grip.driveLimit(left), powerAccel(env.car, s.v)) : 0
-  const a = drive - brake - dragAccel(env.car, s.v) - GRAVITY * Math.sin(g.slope[i]!)
-  return { kc, a }
+  const resist = dragAccel(env.car, s.v) + GRAVITY * Math.sin(g.slope[i]!)
+  // Step 4: over the driver's limit, off the throttle and onto the brake as hard as it takes.
+  const cap = env.cap?.[i + 1] ?? Infinity
+  if (s.v <= cap) return { kc, a: drive - brake - resist }
+  const need = (s.v * s.v - cap * cap) / (2 * g.stepM) - resist
+  return { kc, a: -Math.min(Math.max(brake, need), env.grip.brakeLimit(left)) - resist }
 }
 
 /**

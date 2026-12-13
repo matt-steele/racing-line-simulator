@@ -86,11 +86,12 @@ function samplesOf(env: GhostEnv, trace: GhostTrace): SolverSample[] {
  * @param setup - The prepared line and car.
  * @param plan - The driver's ribbons.
  * @param startSpeed - Speed at the start of the line, m/s (the planned run's, for a flying start).
+ * @param cap - The most speed the driver allows at each sample, where untouched ribbons adapt (see {@link driverCap}); none when absent.
  * @returns The ghost run.
  */
-export function ghostRun(setup: GhostSetup, plan: InputPlan, startSpeed: number): GhostRun {
+export function ghostRun(setup: GhostSetup, plan: InputPlan, startSpeed: number, cap?: Float64Array): GhostRun {
   // Step 1: step through every sample, recording as it goes.
-  const env = ghostEnv(setup, plan)
+  const env = { ...ghostEnv(setup, plan), cap }
   const count = setup.track.s.length
   const trace = emptyTrace(count)
   let s = { n: 0, psi: 0, v: startSpeed, t: 0 }
@@ -110,10 +111,11 @@ export function ghostRun(setup: GhostSetup, plan: InputPlan, startSpeed: number)
  * @param setup - The prepared line and car.
  * @param plan - The driver's ribbons.
  * @param startSpeed - Speed at the start of the line, m/s.
+ * @param cap - The most speed the driver allows at each sample; none when absent.
  * @returns The time to the end of the line, seconds.
  */
-export function ghostTime(setup: GhostSetup, plan: InputPlan, startSpeed: number): number {
+export function ghostTime(setup: GhostSetup, plan: InputPlan, startSpeed: number, cap?: Float64Array): number {
   // One drive over the whole line, keeping only where the car ends up.
   const to = setup.track.s.length - 1
-  return drive(ghostEnv(setup, plan), { from: 0, to }, { n: 0, psi: 0, v: startSpeed, t: 0 }).end.t
+  return drive({ ...ghostEnv(setup, plan), cap }, { from: 0, to }, { n: 0, psi: 0, v: startSpeed, t: 0 }).end.t
 }

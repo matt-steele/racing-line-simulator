@@ -7,7 +7,7 @@
 import { useDeferredValue, useMemo } from 'react'
 import { arcIntegratorGeometry, type TrackGeometry } from '@core/geometry'
 import { widestArcLine, type RacingLine } from '@core/line'
-import { applyInputEdits, defaultInputs, ghostRun, ghostTime, prepareGhost, quasiSteadySolver, withAddedRibbons, type GhostRun, type InputPlan, type SolverResult } from '@core/solver'
+import { applyInputEdits, defaultInputs, driverCap, ghostRun, ghostTime, prepareGhost, quasiSteadySolver, withAddedRibbons, type GhostRun, type InputPlan, type SolverResult } from '@core/solver'
 import { getVehiclePreset } from '@core/vehicle'
 import { useScenarioStore } from './scenario-store'
 
@@ -119,13 +119,14 @@ export function useDriverRun(geometry: TrackGeometry, line: RacingLine, inPlay: 
     if (!defaultPlan) return null
     const setup = prepareGhost(line, geometry, getVehiclePreset('kart'))
     const startSpeed = fastest.samples[0]?.speed ?? 0
-    return { setup, defaultPlan, startSpeed, optimalTimeS: ghostTime(setup, defaultPlan, startSpeed) }
+    // The optimal time drives every ribbon the way untouched ribbons are driven.
+    return { setup, defaultPlan, startSpeed, optimalTimeS: ghostTime(setup, defaultPlan, startSpeed, driverCap(setup, defaultPlan, {}, fastest)) }
   }, [geometry, line, fastest, defaultPlan])
   // Step 3: per change of inputs: the ghost with the user's ribbons.
   return useMemo(() => {
     if (!base) return { fastest, inputs: null }
     const plan = applyInputEdits(base.defaultPlan, edits)
-    const ghost = ghostRun(base.setup, plan, base.startSpeed)
+    const ghost = ghostRun(base.setup, plan, base.startSpeed, driverCap(base.setup, base.defaultPlan, edits, fastest))
     return { fastest, inputs: { ghost, gapS: ghost.totalTimeS - base.optimalTimeS, plan, basePlan: withAddedRibbons(base.defaultPlan, edits), edited } }
   }, [base, edits, edited, fastest])
 }
