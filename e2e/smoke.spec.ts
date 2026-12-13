@@ -58,11 +58,12 @@ test('adds, retypes and deletes elements on the map, keeping at least two (TRK-1
   await expect(page.getByTestId('handle-c2-apex-0')).toBeAttached()
   // Change its type to a straight and back: the chicane's settings return.
   const editor = page.getByRole('region', { name: 'Edit element 4' })
-  await editor.getByRole('radio', { name: 'Tight' }).click()
+  const restriction = editor.getByRole('slider', { name: /Restriction/ })
+  await restriction.fill('1')
   await editor.getByRole('radio', { name: 'Straight' }).click()
   await expect(page.getByTestId('handle-c2-apex-0')).toHaveCount(0)
   await editor.getByRole('radio', { name: 'Chicane' }).click()
-  await expect(editor.getByRole('radio', { name: 'Tight' })).toHaveAttribute('aria-checked', 'true')
+  await expect(restriction).toHaveAttribute('aria-valuetext', 'Tight')
   // Delete with the red X beside the selection until two are left; then the X is hidden.
   await page.getByRole('button', { name: 'Delete element 4' }).click()
   await expect(page.getByRole('button', { name: /Delete element/ })).toHaveCount(0)

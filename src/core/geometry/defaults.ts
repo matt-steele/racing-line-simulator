@@ -35,7 +35,7 @@ const RADIUS_ANCHORS: readonly [RadiusRule, RadiusRule, RadiusRule] = [
 export const DEFAULT_TIGHTNESS = 0.5
 
 /**
- * Layout of each chicane restriction (TRK-5), in track widths.
+ * Chicane layouts at the open, medium and tight points of the restriction slider (TRK-5), in track widths.
  *
  * Restriction is driven by the sideways offset between the entry and exit
  * sections. Open: the sections overlap, so the line runs almost straight with a
@@ -43,10 +43,40 @@ export const DEFAULT_TIGHTNESS = 0.5
  * apart, joined by a short sideways link, so the line swings all the way across.
  * Offset = 2 × radius × (1 − cos turn) + link × sin turn.
  */
-const CHICANE_RULES: Readonly<Record<ChicaneRestriction, { turnDeg: number; radiusWidths: number; linkWidths: number }>> = {
-  open: { turnDeg: 25, radiusWidths: 4.5, linkWidths: 0 },
-  medium: { turnDeg: 45, radiusWidths: 2.4, linkWidths: 0 },
-  tight: { turnDeg: 65, radiusWidths: 1.5, linkWidths: 0.63 },
+const CHICANE_ANCHORS: readonly [ChicaneRule, ChicaneRule, ChicaneRule] = [
+  { turnDeg: 25, radiusWidths: 4.5, linkWidths: 0 },
+  { turnDeg: 45, radiusWidths: 2.4, linkWidths: 0 },
+  { turnDeg: 65, radiusWidths: 1.5, linkWidths: 0.63 },
+]
+
+/** One chicane layout in track widths: each corner's turn and radius, and the sideways link between them. */
+interface ChicaneRule {
+  /** Turn of each corner, degrees. */
+  readonly turnDeg: number
+  /** Radius of each corner, in track widths. */
+  readonly radiusWidths: number
+  /** Straight link between the corners, in track widths. */
+  readonly linkWidths: number
+}
+
+/** Named points on the restriction slider (TRK-5). */
+export const CHICANE_RESTRICTION = { open: 0, medium: 0.5, tight: 1 } as const
+
+/**
+ * The layout at any point on the restriction slider, blended linearly between the
+ * open, medium and tight layouts so the chicane changes smoothly (TRK-5).
+ *
+ * @param restriction - 0 open to 1 tight; anything that is not a number counts as medium.
+ * @returns The blended layout.
+ */
+function chicaneRule(restriction: ChicaneRestriction): ChicaneRule {
+  // Step 1: clamp, then pick the two anchors either side and how far between them.
+  const t = Number.isFinite(restriction) ? Math.min(1, Math.max(0, restriction)) : CHICANE_RESTRICTION.medium
+  const [open, medium, tight] = CHICANE_ANCHORS
+  const [from, to, f] = t <= 0.5 ? [open, medium, t / 0.5] : [medium, tight, (t - 0.5) / 0.5]
+  // Step 2: blend every field.
+  const mix = (a: number, b: number) => a + (b - a) * f
+  return { turnDeg: mix(from.turnDeg, to.turnDeg), radiusWidths: mix(from.radiusWidths, to.radiusWidths), linkWidths: mix(from.linkWidths, to.linkWidths) }
 }
 
 /** A straight is this many track widths long by default. */
@@ -92,7 +122,7 @@ export interface ChicaneLayout {
  */
 export function chicaneLayout(restriction: ChicaneRestriction): ChicaneLayout {
   // Arc length is radius × angle; the link is a plain length. Both scale with width, so the fraction does not.
-  const rule = CHICANE_RULES[restriction]
+  const rule = chicaneRule(restriction)
   const lobeTurn = degToRad(rule.turnDeg)
   const arc = rule.radiusWidths * lobeTurn
   return { lobeTurn, lobeFraction: arc / (2 * arc + rule.linkWidths) }
@@ -106,7 +136,7 @@ export function chicaneLayout(restriction: ChicaneRestriction): ChicaneLayout {
  */
 function defaultChicaneLength(spec: ChicaneSpec): Meters {
   // Each arc is radius × angle, plus the sideways link, all in track widths.
-  const rule = CHICANE_RULES[spec.restriction]
+  const rule = chicaneRule(spec.restriction)
   return (2 * rule.radiusWidths * degToRad(rule.turnDeg) + rule.linkWidths) * spec.widthM
 }
 

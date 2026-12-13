@@ -50,7 +50,7 @@ describe('kerbs (VIZ-6)', () => {
   })
 
   it('a chicane gets kerbs on both sides, where the line touches each edge', () => {
-    const { kerbs } = kerbsFor({ elements: [straight('a', { lengthM: 40 }), chicane('b', { restriction: 'tight' }), straight('c', { lengthM: 40 })] })
+    const { kerbs } = kerbsFor({ elements: [straight('a', { lengthM: 40 }), chicane('b', { restriction: 1 }), straight('c', { lengthM: 40 })] })
     expect(new Set(kerbs.map((k) => k.side))).toEqual(new Set([1, -1]))
   })
 })

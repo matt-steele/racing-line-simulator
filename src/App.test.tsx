@@ -112,6 +112,15 @@ describe('App', () => {
     expect(screen.getByText('Restriction')).toBeInTheDocument()
   })
 
+  it('sets chicane restriction with a slider from open to tight, starting at medium (TRK-5)', () => {
+    act(() => useScenarioStore.getState().addElement('chicane'))
+    render(<App />)
+    const slider = screen.getAllByRole('slider').find((el) => el.closest('.control')?.textContent?.startsWith('Restriction'))!
+    expect(slider).toHaveAttribute('aria-valuetext', 'Medium')
+    fireEvent.change(slider, { target: { value: '1' } })
+    expect(useScenarioStore.getState().track.elements.at(-1)).toMatchObject({ kind: 'chicane', restriction: 1 })
+  })
+
   it('shows a hint when nothing is selected', () => {
     useScenarioStore.setState({ selectedId: null })
     render(<App />)

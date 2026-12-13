@@ -62,14 +62,14 @@ describe('scenario store', () => {
     const dialled = state().track.elements[1]!
     state().changeKind('e2', 'chicane')
     const chicane = state().track.elements[1]!
-    expect(chicane).toMatchObject({ id: 'e2', kind: 'chicane', restriction: 'medium', widthM: dialled.widthM })
+    expect(chicane).toMatchObject({ id: 'e2', kind: 'chicane', restriction: 0.5, widthM: dialled.widthM })
     // Tune the chicane, go back to a corner: the corner settings return.
-    state().updateElement('e2', { restriction: 'tight' })
+    state().updateElement('e2', { restriction: 1 })
     state().changeKind('e2', 'corner')
     expect(state().track.elements[1]).toEqual(dialled)
     // And the chicane settings are remembered too.
     state().changeKind('e2', 'chicane')
-    expect(state().track.elements[1]).toMatchObject({ kind: 'chicane', restriction: 'tight' })
+    expect(state().track.elements[1]).toMatchObject({ kind: 'chicane', restriction: 1 })
     expect(state().track.elements.map((e) => e.id)).toEqual(['e1', 'e2', 'e3'])
   })
 
