@@ -104,10 +104,12 @@ describe('App', () => {
     expect(screen.getByRole('button', { name: 'Track settings' })).toBeInTheDocument()
   })
 
-  it('moves the selected element from the attributes pane (TRK-1)', () => {
+  it('changes the selected element\'s type from the attributes pane, with no move buttons (TRK-1)', () => {
     render(<App />)
-    fireEvent.click(screen.getByRole('button', { name: /Move earlier/ }))
-    expect(useScenarioStore.getState().track.elements.map((e) => e.kind)).toEqual(['corner', 'straight', 'straight'])
+    expect(screen.queryByRole('button', { name: /Move earlier|Move later/ })).not.toBeInTheDocument()
+    fireEvent.click(screen.getByRole('radio', { name: 'Chicane' }))
+    expect(useScenarioStore.getState().track.elements.map((e) => e.kind)).toEqual(['straight', 'chicane', 'straight'])
+    expect(screen.getByText('Restriction')).toBeInTheDocument()
   })
 
   it('shows a hint when nothing is selected', () => {
