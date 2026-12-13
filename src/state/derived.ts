@@ -7,7 +7,7 @@
 import { useMemo } from 'react'
 import { arcIntegratorGeometry, type TrackGeometry } from '@core/geometry'
 import { widestArcLine, type RacingLine } from '@core/line'
-import { applyPlanEdits, fastestPlan, quasiSteadySolver, type DriverPlan, type SolverResult } from '@core/solver'
+import { applyInputEdits, defaultInputs, ghostRun, ghostTime, prepareGhost, quasiSteadySolver, type GhostRun, type InputPlan, type SolverResult } from '@core/solver'
 import { getVehiclePreset } from '@core/vehicle'
 import { useScenarioStore } from './scenario-store'
 
@@ -72,34 +72,55 @@ export function useSolvedRun(geometry: TrackGeometry, line: RacingLine): SolverR
   return useMemo(() => quasiSteadySolver.compute({ line, track: geometry, vehicle: getVehiclePreset('kart'), boundary: 'flyingStartFreeFinish' }), [geometry, line])
 }
 
-/** The run the driver gets, with the plan behind it. */
+/** The ghost and the ribbons it drives, worked out only while the inputs are in play. */
+export interface InputRun {
+  /** Where the user's brake and throttle ribbons actually take the car (INP-4). */
+  readonly ghost: GhostRun
+  /** Seconds the user's ribbons lose against the optimal default ribbons, both driven by the ghost (INP-4). */
+  readonly gapS: number
+  /** The ribbons driven: the defaults with the user's changes applied (INP-1, INP-2). */
+  readonly plan: InputPlan
+  /** The optimal default ribbons, from which the user's changes are measured (INP-5). */
+  readonly defaultPlan: InputPlan
+  /** True when the user has changed any ribbon. */
+  readonly edited: boolean
+}
+
+/** The runs the map shows: the planned line's fastest run, and the ghost driving the user's inputs. */
 export interface DriverRun {
-  /** The run along the line following the driver's plan; the fastest run while no marker has moved. */
-  readonly run: SolverResult
-  /** The plan driven: the fastest run's markers with the driver's moves applied (INP-1 to INP-3). */
-  readonly plan: DriverPlan
-  /** The fastest run's own markers, from which the driver's moves are measured. */
-  readonly defaultPlan: DriverPlan
+  /** The fastest run along the planned line, assuming optimal inputs (SIM-1). */
+  readonly fastest: SolverResult
+  /** The ghost and the ribbons; null while the inputs are not in play, which keeps line drags quick. */
+  readonly inputs: InputRun | null
 }
 
 /**
- * The run following the driver's pedal markers (INP-1 to INP-4). Until a marker moves, it is
- * simply the fastest run, so the time matches it exactly.
+ * The fastest run and, while the inputs are in play, the default ribbons and the ghost. The
+ * defaults are rebuilt only when the line changes; while only the inputs change, only the ghost reruns.
  *
  * @param geometry - Geometry from {@link useTrackGeometry}.
  * @param line - Line from {@link useRacingLine}.
- * @returns The run and the plan driven.
+ * @param inPlay - True when the Inputs tool is open; the ghost also runs whenever a ribbon has been changed.
+ * @returns The runs and the ribbons.
  */
-export function useDriverRun(geometry: TrackGeometry, line: RacingLine): DriverRun {
-  // Step 1: the fastest run gives the default markers.
+export function useDriverRun(geometry: TrackGeometry, line: RacingLine, inPlay: boolean): DriverRun {
+  // Step 1: per line, and only when needed: the ghost setup, the default ribbons and their ghost's time.
   const fastest = useSolvedRun(geometry, line)
-  const edits = useScenarioStore((s) => s.planEdits)
-  // Step 2: with moved markers, drive the edited plan; overcooks come back as events.
+  const edits = useScenarioStore((s) => s.inputEdits)
+  const edited = Object.keys(edits).length > 0
+  const needed = inPlay || edited
+  const base = useMemo(() => {
+    if (!needed) return null
+    const setup = prepareGhost(line, geometry, getVehiclePreset('kart'))
+    const defaultPlan = defaultInputs(setup, fastest)
+    const startSpeed = fastest.samples[0]?.speed ?? 0
+    return { setup, defaultPlan, startSpeed, optimalTimeS: ghostTime(setup, defaultPlan, startSpeed) }
+  }, [geometry, line, fastest, needed])
+  // Step 2: per change of inputs: the ghost with the user's ribbons.
   return useMemo(() => {
-    const defaultPlan = fastestPlan(fastest)
-    const plan = applyPlanEdits(defaultPlan, edits)
-    if (Object.keys(edits).length === 0) return { run: fastest, plan, defaultPlan }
-    const run = quasiSteadySolver.compute({ line, track: geometry, vehicle: getVehiclePreset('kart'), boundary: 'flyingStartFreeFinish', plan })
-    return { run, plan, defaultPlan }
-  }, [fastest, edits, line, geometry])
+    if (!base) return { fastest, inputs: null }
+    const plan = applyInputEdits(base.defaultPlan, edits)
+    const ghost = ghostRun(base.setup, plan, base.startSpeed)
+    return { fastest, inputs: { ghost, gapS: ghost.totalTimeS - base.optimalTimeS, plan, defaultPlan: base.defaultPlan, edited } }
+  }, [base, edits, edited, fastest])
 }

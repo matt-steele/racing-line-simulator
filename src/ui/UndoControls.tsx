@@ -24,8 +24,8 @@ function shortcutOf(e: KeyboardEvent): 'undo' | 'redo' | null {
   return key === 'y' ? 'redo' : null
 }
 
-/** What the reset button puts back: the line's points, or the pedal markers. */
-export type ResetTarget = 'line' | 'pedals'
+/** What the reset button puts back: the line's points, or the input ribbons. */
+export type ResetTarget = 'line' | 'inputs'
 
 /**
  * The reset button's state for a target: whether there is anything to reset, the action and its name.
@@ -34,12 +34,12 @@ export type ResetTarget = 'line' | 'pedals'
  * @returns Whether it is edited, the reset action and the button's label.
  */
 function useReset(target: ResetTarget) {
-  // The line counts moved and added points; the pedals count moved markers.
+  // The line counts moved and added points; the inputs count edited ribbons.
   const lineEdited = useScenarioStore(isEdited)
-  const pedalsEdited = useScenarioStore((s) => Object.keys(s.planEdits).length > 0)
+  const inputsEdited = useScenarioStore((s) => Object.keys(s.inputEdits).length > 0)
   const resetLine = useScenarioStore((s) => s.resetLine)
-  const resetPedals = useScenarioStore((s) => s.resetPedals)
-  return target === 'line' ? { edited: lineEdited, reset: resetLine, label: 'Reset line' } : { edited: pedalsEdited, reset: resetPedals, label: 'Reset pedals' }
+  const resetInputs = useScenarioStore((s) => s.resetInputs)
+  return target === 'line' ? { edited: lineEdited, reset: resetLine, label: 'Reset line' } : { edited: inputsEdited, reset: resetInputs, label: 'Reset inputs' }
 }
 
 /**

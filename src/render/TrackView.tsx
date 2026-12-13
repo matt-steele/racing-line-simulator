@@ -7,9 +7,10 @@
 import { useMemo, useRef, type PointerEvent as ReactPointerEvent, type ReactNode } from 'react'
 import type { TrackGeometry } from '@core/geometry'
 import type { RacingLine } from '@core/line'
-import type { SolverResult } from '@core/solver'
+import type { SolverResult, SolverSample } from '@core/solver'
 import type { Projection } from './contract'
 import { DirectionLayer } from './DirectionLayer'
+import { GhostLineLayer } from './GhostLineLayer'
 import { elementAtPoint } from './hit-test'
 import { KerbLayer } from './KerbLayer'
 import { RacingLineLayer } from './RacingLineLayer'
@@ -31,6 +32,8 @@ export interface TrackViewProps {
   readonly kerbLine?: RacingLine
   /** The solved run along the line; when given, the line is coloured by speed (VIZ-5). */
   readonly run?: SolverResult
+  /** The ghost's positions, drawn as a dashed line where the driver's inputs take the car off the line (INP-4). */
+  readonly ghost?: readonly SolverSample[]
   /** False hides the line's handle dots, when draggable handles are drawn in the overlay (LINE-3). Defaults to true. */
   readonly showHandles?: boolean
   /** Index of the selected element, or -1. */
@@ -88,6 +91,7 @@ function useTapDetection(base: ReturnType<typeof usePanZoom>['handlers'], onTap:
  * @param props.line - The racing line to draw.
  * @param props.kerbLine - The line kerbs are placed from.
  * @param props.run - The solved run, for speed colours.
+ * @param props.ghost - The ghost's positions, drawn dashed where they leave the line.
  * @param props.selectedIndex - Index of the selected element, or -1.
  * @param props.units - Display units for the scale bar.
  * @param props.onSelect - Called when the user taps an element or empty space.
@@ -96,7 +100,7 @@ function useTapDetection(base: ReturnType<typeof usePanZoom>['handlers'], onTap:
  * @param props.showHandles - False hides the line's handle dots.
  * @returns The interactive SVG view with its fit button, scale bar and any overlay.
  */
-export function TrackView({ geometry, line, kerbLine, run, selectedIndex, units, onSelect, onTap, overlay, showHandles = true }: TrackViewProps) {
+export function TrackView({ geometry, line, kerbLine, run, ghost, selectedIndex, units, onSelect, onTap, overlay, showHandles = true }: TrackViewProps) {
   // Step 1: pan and zoom, fitted to the track until the user takes over.
   const svgRef = useRef<SVGSVGElement>(null)
   const { view, fit, pin, handlers, outerHandlers } = usePanZoom(svgRef, geometry.bounds)
@@ -117,6 +121,7 @@ export function TrackView({ geometry, line, kerbLine, run, selectedIndex, units,
           <KerbLayer data={{ geometry, line: kerbLine ?? line }} pxPerMeter={px} />
           <SelectionLayer data={{ geometry, selectedIndex }} pxPerMeter={px} />
           <RacingLineLayer data={{ geometry, line, run, showHandles }} pxPerMeter={px} />
+          {ghost && <GhostLineLayer data={ghost} pxPerMeter={px} />}
         </g>
       </svg>
       <button type="button" className="fit-button" onClick={fit} aria-label="Fit track to screen">

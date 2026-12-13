@@ -16,7 +16,7 @@ describe('save format (TRK-9)', () => {
     const file = encodeScenario({ track: SAMPLE.track, lineEdits: {}, addedPoints: [] })
     expect(file).not.toHaveProperty('lineEdits')
     expect(file).not.toHaveProperty('addedPoints')
-    expect(file).not.toHaveProperty('planEdits')
+    expect(file).not.toHaveProperty('inputEdits')
   })
 
   it('drops damaged added points', () => {
@@ -24,9 +24,11 @@ describe('save format (TRK-9)', () => {
     expect(decodeScenario(file)?.addedPoints).toEqual([{ id: 'u2', trackS: 3, offsetM: 0 }])
   })
 
-  it('drops damaged pedal marker moves', () => {
-    const file = { ...encodeScenario(SAMPLE), planEdits: { b0: { brake: 'x' }, b1: { turnIn: 2 } } }
-    expect(decodeScenario(file)?.planEdits).toEqual({ b1: { turnIn: 2 } })
+  it('drops damaged ribbon changes, and ignores the pedal markers of an older save', () => {
+    const file = { ...encodeScenario(SAMPLE), inputEdits: { b0: { startShiftM: 'x' }, t1: { endPct: 60 } }, planEdits: { b0: { brake: 2 } } }
+    const data = decodeScenario(file)
+    expect(data?.inputEdits).toEqual({ t1: { endPct: 60 } })
+    expect(data).not.toHaveProperty('planEdits')
   })
 
   it('still opens a save written by version 1', () => {

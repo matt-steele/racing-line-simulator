@@ -35,55 +35,36 @@ export interface SolverInput {
   readonly vehicle: VehicleParams
   /** How the run starts and finishes (SIM-8). */
   readonly boundary: BoundaryMode
-  /**
-   * The driver's planned pedal inputs (INP-1 to INP-4). Absent gives the fastest
-   * possible run for the line; present, the car follows the plan, and overcooks
-   * where the plan asks too much.
-   */
-  readonly plan?: DriverPlan
 }
 
+/** Which pedal a ribbon sets (INP-1, INP-2). */
+export type RibbonKind = 'brake' | 'throttle'
+
 /**
- * The planned pedal inputs for one corner, as distances along the line in metres
- * (INP-1 to INP-3). In driving order: brake ≤ trail start ≤ trail end ≤ throttle,
- * and brake ≤ turn-in ≤ throttle.
+ * One brake or throttle ribbon: two points on the line, each with a pedal value from 0 to 100,
+ * and the pedal varying linearly between them (INP-1, INP-2).
  */
-export interface BrakeZone {
-  /** Stable id, for example "c0" for the first corner. */
+export interface InputRibbon {
+  /** Stable id, for example "b0" for the first brake ribbon or "t0" for the first throttle ribbon. */
   readonly id: string
-  /** Where the car starts braking (INP-1). */
-  readonly brakeS: Meters
-  /** Where the car turns in: without trail-brake markers, braking ends here (INP-3). */
-  readonly turnInS: Meters
-  /** Where brake pressure starts to taper while steering builds (INP-3); optional. */
-  readonly trailStartS?: Meters
-  /** Where the taper reaches no brake (INP-3); set together with {@link BrakeZone.trailStartS}. */
-  readonly trailEndS?: Meters
-  /** Where the car goes back to full throttle; never before the brake point (INP-2). */
-  readonly throttleS: Meters
-}
-
-/** The driver's whole pedal plan: one brake zone per corner that needs one, in driving order. */
-export interface DriverPlan {
-  /** Brake zones in driving order. */
-  readonly zones: readonly BrakeZone[]
-}
-
-/**
- * Where the car arrived too fast for the plan (INP-4). Like an experienced driver it
- * abandoned the plan, braked hard and over-slowed to stay on the track, and lost time.
- */
-export interface OvercookEvent {
-  /** Id of the brake zone it happened in, or null when it happened outside every zone. */
-  readonly zoneId: string | null
-  /** Distance along the line where the car first had more speed than it could shed in time, metres. */
+  /** Which pedal it sets. */
+  readonly kind: RibbonKind
+  /** Where it starts, metres along the line. */
   readonly startS: Meters
-  /** Distance along the line of the slowest point it was trying to make, metres. */
-  readonly cornerS: Meters
-  /** How much faster than it could handle the car was at {@link OvercookEvent.startS}, m/s. */
-  readonly excessSpeed: MetersPerSecond
-  /** Time lost against the fastest run over the same stretch, seconds. */
-  readonly timeLostS: Seconds
+  /** Where it ends, metres along the line; never before the start. */
+  readonly endS: Meters
+  /** Pedal value at the start, 0 to 100. */
+  readonly startPct: number
+  /** Pedal value at the end, 0 to 100. */
+  readonly endPct: number
+}
+
+/** The driver's inputs for a run: brake and throttle ribbons, each kind in driving order (INP-1, INP-2). */
+export interface InputPlan {
+  /** Brake ribbons in driving order; none overlaps the next. */
+  readonly brakes: readonly InputRibbon[]
+  /** Throttle ribbons in driving order; none overlaps the next. A throttle ribbon may overlap a brake ribbon. */
+  readonly throttles: readonly InputRibbon[]
 }
 
 /** One solver sample (SIM-2). Every channel the timeline and telemetry need. */
@@ -118,8 +99,16 @@ export interface SolverResult {
   readonly totalTimeS: Seconds
   /** Line length driven, in metres. */
   readonly lengthM: Meters
-  /** Overcooked corners when a plan was given (INP-4); empty or absent otherwise. */
-  readonly events?: readonly OvercookEvent[]
+}
+
+/** The ghost run: where the driver's inputs actually take the car (INP-4). */
+export interface GhostRun extends SolverResult {
+  /** How far the car is from the planned line at each sample, metres; positive is left. */
+  readonly deviationM: Float64Array
+  /** Largest distance from the planned line over the run, metres. */
+  readonly maxDeviationM: Meters
+  /** Whether the car is off the track at each sample (1) or on it (0). */
+  readonly offTrack: Uint8Array
 }
 
 /** A solver implementation: line and car in, speed trace out. */

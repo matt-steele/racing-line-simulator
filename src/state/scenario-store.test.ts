@@ -205,21 +205,21 @@ describe('line handles (LINE-3, LINE-5)', () => {
   })
 })
 
-describe('pedal markers (INP-1 to INP-3, LINE-5)', () => {
-  it('stores a marker move, merges one drag into one undo step, and resets the pedals', () => {
-    state().movePedal('b0', 'brake', 2)
-    state().movePedal('b0', 'brake', 5)
-    state().movePedal('b0', 'throttle', -1)
-    expect(state().planEdits).toEqual({ b0: { brake: 5, throttle: -1 } })
+describe('input ribbons (INP-1, INP-2, LINE-5)', () => {
+  it('stores ribbon changes, merges one slider drag into one undo step, and resets the inputs', () => {
+    state().editRibbon('b0', { startShiftM: 2 })
+    state().editRibbon('b0', { startShiftM: 5 })
+    state().editRibbon('b0', { endPct: 40 })
+    expect(state().inputEdits).toEqual({ b0: { startShiftM: 5, endPct: 40 } })
     expect(state().history.past).toHaveLength(2)
-    state().resetPedals()
-    expect(state().planEdits).toEqual({})
+    state().resetInputs()
+    expect(state().inputEdits).toEqual({})
     state().undo()
-    expect(state().planEdits).toEqual({ b0: { brake: 5, throttle: -1 } })
+    expect(state().inputEdits).toEqual({ b0: { startShiftM: 5, endPct: 40 } })
   })
 
-  it('does not record a reset when no marker has moved', () => {
-    state().resetPedals()
+  it('does not record a reset when no ribbon has changed', () => {
+    state().resetInputs()
     expect(state().history.past).toHaveLength(0)
   })
 })

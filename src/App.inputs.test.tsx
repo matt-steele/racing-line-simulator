@@ -1,0 +1,88 @@
+// The Line / Inputs pill, the brake and throttle ribbons on the map and the ghost line, with
+// editor mode off (PREF-5, INP-1 to INP-5, T-112).
+import { act, fireEvent, render, screen } from '@testing-library/react'
+import { beforeAll, beforeEach, describe, expect, it } from 'vitest'
+import { INITIAL_STATE, INITIAL_UI, useScenarioStore, useUiStore } from '@state'
+import App from './App'
+
+beforeAll(() => {
+  // jsdom has no ResizeObserver; the track view only needs it to exist.
+  globalThis.ResizeObserver ??= class {
+    observe() {}
+    unobserve() {}
+    disconnect() {}
+  } as unknown as typeof ResizeObserver
+})
+
+beforeEach(() => {
+  useScenarioStore.setState(INITIAL_STATE)
+  useUiStore.setState({ ...INITIAL_UI, editorOn: false })
+})
+
+/** The lap time shown in the outcomes strip. */
+const lapTime = () => screen.getByTestId('outcome-time').textContent
+
+describe('input ribbons on the map', () => {
+  it('switches between the line points and the input circles, each labelled with its value', () => {
+    render(<App />)
+    expect(screen.getByRole('button', { name: 'Apex point, corner 1' })).toBeInTheDocument()
+    expect(screen.queryByTestId('ribbon-b0-start')).not.toBeInTheDocument()
+    fireEvent.click(screen.getByRole('radio', { name: 'Inputs' }))
+    expect(screen.queryByRole('button', { name: 'Apex point, corner 1' })).not.toBeInTheDocument()
+    expect(screen.getByRole('button', { name: /^Brake 1 start, \d+ percent$/ })).toHaveTextContent(/^\d+$/)
+    expect(screen.getByRole('button', { name: /^Throttle 1 end, 100 percent$/ })).toHaveTextContent('100')
+    expect(document.querySelectorAll('.ribbon-brake').length).toBeGreaterThan(0)
+    expect(document.querySelectorAll('.ribbon-throttle').length).toBeGreaterThan(0)
+  })
+
+  it('hides the pill and the circles in track editor mode', () => {
+    useUiStore.setState({ tool: 'inputs' })
+    render(<App />)
+    act(() => useUiStore.getState().setEditorOn(true))
+    expect(screen.queryByRole('radiogroup', { name: 'Map tool' })).not.toBeInTheDocument()
+    expect(screen.queryByTestId('ribbon-b0-start')).not.toBeInTheDocument()
+  })
+
+  it('shows no ghost line or time lost with the optimal inputs', () => {
+    useUiStore.setState({ tool: 'inputs' })
+    render(<App />)
+    expect(screen.queryByTestId('ghost-line')).not.toBeInTheDocument()
+    expect(screen.queryByTestId('outcome-gap')).not.toBeInTheDocument()
+  })
+
+  it('a brake well past its spot draws the ghost off the line and costs time; reset puts it back', () => {
+    useUiStore.setState({ tool: 'inputs' })
+    render(<App />)
+    const optimal = lapTime()
+    act(() => useScenarioStore.getState().editRibbon('b0', { startShiftM: 12, endShiftM: 12 }))
+    expect(screen.getByTestId('ghost-line')).toBeInTheDocument()
+    expect(Number(lapTime())).toBeGreaterThan(Number(optimal))
+    expect(screen.getByTestId('outcome-gap')).toHaveTextContent(/^\+\d+\.\d\d$/)
+    fireEvent.click(screen.getByRole('button', { name: 'Reset inputs' }))
+    expect(lapTime()).toBe(optimal)
+    expect(screen.queryByTestId('ghost-line')).not.toBeInTheDocument()
+  })
+
+  it('taps a circle for its sliders, which store the change; a second tap closes the card', () => {
+    useUiStore.setState({ tool: 'inputs' })
+    render(<App />)
+    const start = screen.getByTestId('ribbon-b0-start')
+    fireEvent.click(start)
+    fireEvent.change(screen.getByRole('slider', { name: /Earlier/ }), { target: { value: '3' } })
+    expect(useScenarioStore.getState().inputEdits['b0']?.startShiftM).toBeCloseTo(3, 9)
+    fireEvent.change(screen.getByRole('slider', { name: /^Brake pressure/ }), { target: { value: '40' } })
+    expect(useScenarioStore.getState().inputEdits['b0']?.startPct).toBe(40)
+    expect(screen.getByTestId('ribbon-b0-start')).toHaveTextContent('40')
+    fireEvent.click(screen.getByTestId('ribbon-b0-start'))
+    expect(screen.queryByRole('slider', { name: /Earlier/ })).not.toBeInTheDocument()
+  })
+
+  it('names the throttle slider for a throttle circle', () => {
+    useUiStore.setState({ tool: 'inputs' })
+    render(<App />)
+    fireEvent.click(screen.getByTestId('ribbon-t0-start'))
+    expect(screen.getByRole('slider', { name: /^Throttle/ })).toBeInTheDocument()
+    fireEvent.click(screen.getByRole('button', { name: 'Close marker' }))
+    expect(screen.queryByRole('slider', { name: /^Throttle/ })).not.toBeInTheDocument()
+  })
+})

@@ -5,6 +5,8 @@ import { arcIntegratorGeometry, type TrackSpec } from '@core/geometry'
 import { widestArcLine } from '@core/line'
 import { getVehiclePreset } from '@core/vehicle'
 import { chicane, corner, straight } from '@test/track-arbitraries'
+import { defaultInputs } from './default-inputs'
+import { ghostRun, ghostTime, prepareGhost } from './ghost-run'
 import { quasiSteadySolver } from './qss-solver'
 
 /** One frame at 60 fps, in milliseconds. */
@@ -71,5 +73,31 @@ describe('solve time (NFR-1)', () => {
     })
     console.info(`geometry + line + solver: ${ms.toFixed(2)} ms`)
     expect(ms).toBeLessThan(FRAME_MS / PHONE_SLOWDOWN)
+  })
+
+  it('drives the ghost on a 500 m track inside a third of a frame on CI, for a slider move (INP-4)', () => {
+    const fastest = quasiSteadySolver.compute({ line, track: geometry, vehicle: kart, boundary: 'flyingStartFreeFinish' })
+    const setup = prepareGhost(line, geometry, kart)
+    const plan = defaultInputs(setup, fastest)
+    const ms = medianMs(() => ghostRun(setup, plan, fastest.samples[0]?.speed ?? 0))
+    console.info(`ghost: ${ms.toFixed(2)} ms`)
+    expect(ms).toBeLessThan(FRAME_MS / PHONE_SLOWDOWN)
+  })
+
+  // Only once a ribbon has been changed does a line edit also rebuild the default ribbons, time their
+  // ghost and drive the user's. That rarer path gets one frame on CI (about three on a phone); every
+  // other line edit stays on the third-of-a-frame path above.
+  it('rebuilds the line, speed, default inputs and both ghosts for a typical track inside one frame on CI (INP-5)', () => {
+    const ms = medianMs(() => {
+      const g = arcIntegratorGeometry.compute(TYPICAL_TRACK)
+      const l = widestArcLine.compute({ geometry: g, edgeMarginM: 0.8 })
+      const fastest = quasiSteadySolver.compute({ line: l, track: g, vehicle: kart, boundary: 'flyingStartFreeFinish' })
+      const setup = prepareGhost(l, g, kart)
+      const plan = defaultInputs(setup, fastest)
+      ghostTime(setup, plan, fastest.samples[0]?.speed ?? 0)
+      ghostRun(setup, plan, fastest.samples[0]?.speed ?? 0)
+    })
+    console.info(`geometry + line + solver + inputs + ghosts: ${ms.toFixed(2)} ms`)
+    expect(ms).toBeLessThan(FRAME_MS)
   })
 })
