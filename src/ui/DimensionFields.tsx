@@ -1,9 +1,9 @@
 /**
- * Width and length sliders for any element (TRK-2, TRK-3).
+ * Width slider for any element and length slider for straights and chicanes (TRK-2, TRK-3).
  *
  * @module ui/DimensionFields
  */
-import { defaultLengthM, effectiveLengthM, lengthRangeM, WIDTH_LIMITS, type TrackElementSpec } from '@core/geometry'
+import { defaultLengthM, effectiveLengthM, lengthRangeM, WIDTH_LIMITS, type ChicaneSpec, type StraightSpec, type TrackElementSpec } from '@core/geometry'
 import { formatLength, fromDisplayLength, lengthUnit, toDisplayLength, type DisplayUnits } from '@render'
 import { SliderControl } from './SliderControl'
 
@@ -43,16 +43,23 @@ export function WidthField({ spec, units, onPatch }: DimensionFieldProps) {
   )
 }
 
+/** Props for the length field: only straights and chicanes have a settable length. */
+export interface LengthFieldProps extends DimensionFieldProps {
+  /** The straight or chicane being edited; a corner's length follows its radius and degrees (TRK-3). */
+  readonly spec: StraightSpec | ChicaneSpec
+}
+
 /**
  * Length slider with an "Auto" button that returns to the dynamic default (TRK-3).
+ * Straights and chicanes only.
  *
- * @param props - See {@link DimensionFieldProps}.
+ * @param props - See {@link LengthFieldProps}.
  * @param props.spec - The element being edited.
  * @param props.units - Display units.
  * @param props.onPatch - Applies a change to the element.
  * @returns The length controls.
  */
-export function LengthField({ spec, units, onPatch }: DimensionFieldProps) {
+export function LengthField({ spec, units, onPatch }: LengthFieldProps) {
   // Step 1: the slider range comes from the geometry rules, converted to display units.
   const range = lengthRangeM(spec)
   const auto = spec.lengthM === undefined

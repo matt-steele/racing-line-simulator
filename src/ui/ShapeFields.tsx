@@ -61,7 +61,7 @@ export interface CornerFieldsProps {
  */
 export function CornerFields({ spec, units, onPatch, widthField }: CornerFieldsProps) {
   // One control per TRK-4 attribute; each change redraws the track immediately.
-  // Moving the Radius slider returns the length to auto, so the new radius always shows.
+  // A corner's length always follows its radius and degrees, so the readout is always current (TRK-3).
   return (
     <>
       <SegmentedControl label="Direction" value={spec.direction} onChange={(direction) => onPatch({ direction })} options={[{ value: 'left', label: 'Left' }, { value: 'right', label: 'Right' }]} />
@@ -70,7 +70,7 @@ export function CornerFields({ spec, units, onPatch, widthField }: CornerFieldsP
       <SpectrumSlider
         label="Radius"
         value={spec.tightness}
-        onChange={(tightness) => onPatch({ tightness, lengthM: undefined })}
+        onChange={(tightness) => onPatch({ tightness })}
         min={0}
         max={1}
         readout={radiusReadout(spec, units)}

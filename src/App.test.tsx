@@ -1,5 +1,5 @@
 // App shell component tests: builder panel drives the store and the units toggle changes displayed values (TRK-1, PREF-1).
-import { fireEvent, render, screen } from '@testing-library/react'
+import { act, fireEvent, render, screen } from '@testing-library/react'
 import { beforeAll, beforeEach, describe, expect, it } from 'vitest'
 import { INITIAL_STATE, INITIAL_UI, useScenarioStore, useUiStore } from '@state'
 import App from './App'
@@ -72,6 +72,13 @@ describe('App', () => {
     const texts = screen.getAllByRole('slider').map((el) => el.getAttribute('aria-valuetext') ?? '')
     expect(texts.some((t) => /^\d+(\.\d)? (m|ft)$/.test(t))).toBe(true)
     expect(pane).not.toHaveTextContent(/Hairpin|Fast|Speed/)
+  })
+
+  it('has no Length on corners, which follow radius and degrees, but keeps it on straights (TRK-3)', () => {
+    render(<App />)
+    expect(screen.queryByRole('slider', { name: /^Length/ })).not.toBeInTheDocument()
+    act(() => useScenarioStore.getState().select('e1'))
+    expect(screen.getByRole('slider', { name: /^Length/ })).toBeInTheDocument()
   })
 
   it('deletes the selected element with the red X on the map, down to two (PREF-6)', () => {
