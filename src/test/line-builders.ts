@@ -41,7 +41,7 @@ export const pieceLine = (pieces: readonly Piece[], stepM = 0.25): RacingLine =>
 export const testCar = (extra: Partial<VehicleParams> = {}): VehicleParams => ({ ...getVehiclePreset('kart'), ...extra })
 
 /** Track conditions to lay under a hand-built line; anything left out stays neutral. */
-export type SurfaceAt = (s: number) => Partial<Pick<TrackSample, 'slopeRad' | 'bankRad' | 'verticalCurvature' | 'gripFactor'>>
+export type SurfaceAt = (s: number) => Partial<Pick<TrackSample, 'slopeRad' | 'crossSlope' | 'verticalCurvature' | 'gripFactor'>>
 
 /** A 10 m wide sampled track whose centreline is the line itself, with optional conditions (SIM-6, NFR-14). */
 export const trackUnder = (line: RacingLine, surface: SurfaceAt = () => ({})): TrackGeometry =>

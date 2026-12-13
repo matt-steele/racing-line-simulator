@@ -6,6 +6,7 @@
 export type * from './spec'
 export type * from './contract'
 export { NEUTRAL_SURFACE } from './contract'
+export { crossSlopeAt, crossSlopeUnder, FLAT_CROSS_SLOPE, isFlatCrossSlope, uniformCrossSlope, type CrossSlopeProfile } from './cross-slope'
 export type { WidthPreset } from './width'
 export { WIDTH_LIMITS, WIDTH_PRESETS, clampWidth, exitWidthM } from './width'
 export { DEFAULT_TIGHTNESS, defaultCornerRadius, HAIRPIN_INSIDE_RADIUS_M, defaultLengthM, MIN_ELEMENT_LENGTH_M } from './defaults'

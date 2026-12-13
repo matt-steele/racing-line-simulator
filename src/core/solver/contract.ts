@@ -27,7 +27,7 @@ export interface SolverInput {
   /** The line to drive. */
   readonly line: RacingLine
   /**
-   * The sampled track the line sits on, for the conditions along it: slope, bank,
+   * The sampled track the line sits on, for the conditions along it: slope, cross-slope,
    * dips and crests, and surface grip (SIM-6). Only its samples are read (NFR-14).
    */
   readonly track: TrackGeometry

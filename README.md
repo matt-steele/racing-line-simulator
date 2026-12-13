@@ -17,7 +17,7 @@ The code is split by category (NFR-11). Each category has one entry point (`inde
 | --- | --- | --- | --- |
 | `src/core/units` | `@core/units` | SI unit types and angle helpers | (shared types) |
 | `src/core/contract` | `@core/contract` | The one contract every physics component implements | `PhysicsComponent<Input, Output>` |
-| `src/core/geometry` | `@core/geometry` | Track spec (or raw samples) in; sampled centreline with slope, bank, vertical curvature and grip per sample, edges and corners out (TRK, SIM-6) | `TrackGeometryBuilder` |
+| `src/core/geometry` | `@core/geometry` | Track spec (or raw samples) in; sampled centreline with slope, cross-slope profile, vertical curvature and grip per sample, edges and corners out (TRK, SIM-6) | `TrackGeometryBuilder` |
 | `src/core/vehicle` | `@core/vehicle` | Car types and baselines loaded from `presets/vehicles.json` (CAR) | `VehicleParams` |
 | `src/core/line` | `@core/line` | Racing line through the track (LINE) | `LineGenerator` |
 | `src/core/solver` | `@core/solver` | Speed, time, G, pedals and steering along a line: point mass, quasi-steady-state sweeps, samples every 0.1 m, named start and finish mode (SIM, SIM-8) | `SpeedSolver` |

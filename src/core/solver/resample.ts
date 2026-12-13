@@ -4,7 +4,7 @@
  *
  * @module core/solver/resample
  */
-import { type TrackGeometry, trackAt } from '@core/geometry'
+import { crossSlopeUnder, isFlatCrossSlope, type TrackGeometry, trackAt } from '@core/geometry'
 import type { LinePoint, RacingLine } from '@core/line'
 import type { Meters } from '@core/units'
 import { MAX_SAMPLE_STEP_M } from './constants'
@@ -23,8 +23,8 @@ export interface SolverGrid {
   readonly curvature: Float64Array
   /** Uphill angle along the track, radians (SIM-6). */
   readonly slope: Float64Array
-  /** Bank angle, radians; positive helps left turns (SIM-6). */
-  readonly bank: Float64Array
+  /** Cross-slope at the line's own offset, radians; positive helps left turns (SIM-6). */
+  readonly crossSlope: Float64Array
   /** Vertical curvature, 1/m; positive is a dip (SIM-6). */
   readonly verticalCurvature: Float64Array
   /** Surface grip relative to normal (SIM-6). */
@@ -45,10 +45,10 @@ const lerp = (a: number, b: number, f: number): number => a + (b - a) * f
  * Whether every track sample has v1's neutral conditions, so the lookup can be skipped.
  *
  * @param track - The sampled track.
- * @returns True when flat, unbanked and normal grip everywhere.
+ * @returns True when level, flat across and normal grip everywhere.
  */
 const isNeutral = (track: TrackGeometry): boolean =>
-  track.samples.every((p) => p.slopeRad === 0 && p.bankRad === 0 && p.verticalCurvature === 0 && p.gripFactor === 1)
+  track.samples.every((p) => p.slopeRad === 0 && isFlatCrossSlope(p.crossSlope) && p.verticalCurvature === 0 && p.gripFactor === 1)
 
 /**
  * Makes an empty grid of a given size.
@@ -61,7 +61,7 @@ function emptyGrid(count: number, stepM: Meters): SolverGrid {
   // One array per channel; grip factor starts at 1, the rest at 0.
   const n = count + 1
   const make = () => new Float64Array(n)
-  return { stepM, s: make(), x: make(), y: make(), curvature: make(), slope: make(), bank: make(), verticalCurvature: make(), gripFactor: new Float64Array(n).fill(1) }
+  return { stepM, s: make(), x: make(), y: make(), curvature: make(), slope: make(), crossSlope: make(), verticalCurvature: make(), gripFactor: new Float64Array(n).fill(1) }
 }
 
 /**
@@ -93,9 +93,11 @@ export function resampleLine(line: RacingLine, track: TrackGeometry): SolverGrid
     grid.curvature[i] = lerp(a.curvature, b.curvature, f)
     // Step 3: the track conditions under this point (left neutral when the whole track is neutral).
     if (neutral) continue
-    const under = trackAt(track, lerp(a.trackS, b.trackS, f))
+    const trackS = lerp(a.trackS, b.trackS, f)
+    const under = trackAt(track, trackS)
     grid.slope[i] = under.slopeRad
-    grid.bank[i] = under.bankRad
+    // A crowned road slopes differently across its width, so read it where the line actually is.
+    grid.crossSlope[i] = crossSlopeUnder(track, trackS, lerp(a.offsetM, b.offsetM, f))
     grid.verticalCurvature[i] = under.verticalCurvature
     grid.gripFactor[i] = under.gripFactor
   }

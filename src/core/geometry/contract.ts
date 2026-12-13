@@ -7,6 +7,7 @@
 import type { PhysicsComponent } from '@core/contract'
 import type { Meters, PerMeter, Radians, Vec2 } from '@core/units'
 import type { TrackElementKind, TrackSpec } from './spec'
+import { FLAT_CROSS_SLOPE, type CrossSlopeProfile } from './cross-slope'
 
 /** Position and heading at a point on the centreline. */
 export interface Pose extends Vec2 {
@@ -24,8 +25,11 @@ export interface TrackSample extends Pose {
   readonly halfWidthM: Meters
   /** Uphill angle along the direction of travel, radians. Always 0 in v1 (SIM-6). */
   readonly slopeRad: Radians
-  /** Bank angle, radians; positive lowers the left edge, helping left turns. Always 0 in v1 (SIM-6). */
-  readonly bankRad: Radians
+  /**
+   * Cross-slope at every position across the width, for camber, banking and crowned
+   * surfaces. Flat in v1 (SIM-6). Read it with `crossSlopeAt` at the line's offset.
+   */
+  readonly crossSlope: CrossSlopeProfile
   /** Vertical curvature, 1/m; positive is a dip (compression), negative a crest. Always 0 in v1 (SIM-6). */
   readonly verticalCurvature: PerMeter
   /** Surface grip relative to normal, dimensionless; 1 is normal. Always 1 in v1 (SIM-6). */
@@ -37,8 +41,8 @@ export interface TrackSample extends Pose {
   readonly elementIndex?: number
 }
 
-/** The track conditions every v1 sample carries: flat, unbanked, normal grip (SIM-6). */
-export const NEUTRAL_SURFACE = { slopeRad: 0, bankRad: 0, verticalCurvature: 0, gripFactor: 1 } as const
+/** The track conditions every v1 sample carries: level, flat across, normal grip (SIM-6). */
+export const NEUTRAL_SURFACE = { slopeRad: 0, crossSlope: FLAT_CROSS_SLOPE, verticalCurvature: 0, gripFactor: 1 } as const
 
 /** One corner the racing line must negotiate. A chicane contributes two. */
 export interface CornerFeature {

@@ -2,7 +2,7 @@
  * Per-sample limits: what the road, the grip model and gravity allow at each grid
  * sample (SIM-1, SIM-6, SIM-7).
  *
- * With slope θ, bank φ, vertical curvature κv and line curvature κ at speed v:
+ * With slope θ, cross-slope φ at the line's offset, vertical curvature κv and line curvature κ at speed v:
  * - road load (per kg) = g cos θ cos φ + v² (κv + κ sin φ)
  * - sideways demand on the tyres = v² κ cos φ − g sin φ (banking helps)
  * - gravity along the track = −g sin θ (uphill slows the car)
@@ -69,7 +69,7 @@ export function sampleLimits(car: VehicleParams, grid: SolverGrid, grip: GripMod
   // The tyres' view of sample i at speed v.
   const state = (i: number, v: number): GripState => {
     const k = grid.curvature[i]!
-    const bank = grid.bank[i]!
+    const bank = grid.crossSlope[i]!
     // The speed term only exists over dips, crests and banking.
     const lift = grid.verticalCurvature[i]! + k * Math.sin(bank)
     const loadAccel = GRAVITY * Math.cos(grid.slope[i]!) * Math.cos(bank) + (lift === 0 ? 0 : v * v * lift)
@@ -101,7 +101,7 @@ export function sampleLimits(car: VehicleParams, grid: SolverGrid, grip: GripMod
  */
 function corneringSpeed(grid: SolverGrid, grip: GripModel, state: (i: number, v: number) => GripState, at: { i: number; cap: number }): number {
   // Step 1: the curvature term; on a straight, grip never limits speed.
-  const bank = grid.bank[at.i]!
+  const bank = grid.crossSlope[at.i]!
   const a = grid.curvature[at.i]! * Math.cos(bank)
   if (a === 0) return at.cap
   // Step 2: banking toward the turn lowers the sideways demand by g sin φ.
