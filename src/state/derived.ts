@@ -7,7 +7,7 @@
 import { useMemo } from 'react'
 import { arcIntegratorGeometry, type TrackGeometry } from '@core/geometry'
 import { widestArcLine, type RacingLine } from '@core/line'
-import { quasiSteadySolver, type SolverResult } from '@core/solver'
+import { applyPlanEdits, fastestPlan, quasiSteadySolver, type DriverPlan, type SolverResult } from '@core/solver'
 import { getVehiclePreset } from '@core/vehicle'
 import { useScenarioStore } from './scenario-store'
 
@@ -70,4 +70,36 @@ export function useDefaultLine(geometry: TrackGeometry): RacingLine {
 export function useSolvedRun(geometry: TrackGeometry, line: RacingLine): SolverResult {
   // A kart is the only car until M6; v1 runs are flying start, free finish (SIM-8). The solver is pure, so memoising is safe.
   return useMemo(() => quasiSteadySolver.compute({ line, track: geometry, vehicle: getVehiclePreset('kart'), boundary: 'flyingStartFreeFinish' }), [geometry, line])
+}
+
+/** The run the driver gets, with the plan behind it. */
+export interface DriverRun {
+  /** The run along the line following the driver's plan; the fastest run while no marker has moved. */
+  readonly run: SolverResult
+  /** The plan driven: the fastest run's markers with the driver's moves applied (INP-1 to INP-3). */
+  readonly plan: DriverPlan
+  /** The fastest run's own markers, from which the driver's moves are measured. */
+  readonly defaultPlan: DriverPlan
+}
+
+/**
+ * The run following the driver's pedal markers (INP-1 to INP-4). Until a marker moves, it is
+ * simply the fastest run, so the time matches it exactly.
+ *
+ * @param geometry - Geometry from {@link useTrackGeometry}.
+ * @param line - Line from {@link useRacingLine}.
+ * @returns The run and the plan driven.
+ */
+export function useDriverRun(geometry: TrackGeometry, line: RacingLine): DriverRun {
+  // Step 1: the fastest run gives the default markers.
+  const fastest = useSolvedRun(geometry, line)
+  const edits = useScenarioStore((s) => s.planEdits)
+  // Step 2: with moved markers, drive the edited plan; overcooks come back as events.
+  return useMemo(() => {
+    const defaultPlan = fastestPlan(fastest)
+    const plan = applyPlanEdits(defaultPlan, edits)
+    if (Object.keys(edits).length === 0) return { run: fastest, plan, defaultPlan }
+    const run = quasiSteadySolver.compute({ line, track: geometry, vehicle: getVehiclePreset('kart'), boundary: 'flyingStartFreeFinish', plan })
+    return { run, plan, defaultPlan }
+  }, [fastest, edits, line, geometry])
 }

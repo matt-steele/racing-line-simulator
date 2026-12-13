@@ -44,7 +44,8 @@ export function encodeScenario(data: ScenarioData): SaveFile {
   const file: SaveFile = { format: SAVE_FORMAT, version: SAVE_FORMAT_VERSION, track: data.track }
   const edits = data.lineEdits && Object.keys(data.lineEdits).length > 0 ? { lineEdits: data.lineEdits } : {}
   const added = data.addedPoints && data.addedPoints.length > 0 ? { addedPoints: data.addedPoints } : {}
-  return { ...file, ...edits, ...added }
+  const plan = data.planEdits && Object.keys(data.planEdits).length > 0 ? { planEdits: data.planEdits } : {}
+  return { ...file, ...edits, ...added, ...plan }
 }
 
 /**
@@ -71,6 +72,19 @@ function isAddedPoint(p: unknown): p is NonNullable<ScenarioData['addedPoints']>
   // A damaged entry is dropped rather than failing the whole save.
   const e = p as { id?: unknown; trackS?: unknown; offsetM?: unknown } | null
   return typeof e?.id === 'string' && Number.isFinite(e.trackS) && Number.isFinite(e.offsetM)
+}
+
+/**
+ * The well-formed pedal marker moves of a save: entries whose shifts are all finite numbers.
+ *
+ * @param raw - Whatever the save holds under `planEdits`.
+ * @returns The moves to use, or nothing when there are none.
+ */
+function planEditsOf(raw: unknown): Pick<ScenarioData, 'planEdits'> {
+  // Damaged entries are dropped rather than failing the whole save.
+  if (!raw || typeof raw !== 'object') return {}
+  const ok = Object.entries(raw).filter(([, e]) => e && typeof e === 'object' && Object.values(e).every((v) => Number.isFinite(v)))
+  return ok.length > 0 ? { planEdits: Object.fromEntries(ok) } : {}
 }
 
 /**
@@ -110,5 +124,5 @@ export function decodeScenario(raw: unknown): ScenarioData | null {
   const edits = current.lineEdits
   const lineEdits = edits && typeof edits === 'object' ? { lineEdits: edits as ScenarioData['lineEdits'] } : {}
   const addedPoints = Array.isArray(current.addedPoints) ? { addedPoints: current.addedPoints.filter(isAddedPoint) } : {}
-  return { track: current.track, ...lineEdits, ...addedPoints }
+  return { track: current.track, ...lineEdits, ...addedPoints, ...planEditsOf(current.planEdits) }
 }

@@ -27,6 +27,16 @@ export interface SavedAddedPoint {
   readonly offsetM: number
 }
 
+/** The driver's shifts of one brake zone's pedal markers from their default places, metres along the line (INP-1 to INP-3), as saved. */
+export interface SavedPlanEdit {
+  /** Brake point shift. */
+  readonly brake?: number
+  /** Turn-in shift. */
+  readonly turnIn?: number
+  /** Throttle point shift. */
+  readonly throttle?: number
+}
+
 /**
  * Everything a saved scenario holds: the track and the user's work on it.
  * Fields added later are optional, so older saves still load (TRK-9).
@@ -38,6 +48,8 @@ export interface ScenarioData {
   readonly lineEdits?: Readonly<Record<string, SavedHandleEdit>>
   /** Points the user added to the line (LINE-3); missing means none. */
   readonly addedPoints?: readonly SavedAddedPoint[]
+  /** The driver's pedal marker moves by brake zone id; missing means the default markers (INP-1 to INP-3). */
+  readonly planEdits?: Readonly<Record<string, SavedPlanEdit>>
 }
 
 /** One entry in the list of saves: enough to show it without loading it. */

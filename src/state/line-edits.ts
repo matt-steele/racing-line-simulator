@@ -5,6 +5,7 @@
  * @module state/line-edits
  */
 import type { AddedPoint, HandleEdit } from '@core/line'
+import type { PlanEdit, PlanMarker } from '@core/solver'
 
 /** The line fields of the scenario state. */
 export interface LineFields {
@@ -12,6 +13,8 @@ export interface LineFields {
   readonly lineEdits: Readonly<Record<string, HandleEdit>>
   /** Points the user added by tapping the line, in any order. */
   readonly addedPoints: readonly AddedPoint[]
+  /** The driver's pedal marker moves by brake zone id, as shifts from the default markers (INP-1 to INP-3). Empty means the default plan. */
+  readonly planEdits: Readonly<Record<string, PlanEdit>>
 }
 
 /**
@@ -58,3 +61,17 @@ export function withPointMoved(line: LineFields, point: AddedPoint): readonly Ad
  * @returns Whether reset has anything to undo.
  */
 export const isEdited = (line: LineFields): boolean => Object.keys(line.lineEdits).length > 0 || line.addedPoints.length > 0
+
+/**
+ * Shifts one pedal marker of a brake zone (INP-1 to INP-3).
+ *
+ * @param line - Current line fields.
+ * @param zoneId - The brake zone's id.
+ * @param marker - Which marker.
+ * @param shiftM - Its shift from the default place, metres along the line.
+ * @returns The new pedal marker moves.
+ */
+export function withPedal(line: LineFields, zoneId: string, marker: PlanMarker, shiftM: number): LineFields['planEdits'] {
+  // Keep the zone's other markers as they are.
+  return { ...line.planEdits, [zoneId]: { ...line.planEdits[zoneId], [marker]: shiftM } }
+}

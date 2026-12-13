@@ -205,6 +205,25 @@ describe('line handles (LINE-3, LINE-5)', () => {
   })
 })
 
+describe('pedal markers (INP-1 to INP-3, LINE-5)', () => {
+  it('stores a marker move, merges one drag into one undo step, and resets the pedals', () => {
+    state().movePedal('b0', 'brake', 2)
+    state().movePedal('b0', 'brake', 5)
+    state().movePedal('b0', 'throttle', -1)
+    expect(state().planEdits).toEqual({ b0: { brake: 5, throttle: -1 } })
+    expect(state().history.past).toHaveLength(2)
+    state().resetPedals()
+    expect(state().planEdits).toEqual({})
+    state().undo()
+    expect(state().planEdits).toEqual({ b0: { brake: 5, throttle: -1 } })
+  })
+
+  it('does not record a reset when no marker has moved', () => {
+    state().resetPedals()
+    expect(state().history.past).toHaveLength(0)
+  })
+})
+
 describe('rotating the whole track (TRK-18)', () => {
   it('turns about the pivot, keeps it fixed over several turns, and undoes in one step per drag', () => {
     const pivot = { x: 30, y: -10 }

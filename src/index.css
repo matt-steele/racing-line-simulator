@@ -412,7 +412,7 @@ button {
   padding: 0.2rem 0.5rem 0 0.9rem;
   border: 1px solid var(--line-soft);
   border-radius: var(--radius);
-  background: rgb(22 33 58 / 0.96);
+  background: rgb(22 33 58);
   box-shadow: 0 12px 30px rgb(0 0 0 / 0.45);
 }
 
@@ -1166,6 +1166,110 @@ button:disabled {
   color: #111;
   font-size: 0.8rem;
   font-weight: 700;
+}
+
+/* ---------- Driving tools (PREF-5, INP-1 to INP-4) ---------- */
+
+/* Line / Pedals pill: bottom-left, above the fit button, clear of undo and the scale bar. */
+.tool-pill {
+  position: absolute;
+  z-index: 3;
+  left: 0.75rem;
+  bottom: calc(2.9rem + var(--tap) + 0.5rem);
+  display: flex;
+  padding: 3px;
+  border: 1px solid var(--line-soft);
+  border-radius: 999px;
+  background: rgb(15 23 42 / 0.85);
+  backdrop-filter: blur(6px);
+}
+
+.tool-pill-option {
+  min-width: 4.2rem;
+  min-height: calc(var(--tap) - 8px);
+  padding: 0 0.8rem;
+  border: none;
+  border-radius: 999px;
+  background: transparent;
+  color: var(--muted);
+  font: inherit;
+  font-size: 0.85rem;
+  cursor: pointer;
+}
+
+.tool-pill-on {
+  background: var(--accent);
+  color: #0b1220;
+  font-weight: 600;
+}
+
+/* Pedal markers: a 44 px target around a lettered dot; red brake, amber turn-in, green throttle. */
+.pedal-marker {
+  position: absolute;
+  z-index: 2;
+  width: var(--tap);
+  height: var(--tap);
+  padding: 0;
+  border: none;
+  background: transparent;
+  transform: translate(-50%, -50%);
+  touch-action: none;
+  cursor: pointer;
+}
+
+.pedal-marker span {
+  position: absolute;
+  inset: 50%;
+  display: grid;
+  place-items: center;
+  width: 20px;
+  height: 20px;
+  margin: -10px;
+  border: 2px solid #0b1220;
+  border-radius: 50%;
+  color: #0b1220;
+  font-size: 0.7rem;
+  font-weight: 700;
+  box-shadow: 0 0 0 3px rgb(15 23 42 / 0.35);
+  transition: transform 0.1s;
+}
+
+.pedal-marker-brake span {
+  background: #f87171;
+}
+
+.pedal-marker-turnIn span {
+  background: var(--apex);
+}
+
+.pedal-marker-throttle span {
+  background: #4ade80;
+}
+
+.pedal-marker-selected span {
+  box-shadow: 0 0 0 4px #fff;
+  transform: scale(1.3);
+}
+
+/* Overcook flag: a small badge just above the spot where the car ran out of road. */
+.overcook-flag {
+  position: absolute;
+  z-index: 2;
+  padding: 0.15rem 0.45rem;
+  border: 1px solid #f87171;
+  border-radius: 999px;
+  background: rgb(69 10 10 / 0.9);
+  color: #fecaca;
+  font-size: 0.75rem;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+  transform: translate(-50%, calc(-100% - 14px));
+  pointer-events: none;
+}
+
+/* A brake marker slid onto the turn-in point stays on top, so it can still be tapped. */
+.pedal-marker-brake {
+  z-index: 3;
 }
 
 /* Direction-of-travel chevrons (VIZ-1): faint, so they read without competing with the line. */
