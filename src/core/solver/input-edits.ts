@@ -49,23 +49,24 @@ export interface AddedRibbon {
 const pctOf = (pct: number): number => Math.min(100, Math.max(0, pct))
 
 /**
- * One kind's ribbons with the edits applied. Each ribbon stays between its default neighbours
- * of the same kind, and its end never comes before its start.
+ * One kind's ribbons with the edits applied. Points keep their driving order: each stays at or after
+ * the point before it as that point is driven, so a point can slide right up to its neighbour wherever
+ * the neighbour now sits (Matt, Dec 13). Where two ribbons ask for the same stretch, the earlier one
+ * keeps it and pushes the later one along.
  *
- * @param list - Default ribbons of one kind, in driving order.
+ * @param list - Ribbons of one kind still in play, in driving order.
  * @param edits - Edits by ribbon id.
  * @returns The edited ribbons.
  */
 function editKind(list: readonly InputRibbon[], edits: Readonly<Record<string, RibbonEdit>>): InputRibbon[] {
-  // Room runs from the previous ribbon's end to the next one's start, both as defaults.
-  return list.map((r, k) => {
+  // In driving order, each point stays at or after the point before it.
+  let floor = 0
+  return list.map((r) => {
     const e = edits[r.id]
-    if (!e) return r
-    const from = list[k - 1]?.endS ?? 0
-    const to = list[k + 1]?.startS ?? Infinity
-    const clamp = (s: number) => Math.min(to, Math.max(from, s))
-    const startS = clamp(r.startS + (e.startShiftM ?? 0))
-    const endS = Math.max(startS, clamp(r.endS + (e.endShiftM ?? 0)))
+    const startS = Math.max(floor, r.startS + (e?.startShiftM ?? 0))
+    const endS = Math.max(startS, r.endS + (e?.endShiftM ?? 0))
+    floor = endS
+    if (!e) return r.startS === startS && r.endS === endS ? r : { ...r, startS, endS }
     return { ...r, startS, endS, startPct: pctOf(e.startPct ?? r.startPct), endPct: pctOf(e.endPct ?? r.endPct) }
   })
 }
@@ -95,8 +96,8 @@ export function withAddedRibbons(plan: InputPlan, edits: Readonly<Record<string,
  * @returns The plan to drive.
  */
 export function applyInputEdits(plan: InputPlan, edits: Readonly<Record<string, RibbonEdit>>): InputPlan {
-  // Brake and throttle ribbons keep to themselves; the two kinds may overlap. A removed ribbon still bounds its neighbours' room.
+  // Brake and throttle ribbons keep to themselves; the two kinds may overlap. A removed ribbon leaves its room to its neighbours.
   const base = withAddedRibbons(plan, edits)
-  const kept = (list: InputRibbon[]) => list.filter((r) => !edits[r.id]?.removed)
-  return { brakes: kept(editKind(base.brakes, edits)), throttles: kept(editKind(base.throttles, edits)) }
+  const kept = (list: readonly InputRibbon[]) => list.filter((r) => !edits[r.id]?.removed)
+  return { brakes: editKind(kept(base.brakes), edits), throttles: editKind(kept(base.throttles), edits) }
 }
