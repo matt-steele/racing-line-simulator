@@ -128,3 +128,18 @@ test('tapping a piece of track selects it', async ({ page }) => {
   await tapTrackStart(page)
   await expect(page.getByRole('region', { name: 'Edit element 1' })).toBeVisible()
 })
+
+// M2: the outcomes strip (SCORE-1) sits on the map without covering the gear, and collapses on tap.
+test('outcomes strip shows the time and collapses on tap', async ({ page }) => {
+  await page.goto('/')
+  const strip = page.getByTestId('outcomes')
+  await expect(strip).toBeVisible()
+  await expect(page.getByTestId('outcome-time')).toHaveText(/^\d+\.\d\d$/)
+  // It never overlaps the gear in the top-right corner.
+  const box = (await strip.boundingBox())!
+  const gear = await page.getByRole('button', { name: /track settings/i }).boundingBox()
+  if (gear) expect(box.x + box.width).toBeLessThanOrEqual(gear.x)
+  await strip.click()
+  await expect(page.getByTestId('outcome-avg')).toHaveCount(0)
+  await expect(strip).toHaveAttribute('aria-expanded', 'false')
+})

@@ -1,31 +1,37 @@
 /**
- * The app shell: header with its menu, the track view and, in track editor
- * mode, the editor panel (M1, PREF-5).
+ * The app shell: header with its menu, the track view with the outcomes strip
+ * and, in track editor mode, the editor panel (M1, M2, PREF-5, SCORE-1).
  *
  * @module App
  */
+import { useMemo } from 'react'
+import { summarizeRun } from '@core/scoring'
 import { TrackView } from '@render'
-import { useDefaultLine, useScenarioStore, useTrackGeometry, useUiStore } from '@state'
-import { AppMenu, EditorPanel, MapEditControls, TrackSettings } from '@ui'
+import { useDefaultLine, useScenarioStore, useSolvedRun, useTrackGeometry, useUiStore } from '@state'
+import { AppMenu, EditorPanel, MapEditControls, OutcomesStrip, TrackSettings } from '@ui'
 
 /**
  * Root component of the app.
  *
- * Wires the scenario store to the track view and builder panels. Geometry and
- * the default line are derived from the store through the physics contracts.
+ * Wires the scenario store to the track view and builder panels. Geometry, the
+ * default line and its solved run are derived from the store through the physics contracts.
  *
  * @returns The whole app.
  */
 function App() {
-  // Step 1: derive geometry and the default line from the current track.
+  // Step 1: derive geometry, the default line, its solved run and the run's numbers from the current track.
   const geometry = useTrackGeometry()
   const line = useDefaultLine(geometry)
+  const run = useSolvedRun(line)
+  const summary = useMemo(() => summarizeRun(run), [run])
   // Step 2: selection and units for the view.
   const elements = useScenarioStore((s) => s.track.elements)
   const selectedId = useScenarioStore((s) => s.selectedId)
   const units = useScenarioStore((s) => s.units)
   const select = useScenarioStore((s) => s.select)
   const editorOn = useUiStore((s) => s.editorOn)
+  const outcomesOpen = useUiStore((s) => s.outcomesOpen)
+  const setOutcomesOpen = useUiStore((s) => s.setOutcomesOpen)
   // Step 3: with editor mode off, the map shows no selection and taps do nothing.
   const selectedIndex = editorOn ? elements.findIndex((e) => e.id === selectedId) : -1
   const onSelect = (i: number) => editorOn && select(elements[i]?.id ?? null)
@@ -40,17 +46,21 @@ function App() {
         <TrackView
           geometry={geometry}
           line={line}
+          run={run}
           selectedIndex={selectedIndex}
           units={units}
           onSelect={onSelect}
-          overlay={(view) =>
-            editorOn && (
-              <>
-                <MapEditControls geometry={geometry} view={view} />
-                <TrackSettings />
-              </>
-            )
-          }
+          overlay={(view) => (
+            <>
+              <OutcomesStrip summary={summary} units={units} open={outcomesOpen} onOpenChange={setOutcomesOpen} />
+              {editorOn && (
+                <>
+                  <MapEditControls geometry={geometry} view={view} />
+                  <TrackSettings />
+                </>
+              )}
+            </>
+          )}
         />
         {editorOn && <EditorPanel />}
       </main>

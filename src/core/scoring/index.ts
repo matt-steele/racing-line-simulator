@@ -4,3 +4,4 @@
  * @module core/scoring
  */
 export type * from './contract'
+export { summarizeRun } from './outcomes'
