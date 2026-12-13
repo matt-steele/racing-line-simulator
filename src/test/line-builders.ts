@@ -1,5 +1,7 @@
 // Hand-built racing lines and test cars for known-answer solver tests (SIM-1).
+import { NEUTRAL_SURFACE, sampledGeometry, type TrackGeometry, type TrackSample } from '@core/geometry'
 import type { LinePoint, RacingLine } from '@core/line'
+import type { SolverInput } from '@core/solver'
 import { getVehiclePreset, type VehicleParams } from '@core/vehicle'
 
 /** One stretch of a hand-built line: a length with a constant curvature. */
@@ -37,3 +39,20 @@ export const pieceLine = (pieces: readonly Piece[], stepM = 0.25): RacingLine =>
 
 /** The kart baseline with any fields overridden. */
 export const testCar = (extra: Partial<VehicleParams> = {}): VehicleParams => ({ ...getVehiclePreset('kart'), ...extra })
+
+/** Track conditions to lay under a hand-built line; anything left out stays neutral. */
+export type SurfaceAt = (s: number) => Partial<Pick<TrackSample, 'slopeRad' | 'crossSlope' | 'verticalCurvature' | 'gripFactor'>>
+
+/** A 10 m wide sampled track whose centreline is the line itself, with optional conditions (SIM-6, NFR-14). */
+export const trackUnder = (line: RacingLine, surface: SurfaceAt = () => ({})): TrackGeometry =>
+  sampledGeometry.compute({
+    samples: line.points.map((p) => ({ s: p.s, x: p.x, y: p.y, heading: p.heading, curvature: p.curvature, halfWidthM: 5, ...NEUTRAL_SURFACE, ...surface(p.s) })),
+  })
+
+/** Solver input for a hand-built line on a flat, neutral track, flying start. */
+export const pieceInput = (line: RacingLine, vehicle: VehicleParams = testCar(), surface?: SurfaceAt): SolverInput => ({
+  line,
+  track: trackUnder(line, surface),
+  vehicle,
+  boundary: 'flyingStartFreeFinish',
+})

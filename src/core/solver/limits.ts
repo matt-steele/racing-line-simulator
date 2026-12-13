@@ -1,0 +1,120 @@
+/**
+ * Per-sample limits: what the road, the grip model and gravity allow at each grid
+ * sample (SIM-1, SIM-6, SIM-7).
+ *
+ * With slope θ, cross-slope φ at the line's offset, vertical curvature κv and line curvature κ at speed v:
+ * - road load (per kg) = g cos θ cos φ + v² (κv + κ sin φ)
+ * - sideways demand on the tyres = v² κ cos φ − g sin φ (banking helps)
+ * - gravity along the track = −g sin θ (uphill slows the car)
+ * On v1's flat, unbanked, normal-grip track these reduce to g, v² κ and 0.
+ *
+ * @module core/solver/limits
+ */
+import type { GripModel, GripState } from '@core/grip'
+import type { MetersPerSecond } from '@core/units'
+import type { VehicleParams } from '@core/vehicle'
+import { GRAVITY } from './constants'
+import type { SolverGrid } from './resample'
+
+/** Most rounds of the cornering-limit search. It converges in one round with no downforce. */
+const MAX_LIMIT_ROUNDS = 100
+
+/** Speed the cornering search starts from, and returns at most, when the cap is unbounded (a car with no drag), m/s. */
+const SEARCH_START_SPEED = 1000
+
+/** The limits the sweeps need, all in m/s² or m/s, for one car on one grid. */
+export interface SampleLimits {
+  /**
+   * Fastest steady speed at a sample using all the sideways grip, never above `cap`.
+   *
+   * @param i - Sample index.
+   * @param cap - Speed to return when grip is not the limit, m/s.
+   * @returns m/s.
+   */
+  cornering(i: number, cap: MetersPerSecond): MetersPerSecond
+  /**
+   * Largest forward acceleration the tyres allow at a sample and speed.
+   *
+   * @param i - Sample index.
+   * @param v - Speed, m/s.
+   * @returns m/s².
+   */
+  drive(i: number, v: MetersPerSecond): number
+  /**
+   * Largest braking deceleration the tyres allow at a sample and speed.
+   *
+   * @param i - Sample index.
+   * @param v - Speed, m/s.
+   * @returns m/s².
+   */
+  brake(i: number, v: MetersPerSecond): number
+  /**
+   * Gravity's pull along the track at a sample: negative uphill.
+   *
+   * @param i - Sample index.
+   * @returns m/s².
+   */
+  gravityAlong(i: number): number
+}
+
+/**
+ * Builds the limits for a car on a grid, asking the grip model for every tyre limit.
+ *
+ * @param car - The car.
+ * @param grid - The solver grid with its track conditions.
+ * @param grip - The grip model (SIM-7).
+ * @returns The per-sample limits.
+ */
+export function sampleLimits(car: VehicleParams, grid: SolverGrid, grip: GripModel): SampleLimits {
+  // The tyres' view of sample i at speed v.
+  const state = (i: number, v: number): GripState => {
+    const k = grid.curvature[i]!
+    const bank = grid.crossSlope[i]!
+    // The speed term only exists over dips, crests and banking.
+    const lift = grid.verticalCurvature[i]! + k * Math.sin(bank)
+    const loadAccel = GRAVITY * Math.cos(grid.slope[i]!) * Math.cos(bank) + (lift === 0 ? 0 : v * v * lift)
+    const lateralAccel = v * v * k * Math.cos(bank) - GRAVITY * Math.sin(bank)
+    return { car, speed: v, loadAccel, gripFactor: grid.gripFactor[i]!, lateralAccel }
+  }
+  return {
+    cornering: (i, cap) => corneringSpeed(grid, grip, state, { i, cap }),
+    drive: (i, v) => grip.driveLimit(state(i, v)),
+    brake: (i, v) => grip.brakeLimit(state(i, v)),
+    gravityAlong: (i) => -GRAVITY * Math.sin(grid.slope[i]!),
+  }
+}
+
+/**
+ * Searches for the fastest speed whose sideways demand the tyres can still meet.
+ *
+ * Needs |v² κ cos φ − g sin φ| ≤ lateral limit(v). Starting from the cap, each round
+ * sets v² = (limit(v) ± g sin φ) / |κ cos φ|, which only ever lowers v and settles on
+ * the answer: in one round with no downforce, and in a few with it.
+ *
+ * @param grid - The solver grid.
+ * @param grip - The grip model.
+ * @param state - Builds the tyres' state at a sample and speed.
+ * @param at - The sample index and the speed cap, m/s.
+ * @param at.i - Sample index.
+ * @param at.cap - Speed cap, m/s.
+ * @returns The cornering limit, m/s.
+ */
+function corneringSpeed(grid: SolverGrid, grip: GripModel, state: (i: number, v: number) => GripState, at: { i: number; cap: number }): number {
+  // Step 1: the curvature term; on a straight, grip never limits speed.
+  const bank = grid.crossSlope[at.i]!
+  const a = grid.curvature[at.i]! * Math.cos(bank)
+  if (a === 0) return at.cap
+  // Step 2: banking toward the turn lowers the sideways demand by g sin φ.
+  const assist = Math.sign(a) * GRAVITY * Math.sin(bank)
+  // Step 3: start from the cap, kept finite so v² times the load terms never overflows.
+  const start = Number.isFinite(at.cap) ? at.cap : SEARCH_START_SPEED
+  let v2 = start * start
+  for (let round = 0; round < MAX_LIMIT_ROUNDS; round++) {
+    const next = Math.max(0, (grip.lateralLimit(state(at.i, Math.sqrt(v2))) + assist) / Math.abs(a))
+    if (next >= v2) break
+    const settled = v2 - next <= 1e-12 * v2
+    v2 = next
+    if (settled) break
+  }
+  return Math.sqrt(v2)
+}

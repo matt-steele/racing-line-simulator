@@ -85,6 +85,48 @@
       }
     },
     {
+      // NFR-14: past the builder, the physics core sees only sampled geometry. Same rules as src/core, plus no element types.
+      "files": ["src/core/line/**", "src/core/solver/**", "src/core/scoring/**", "src/core/grip/**"],
+      "rules": {
+        "no-restricted-imports": [
+          "error",
+          {
+            "paths": [
+              { "name": "react", "message": "The physics core must not import UI code (NFR-10)." },
+              { "name": "react-dom", "message": "The physics core must not import UI code (NFR-10)." },
+              { "name": "@render", "message": "The physics core must not import rendering code (NFR-10)." },
+              { "name": "@ui", "message": "The physics core must not import UI code (NFR-10)." },
+              { "name": "@state", "message": "The physics core must not import app state (NFR-10)." },
+              { "name": "@core/geometry", "importNames": ["TrackSpec", "TrackElementSpec", "StraightSpec", "CornerSpec", "ChicaneSpec", "TrackElementKind", "ElementGeometry", "TurnDirection", "ApexType", "ChicaneDirection", "ChicaneRestriction", "arcIntegratorGeometry"], "message": "Line, solver, scoring, grip and run drawing work on sampled track geometry only, never the element list (NFR-14)." }
+            ],
+            "patterns": [
+              { "group": ["../*", "../**"], "message": "Import other folders through their alias, not a relative path." },
+              { "group": ["@core/*/*", "!@core/*/*.suite"], "message": "Import a category through its entry point (NFR-12). Contract suites (*.suite) are the exception." },
+              { "group": ["react/*", "react-dom/*", "@testing-library/*"], "message": "The physics core must not import UI code (NFR-10)." }
+            ]
+          }
+        ]
+      }
+    },
+    {
+      // NFR-14: drawing the run uses only sampled geometry and solver output.
+      "files": ["src/render/RacingLineLayer.tsx", "src/render/speed-colors.ts"],
+      "rules": {
+        "no-restricted-imports": [
+          "error",
+          {
+            "paths": [
+              { "name": "@core/geometry", "importNames": ["TrackSpec", "TrackElementSpec", "StraightSpec", "CornerSpec", "ChicaneSpec", "TrackElementKind", "ElementGeometry", "TurnDirection", "ApexType", "ChicaneDirection", "ChicaneRestriction", "arcIntegratorGeometry"], "message": "Line, solver, scoring, grip and run drawing work on sampled track geometry only, never the element list (NFR-14)." }
+            ],
+            "patterns": [
+              { "group": ["../*", "../**"], "message": "Import other folders through their alias (@core/<category>, @render, @ui, @state), not a relative path." },
+              { "group": ["@core/*/*", "!@core/*/*.suite"], "message": "Import a category through its entry point, for example @core/geometry, not its internal files (NFR-12). Contract suites (*.suite) are the exception." }
+            ]
+          }
+        ]
+      }
+    },
+    {
       // why: Tests are allowed long describe blocks and inline callbacks without doc comments.
       "files": ["**/*.test.ts", "**/*.test.tsx", "**/*.suite.ts", "**/*.perf.ts", "**/*.spec.ts", "e2e/**", "src/test/**"],
       "rules": {
@@ -93,6 +135,29 @@
         "jsdoc-js/require-description": "off",
         "jsdoc/require-param": "off",
         "jsdoc/require-returns-description": "off"
+      }
+    },
+    {
+      // why: tests and contract suites build tracks from element specs to set up their cases; they keep the plain src/core rules.
+      "files": ["src/core/**/*.test.ts", "src/core/**/*.suite.ts", "src/core/**/*.perf.ts"],
+      "rules": {
+        "no-restricted-imports": [
+          "error",
+          {
+            "paths": [
+              { "name": "react", "message": "The physics core must not import UI code (NFR-10)." },
+              { "name": "react-dom", "message": "The physics core must not import UI code (NFR-10)." },
+              { "name": "@render", "message": "The physics core must not import rendering code (NFR-10)." },
+              { "name": "@ui", "message": "The physics core must not import UI code (NFR-10)." },
+              { "name": "@state", "message": "The physics core must not import app state (NFR-10)." }
+            ],
+            "patterns": [
+              { "group": ["../*", "../**"], "message": "Import other folders through their alias, not a relative path." },
+              { "group": ["@core/*/*", "!@core/*/*.suite"], "message": "Import a category through its entry point (NFR-12). Contract suites (*.suite) are the exception." },
+              { "group": ["react/*", "react-dom/*", "@testing-library/*"], "message": "The physics core must not import UI code (NFR-10)." }
+            ]
+          }
+        ]
       }
     },
     {

@@ -30,6 +30,11 @@ export function trackAt(geometry: TrackGeometry, s: Meters): TrackSample {
     heading: mix(a.heading, b.heading),
     curvature: mix(a.curvature, b.curvature),
     halfWidthM: mix(a.halfWidthM, b.halfWidthM),
+    slopeRad: mix(a.slopeRad, b.slopeRad),
+    // A profile cannot be blended as a whole, so take the nearer sample's; crossSlopeUnder blends values.
+    crossSlope: t < 0.5 ? a.crossSlope : b.crossSlope,
+    verticalCurvature: mix(a.verticalCurvature, b.verticalCurvature),
+    gripFactor: mix(a.gripFactor, b.gripFactor),
     elementIndex: t < 1 ? a.elementIndex : b.elementIndex,
   }
 }

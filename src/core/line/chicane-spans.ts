@@ -9,7 +9,7 @@
  *
  * @module core/line/chicane-spans
  */
-import { offsetPoint, type TrackGeometry, trackAt } from '@core/geometry'
+import { type CornerFeature, offsetPoint, type TrackGeometry, trackAt } from '@core/geometry'
 import type { ControlPoint } from './control-points'
 import type { LineRows } from './line-sampler'
 import { minimumCurvatureOffsets } from './min-curvature'
@@ -25,6 +25,23 @@ interface RowSpan {
 /** Fewest rows worth optimising: two held at each end and at least one free. */
 const MIN_ROWS = 5
 
+/** Opposite corners closer than this, with no element labels to go by, count as one chicane, metres. */
+const ADJACENT_M = 1
+
+/**
+ * Whether two neighbouring corners form a chicane. Element labels decide when both
+ * have them; otherwise (raw sampled tracks, NFR-14) opposite corners that touch do.
+ *
+ * @param a - The earlier corner.
+ * @param b - The later corner.
+ * @returns True for a chicane.
+ */
+function isChicanePair(a: CornerFeature, b: CornerFeature): boolean {
+  // Labels are optional, so fall back to the shape itself.
+  if (a.elementIndex !== undefined && b.elementIndex !== undefined) return a.elementIndex === b.elementIndex
+  return a.side !== b.side && b.startS - a.endS <= ADJACENT_M
+}
+
 /**
  * Finds the rows from the control point before a chicane's first apex to the one after its last apex.
  *
@@ -37,8 +54,8 @@ function chicaneSpans(geometry: TrackGeometry, points: readonly ControlPoint[], 
   const spans: RowSpan[] = []
   const last = rowAt(Infinity)
   for (let c = 0; c + 1 < geometry.corners.length; c++) {
-    // Step 1: a chicane is two corner features from the same element.
-    if (geometry.corners[c]!.elementIndex !== geometry.corners[c + 1]!.elementIndex) continue
+    // Step 1: a chicane is two opposite corners that belong together.
+    if (!isChicanePair(geometry.corners[c]!, geometry.corners[c + 1]!)) continue
     // Step 2: its span runs from the point before its first apex to the point after its last apex.
     const first = points.findIndex((p) => p.cornerIndex === c && p.kind === 'apex')
     const lastApex = points.findLastIndex((p) => p.cornerIndex === c + 1 && p.kind === 'apex')

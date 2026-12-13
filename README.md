@@ -17,10 +17,11 @@ The code is split by category (NFR-11). Each category has one entry point (`inde
 | --- | --- | --- | --- |
 | `src/core/units` | `@core/units` | SI unit types and angle helpers | (shared types) |
 | `src/core/contract` | `@core/contract` | The one contract every physics component implements | `PhysicsComponent<Input, Output>` |
-| `src/core/geometry` | `@core/geometry` | Track spec in, sampled centreline, edges and corners out (TRK) | `TrackGeometryBuilder` |
+| `src/core/geometry` | `@core/geometry` | Track spec (or raw samples) in; sampled centreline with slope, cross-slope profile, vertical curvature and grip per sample, edges and corners out (TRK, SIM-6) | `TrackGeometryBuilder` |
 | `src/core/vehicle` | `@core/vehicle` | Car types and baselines loaded from `presets/vehicles.json` (CAR) | `VehicleParams` |
 | `src/core/line` | `@core/line` | Racing line through the track (LINE) | `LineGenerator` |
-| `src/core/solver` | `@core/solver` | Speed, time, G, pedals and steering along a line: point mass on a friction circle, quasi-steady-state sweeps, samples every 0.1 m (SIM) | `SpeedSolver` |
+| `src/core/solver` | `@core/solver` | Speed, time, G, pedals and steering along a line: point mass, quasi-steady-state sweeps, samples every 0.1 m, named start and finish mode (SIM, SIM-8) | `SpeedSolver` |
+| `src/core/grip` | `@core/grip` | Swappable tyre grip models; v1 is the friction circle with downforce (SIM-7) | `GripModel` |
 | `src/core/scoring` | `@core/scoring` | Run summary for the outcomes strip (SCORE-1); run versus optimal from M4 | `RunSummary`, `Scorer` |
 | `src/render` | `@render` | SVG drawing layers for the track view (VIZ) | `LayerProps<Data>` |
 | `src/ui` | `@ui` | Editor controls and panels | `ControlProps<Value>` |
@@ -29,6 +30,7 @@ The code is split by category (NFR-11). Each category has one entry point (`inde
 Rules of the road:
 
 - `src/core` is pure TypeScript: no React, DOM, rendering, UI or state imports (NFR-10). All units inside it are SI.
+- The line, solver, scoring and run drawing read only sampled track geometry; element references are optional labels (NFR-14). A lint rule keeps the element list inside geometry, state and the editor UI, and `src/core/solver/raw-samples.test.ts` runs them on raw samples.
 - Solver golden files live in `src/core/solver/__golden__/`. If a change moves them on purpose, update them with `npx vitest run -u src/core/solver/golden.test.ts` and say why in the pull request (NFR-6).
 - Every physics component passes the shared contract suite (`describePhysicsContract`) plus its category's own suite.
 - Files stay under 250 lines and functions under 50 (NFR-11).

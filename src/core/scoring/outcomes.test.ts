@@ -1,11 +1,11 @@
 // SCORE-1, T-029: the outcome numbers match the solver output.
 import { describe, expect, it } from 'vitest'
 import { quasiSteadySolver } from '@core/solver'
-import { pieceLine, testCar } from '@test/line-builders'
+import { pieceInput, pieceLine } from '@test/line-builders'
 import { summarizeRun } from './outcomes'
 
 describe('summarizeRun (SCORE-1)', () => {
-  const result = quasiSteadySolver.compute({ line: pieceLine([{ lengthM: 100, curvature: 0 }, { lengthM: 30, curvature: 1 / 10 }, { lengthM: 100, curvature: 0 }]), vehicle: testCar() })
+  const result = quasiSteadySolver.compute(pieceInput(pieceLine([{ lengthM: 100, curvature: 0 }, { lengthM: 30, curvature: 1 / 10 }, { lengthM: 100, curvature: 0 }])))
   const summary = summarizeRun(result)
 
   it('reports total time and distance straight from the solver', () => {

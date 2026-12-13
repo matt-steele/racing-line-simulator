@@ -7,6 +7,7 @@
 import type { PhysicsComponent } from '@core/contract'
 import type { Meters, PerMeter, Radians, Vec2 } from '@core/units'
 import type { TrackElementKind, TrackSpec } from './spec'
+import { FLAT_CROSS_SLOPE, type CrossSlopeProfile } from './cross-slope'
 
 /** Position and heading at a point on the centreline. */
 export interface Pose extends Vec2 {
@@ -22,14 +23,31 @@ export interface TrackSample extends Pose {
   readonly curvature: PerMeter
   /** Half the track width at this point, in metres. */
   readonly halfWidthM: Meters
-  /** Index of the element this sample belongs to. */
-  readonly elementIndex: number
+  /** Uphill angle along the direction of travel, radians. Always 0 in v1 (SIM-6). */
+  readonly slopeRad: Radians
+  /**
+   * Cross-slope at every position across the width, for camber, banking and crowned
+   * surfaces. Flat in v1 (SIM-6). Read it with `crossSlopeAt` at the line's offset.
+   */
+  readonly crossSlope: CrossSlopeProfile
+  /** Vertical curvature, 1/m; positive is a dip (compression), negative a crest. Always 0 in v1 (SIM-6). */
+  readonly verticalCurvature: PerMeter
+  /** Surface grip relative to normal, dimensionless; 1 is normal. Always 1 in v1 (SIM-6). */
+  readonly gripFactor: number
+  /**
+   * Index of the element this sample came from: an optional label for the editor (NFR-14).
+   * Absent for tracks made from raw samples, such as imported tracks.
+   */
+  readonly elementIndex?: number
 }
+
+/** The track conditions every v1 sample carries: level, flat across, normal grip (SIM-6). */
+export const NEUTRAL_SURFACE = { slopeRad: 0, crossSlope: FLAT_CROSS_SLOPE, verticalCurvature: 0, gripFactor: 1 } as const
 
 /** One corner the racing line must negotiate. A chicane contributes two. */
 export interface CornerFeature {
-  /** Index of the element the corner belongs to. */
-  readonly elementIndex: number
+  /** Index of the element the corner belongs to: an optional label (NFR-14). Two corners with the same index form a chicane. */
+  readonly elementIndex?: number
   /** Centreline distance where the corner starts turning, in metres. */
   readonly startS: Meters
   /** Centreline distance where the corner stops turning, in metres. */
@@ -76,7 +94,7 @@ export interface TrackGeometry {
   readonly samples: readonly TrackSample[]
   /** Spacing between samples, in metres. */
   readonly sampleStepM: Meters
-  /** Per-element summaries, in driving order. */
+  /** Per-element summaries, in driving order, for the editor only. Empty for tracks made from raw samples (NFR-14). */
   readonly elements: readonly ElementGeometry[]
   /** Corners in driving order, used by the line generator. */
   readonly corners: readonly CornerFeature[]

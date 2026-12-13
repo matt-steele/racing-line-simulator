@@ -1,14 +1,14 @@
 // Quasi-steady-state solver: contract suite and known-answer physics tests (SIM-1, SIM-2, T-026, T-027, T-028).
 import { describe, expect, it } from 'vitest'
-import { pieceLine, testCar } from '@test/line-builders'
+import { pieceInput, pieceLine, testCar } from '@test/line-builders'
 import { AIR_DENSITY, GRAVITY } from './constants'
 import { quasiSteadySolver } from './qss-solver'
 import { describeSolverContract } from './solver-contract.suite'
-import { corneringLimit, topSpeed } from './vehicle-model'
+import { topSpeed } from './vehicle-model'
 
 describeSolverContract(quasiSteadySolver)
 
-const solve = (line: ReturnType<typeof pieceLine>, car = testCar()) => quasiSteadySolver.compute({ line, vehicle: car })
+const solve = (line: ReturnType<typeof pieceLine>, car = testCar()) => quasiSteadySolver.compute(pieceInput(line, car))
 
 /** The sample nearest a distance along the line. */
 const at = (result: ReturnType<typeof solve>, s: number) =>
@@ -66,9 +66,10 @@ describe('known answers (SIM-1)', () => {
     expect(result.samples[0]!.speed).toBeCloseTo(topSpeed(car), 6)
   })
 
-  it('caps the cornering limit at the cap when downforce outgrows the curvature', () => {
-    expect(corneringLimit(testCar({ downforceClA: 8, massKg: 100 }), 0.001, 50)).toBe(50)
-    expect(corneringLimit(testCar(), 0, 42)).toBe(42)
+  it('runs flat out through a gentle bend when downforce outgrows the curvature', () => {
+    const car = testCar({ downforceClA: 8, massKg: 100, dragCdA: 1 })
+    const result = solve(pieceLine([{ lengthM: 400, curvature: 0.001 }]), car)
+    expect(Math.min(...result.samples.map((p) => p.speed))).toBeCloseTo(topSpeed(car), 6)
   })
 })
 

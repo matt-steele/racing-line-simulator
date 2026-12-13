@@ -6,7 +6,7 @@ import type { ChicaneRestriction, ChicaneSpec } from '@core/geometry'
 import { getVehiclePreset } from '@core/vehicle'
 import { chicane, straight } from '@test/track-arbitraries'
 import { quasiSteadySolver } from './qss-solver'
-import { lineFor } from './solver-contract.suite'
+import { inputFor } from './solver-contract.suite'
 import { topSpeed } from './vehicle-model'
 
 /** Kart track widths from the presets: indoor, outdoor club and CIK Grade 1. */
@@ -25,10 +25,10 @@ const STRAIGHT_M = 150
  */
 function chicaneDrop(restriction: ChicaneRestriction, widthM: number, direction: ChicaneSpec['direction'] = 'left-right') {
   const kart = getVehiclePreset('kart')
-  const line = lineFor({
+  const input = inputFor({
     elements: [straight('a', { widthM, lengthM: STRAIGHT_M }), chicane('b', { widthM, restriction, direction }), straight('c', { widthM, lengthM: STRAIGHT_M })],
   })
-  const { samples } = quasiSteadySolver.compute({ line, vehicle: kart })
+  const { samples } = quasiSteadySolver.compute(input)
   const slowest = Math.min(...samples.map((p) => p.speed))
   return { drop: 1 - slowest / topSpeed(kart), peakBrake: Math.max(...samples.map((p) => p.brake)) }
 }

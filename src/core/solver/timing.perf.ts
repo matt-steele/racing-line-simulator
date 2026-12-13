@@ -58,7 +58,7 @@ describe('solve time (NFR-1)', () => {
 
   it('solves a 500 m track inside a third of a frame on CI (one frame on a phone)', () => {
     expect(line.lengthM).toBeGreaterThan(450)
-    const ms = medianMs(() => quasiSteadySolver.compute({ line, vehicle: kart }))
+    const ms = medianMs(() => quasiSteadySolver.compute({ line, track: geometry, vehicle: kart, boundary: 'flyingStartFreeFinish' }))
     console.info(`solver: ${ms.toFixed(2)} ms for ${line.lengthM.toFixed(0)} m`)
     expect(ms).toBeLessThan(FRAME_MS / PHONE_SLOWDOWN)
   })
@@ -67,7 +67,7 @@ describe('solve time (NFR-1)', () => {
     const ms = medianMs(() => {
       const g = arcIntegratorGeometry.compute(TYPICAL_TRACK)
       const l = widestArcLine.compute({ geometry: g, edgeMarginM: 0.8 })
-      quasiSteadySolver.compute({ line: l, vehicle: kart })
+      quasiSteadySolver.compute({ line: l, track: g, vehicle: kart, boundary: 'flyingStartFreeFinish' })
     })
     console.info(`geometry + line + solver: ${ms.toFixed(2)} ms`)
     expect(ms).toBeLessThan(FRAME_MS / PHONE_SLOWDOWN)
