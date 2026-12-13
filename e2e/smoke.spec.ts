@@ -49,17 +49,23 @@ test('shows the starting track and its widest-arc line', async ({ page }) => {
   await expect(page.getByTestId('handle-c0-apex-0')).toBeAttached()
 })
 
-test('adds, reorders and deletes elements on the map, keeping at least two (TRK-1, PREF-6)', async ({ page }) => {
+test('adds, retypes and deletes elements on the map, keeping at least two (TRK-1, PREF-6)', async ({ page }) => {
   await page.getByRole('button', { name: 'Add element' }).click()
   await page.getByRole('menuitem', { name: 'Chicane' }).click()
   await expect(page.getByRole('region', { name: 'Edit element 4' })).toBeVisible()
   // A chicane adds two apex handles.
   await expect(page.getByTestId('handle-c1-apex-0')).toBeAttached()
   await expect(page.getByTestId('handle-c2-apex-0')).toBeAttached()
-  await page.getByRole('button', { name: /Move earlier/ }).click()
-  await expect(page.getByRole('region', { name: 'Edit element 3' })).toContainText('Chicane')
+  // Change its type to a straight and back: the chicane's settings return.
+  const editor = page.getByRole('region', { name: 'Edit element 4' })
+  const restriction = editor.getByRole('slider', { name: /Restriction/ })
+  await restriction.fill('1')
+  await editor.getByRole('radio', { name: 'Straight' }).click()
+  await expect(page.getByTestId('handle-c2-apex-0')).toHaveCount(0)
+  await editor.getByRole('radio', { name: 'Chicane' }).click()
+  await expect(restriction).toHaveAttribute('aria-valuetext', 'Tight')
   // Delete with the red X beside the selection until two are left; then the X is hidden.
-  await page.getByRole('button', { name: 'Delete element 3' }).click()
+  await page.getByRole('button', { name: 'Delete element 4' }).click()
   await expect(page.getByRole('button', { name: /Delete element/ })).toHaveCount(0)
   await page.getByRole('button', { name: 'Fit track to screen' }).click()
   await tapTrackStart(page)

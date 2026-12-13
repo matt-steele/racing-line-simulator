@@ -82,8 +82,11 @@ function chicaneRule(restriction: ChicaneRestriction): ChicaneRule {
 /** A straight is this many track widths long by default. */
 const STRAIGHT_WIDTHS = 6
 
-/** No element is ever shorter than this, in metres. */
+/** No element's default length is shorter than this, in metres; a straight's slider can go shorter. */
 export const MIN_ELEMENT_LENGTH_M = 2
+
+/** Shortest a straight may be set to, metres: short enough for future flexibility, such as tiny joins (TRK-3). */
+export const MIN_STRAIGHT_LENGTH_M = 1
 
 /**
  * Default centreline radius of a corner.

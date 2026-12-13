@@ -202,15 +202,6 @@ button {
   padding: 0.75rem 0.9rem 2rem;
 }
 
-.order-buttons {
-  display: flex;
-  gap: 0.5rem;
-}
-
-.order-buttons .text-button {
-  flex: 1;
-}
-
 /* Tablet and desktop: track on the left, panel on the right. */
 @media (min-width: 900px) {
   .app-main {

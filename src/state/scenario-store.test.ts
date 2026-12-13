@@ -1,4 +1,4 @@
-// Scenario store: add, remove (minimum of two), reorder and edit elements (TRK-1), units (PREF-1).
+// Scenario store: add, remove (minimum of two), change type and edit elements (TRK-1), units (PREF-1).
 import { beforeEach, describe, expect, it } from 'vitest'
 import { INITIAL_STATE, MIN_ELEMENTS, useScenarioStore } from './scenario-store'
 
@@ -56,13 +56,39 @@ describe('scenario store', () => {
     expect(state().selectedId).toBeNull()
   })
 
-  it('moves elements and ignores moves past the ends', () => {
-    state().moveElement('e2', -1)
-    expect(state().track.elements.map((e) => e.id)).toEqual(['e2', 'e1', 'e3'])
-    state().moveElement('e2', -1)
-    expect(state().track.elements.map((e) => e.id)).toEqual(['e2', 'e1', 'e3'])
-    state().moveElement('missing', 1)
-    expect(state().track.elements.map((e) => e.id)).toEqual(['e2', 'e1', 'e3'])
+  it('changes an element\'s type in place and restores its last settings when changed back (TRK-1)', () => {
+    // Dial in the corner, then make it a chicane.
+    state().updateElement('e2', { turnDeg: 45, direction: 'left', tightness: 0.9 })
+    const dialled = state().track.elements[1]!
+    state().changeKind('e2', 'chicane')
+    const chicane = state().track.elements[1]!
+    expect(chicane).toMatchObject({ id: 'e2', kind: 'chicane', restriction: 0.5, widthM: dialled.widthM })
+    // Tune the chicane, go back to a corner: the corner settings return.
+    state().updateElement('e2', { restriction: 1 })
+    state().changeKind('e2', 'corner')
+    expect(state().track.elements[1]).toEqual(dialled)
+    // And the chicane settings are remembered too.
+    state().changeKind('e2', 'chicane')
+    expect(state().track.elements[1]).toMatchObject({ kind: 'chicane', restriction: 1 })
+    expect(state().track.elements.map((e) => e.id)).toEqual(['e1', 'e2', 'e3'])
+  })
+
+  it('keeps the current width when restoring a remembered type', () => {
+    state().changeKind('e2', 'straight')
+    state().setAllWidths(12)
+    state().changeKind('e2', 'corner')
+    expect(state().track.elements[1]!.widthM).toBe(12)
+  })
+
+  it('ignores a type change to the same type or for a missing element, and forgets removed elements', () => {
+    const before = state().track
+    state().changeKind('e2', 'corner')
+    state().changeKind('missing', 'chicane')
+    expect(state().track).toBe(before)
+    state().changeKind('e1', 'corner')
+    expect(state().kindMemory.e1).toBeDefined()
+    state().removeElement('e1')
+    expect(state().kindMemory.e1).toBeUndefined()
   })
 
   it('updates fields but never the id or kind', () => {

@@ -8,7 +8,7 @@
  */
 import { create } from 'zustand'
 import { exitWidthM, type TrackElementKind, type TrackElementSpec, type TrackSpec } from '@core/geometry'
-import { createElement } from './element-factory'
+import { createElement, switchKind, type KindMemory } from './element-factory'
 
 /** Display units (PREF-1). The simulation is always SI. */
 export type UnitSystem = 'metric' | 'imperial'
@@ -26,6 +26,8 @@ export interface ScenarioState {
   readonly units: UnitSystem
   /** Counter used to make unique element ids. */
   readonly nextId: number
+  /** Per element id, the last settings of each type it has been, so a type change can be undone by changing back (TRK-1). */
+  readonly kindMemory: Readonly<Record<string, KindMemory>>
 }
 
 /** The store's actions. */
@@ -34,11 +36,11 @@ export interface ScenarioActions {
   addElement(kind: TrackElementKind): void
   /** Removes an element, unless the track would drop below the minimum. */
   removeElement(id: string): void
-  /** Moves an element one place earlier (-1) or later (+1). */
-  moveElement(id: string, step: -1 | 1): void
+  /** Changes an element's type in place, restoring that type's last settings if it had any (TRK-1). */
+  changeKind(id: string, kind: TrackElementKind): void
   /** Sets every element to the same width (TRK-2). */
   setAllWidths(widthM: number): void
-  /** Changes some fields of an element. The kind cannot change. */
+  /** Changes some fields of an element. The kind cannot change here; use changeKind. */
   updateElement(id: string, patch: Partial<TrackElementSpec>): void
   /** Opens an element in the editor, or closes the editor with null. */
   select(id: string | null): void
@@ -54,22 +56,7 @@ export const INITIAL_STATE: ScenarioState = {
   selectedId: 'e2',
   units: 'metric',
   nextId: 4,
-}
-
-/**
- * Returns a copy of a list with one item moved.
- *
- * @param list - The list.
- * @param from - Index of the item to move.
- * @param to - Index it should end up at.
- * @returns The new list.
- */
-function moveItem<T>(list: readonly T[], from: number, to: number): T[] {
-  // Take the item out, then put it back at its new place.
-  const copy = [...list]
-  const [item] = copy.splice(from, 1)
-  copy.splice(to, 0, item as T)
-  return copy
+  kindMemory: {},
 }
 
 /** The scenario store hook. */
@@ -90,16 +77,18 @@ export const useScenarioStore = create<ScenarioState & ScenarioActions>()((set) 
       // Enforce the minimum, then clear the selection if it was the removed element.
       if (state.track.elements.length <= MIN_ELEMENTS) return state
       const elements = state.track.elements.filter((e) => e.id !== id)
-      return { track: { elements }, selectedId: state.selectedId === id ? null : state.selectedId }
+      const { [id]: _forgotten, ...kindMemory } = state.kindMemory
+      return { track: { elements }, selectedId: state.selectedId === id ? null : state.selectedId, kindMemory }
     }),
-  moveElement: (id, step) =>
+  changeKind: (id, kind) =>
     set((state) => {
-      // Ignore moves past either end.
-      const elements = state.track.elements
-      const from = elements.findIndex((e) => e.id === id)
-      const to = from + step
-      if (from < 0 || to < 0 || to >= elements.length) return state
-      return { track: { elements: moveItem(elements, from, to) } }
+      // Step 1: nothing to do for a missing element or the same type.
+      const current = state.track.elements.find((e) => e.id === id)
+      if (!current || current.kind === kind) return state
+      // Step 2: swap it in place, remembering the old type's settings.
+      const { element, memory } = switchKind(current, kind, state.kindMemory[id])
+      const elements = state.track.elements.map((e) => (e.id === id ? element : e))
+      return { track: { elements }, kindMemory: { ...state.kindMemory, [id]: memory } }
     }),
   updateElement: (id, patch) =>
     set((state) => ({
