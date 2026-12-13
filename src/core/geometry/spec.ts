@@ -97,6 +97,13 @@ export interface TrackSpec {
   /**
    * Where the first element starts. Leave out for the origin, heading east. Building
    * backwards moves it so the existing elements stay where they are (PREF-6).
+   * Given before {@link TrackSpec.rotationRad} is applied.
    */
   readonly start?: Pose
+  /**
+   * Rotation of the whole track about the world origin, radians, counter-clockwise (TRK-18).
+   * It turns the track within the world, not the view, so a background photo stays put.
+   * Leave out for no rotation.
+   */
+  readonly rotationRad?: number
 }

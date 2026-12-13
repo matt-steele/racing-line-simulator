@@ -36,8 +36,11 @@ export interface TrackViewProps {
   readonly units: DisplayUnits
   /** Called with an element index when the user taps it, or -1 when they tap off the track. */
   readonly onSelect: (index: number) => void
-  /** Extra controls drawn over the map, given the view's projection so they can follow the track (VIZ-9). */
-  readonly overlay?: (projection: Projection) => ReactNode
+  /**
+   * Extra controls drawn over the map, given the view's projection so they can follow the track (VIZ-9),
+   * and a function that holds the view still while a gesture changes the track's bounds.
+   */
+  readonly overlay?: (projection: Projection, pinView: () => void) => ReactNode
 }
 
 /** A pointer that moves less than this between down and up counts as a tap, in pixels. */
@@ -89,7 +92,7 @@ function useTapDetection(base: ReturnType<typeof usePanZoom>['handlers'], onTap:
 export function TrackView({ geometry, line, run, selectedIndex, units, onSelect, overlay, showHandles = true }: TrackViewProps) {
   // Step 1: pan and zoom, fitted to the track until the user takes over.
   const svgRef = useRef<SVGSVGElement>(null)
-  const { view, fit, handlers } = usePanZoom(svgRef, geometry.bounds)
+  const { view, fit, pin, handlers } = usePanZoom(svgRef, geometry.bounds)
   // Step 2: every screen-to-world conversion goes through one projection (VIZ-9); a tap selects the element under the finger.
   const projection = useMemo(() => topDownProjection(view), [view])
   const tap = useTapDetection(handlers, (x, y) => {
@@ -111,7 +114,7 @@ export function TrackView({ geometry, line, run, selectedIndex, units, onSelect,
         ⤢
       </button>
       <ScaleBar pxPerMeter={px} units={units} />
-      {overlay?.(projection)}
+      {overlay?.(projection, pin)}
     </div>
   )
 }

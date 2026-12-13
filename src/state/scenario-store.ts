@@ -9,7 +9,7 @@
  */
 import { create } from 'zustand'
 import type { HandleEdit } from '@core/line'
-import { exitWidthM, startBefore, TRACK_ORIGIN, type TrackElementKind, type TrackElementSpec, type TrackSpec } from '@core/geometry'
+import { exitWidthM, startBefore, startForRotation, TRACK_ORIGIN, type TrackElementKind, type TrackElementSpec, type TrackSpec } from '@core/geometry'
 import { createElement, switchKind, type KindMemory } from './element-factory'
 import { EMPTY_HISTORY, record, redo, undo, type History } from './history'
 
@@ -64,6 +64,8 @@ export interface ScenarioActions {
   moveHandle(id: string, edit: HandleEdit): void
   /** Puts the line back to the default widest-arc line (LINE-5). Undoable. */
   resetLine(): void
+  /** Turns the whole track to a rotation, radians, about a world pivot that stays put (TRK-18). One drag is one undo step. */
+  rotateTrack(rotationRad: number, pivot: { x: number; y: number }): void
   /** Steps back one edit, if there is one (LINE-5). */
   undo(): void
   /** Steps forward one undone edit, if there is one (LINE-5). */
@@ -119,6 +121,20 @@ function restore(state: ScenarioState, step: { snapshot: UndoSnapshot; history: 
 }
 
 /**
+ * A track turned to a new rotation about a world pivot that stays put (TRK-18).
+ *
+ * @param track - The track.
+ * @param rotationRad - New rotation, radians.
+ * @param pivot - World point that must not move, metres.
+ * @returns The track with its rotation and (unrotated) start updated.
+ */
+function rotated(track: TrackSpec, rotationRad: number, pivot: { x: number; y: number }): TrackSpec {
+  // Slide the unrotated start so the pivot lands back in place after the new rotation.
+  const start = startForRotation(track.start ?? TRACK_ORIGIN, track.rotationRad ?? 0, rotationRad, pivot)
+  return { ...track, start, rotationRad }
+}
+
+/**
  * Inserts a new element at a seam and selects it (TRK-1).
  *
  * @param state - Current state.
@@ -158,7 +174,7 @@ export const useScenarioStore = create<ScenarioState & ScenarioActions>()((set) 
       const element = createElement(kind, id, first?.widthM ?? 8)
       // Step 2: move the track's start back so the new element ends where the track used to begin.
       const start = startBefore(element, state.track.start ?? TRACK_ORIGIN)
-      return commit(state, { track: { elements: [element, ...state.track.elements], start }, selectedId: id, nextId: state.nextId + 1 })
+      return commit(state, { track: { ...state.track, elements: [element, ...state.track.elements], start }, selectedId: id, nextId: state.nextId + 1 })
     }),
   insertElement: (kind, index) => set((state) => insertAt(state, kind, index)),
   removeElement: (id) =>
@@ -192,6 +208,7 @@ export const useScenarioStore = create<ScenarioState & ScenarioActions>()((set) 
   setUnits: (units) => set({ units }),
   moveHandle: (id, edit) => set((state) => commit(state, { lineEdits: { ...state.lineEdits, [id]: edit } }, `handle:${id}`)),
   resetLine: () => set((state) => (Object.keys(state.lineEdits).length === 0 ? state : commit(state, { lineEdits: {} }))),
+  rotateTrack: (rotationRad, pivot) => set((state) => commit(state, { track: rotated(state.track, rotationRad, pivot) }, 'rotate')),
   undo: () => set((state) => restore(state, undo(state.history, snapshotOf(state)))),
   redo: () => set((state) => restore(state, redo(state.history, snapshotOf(state)))),
 }))

@@ -8,7 +8,7 @@ import { useMemo } from 'react'
 import { summarizeRun } from '@core/scoring'
 import { TrackView } from '@render'
 import { useRacingLine, useScenarioStore, useSolvedRun, useTrackGeometry, useUiStore } from '@state'
-import { AppMenu, EditorPanel, LineHandles, MapEditControls, OutcomesStrip, TrackSettings, UndoControls } from '@ui'
+import { AppMenu, EditorPanel, LineHandles, MapEditControls, OutcomesStrip, TrackRotateControl, TrackSettings, UndoControls } from '@ui'
 
 /**
  * Root component of the app.
@@ -51,13 +51,14 @@ function App() {
           units={units}
           onSelect={onSelect}
           showHandles={false}
-          overlay={(projection) => (
+          overlay={(projection, pinView) => (
             <>
               <OutcomesStrip summary={summary} units={units} open={outcomesOpen} onOpenChange={setOutcomesOpen} />
               <UndoControls showReset={!editorOn} />
               {!editorOn && <LineHandles geometry={geometry} line={line} projection={projection} />}
               {editorOn && (
                 <>
+                  <TrackRotateControl geometry={geometry} projection={projection} pinView={pinView} />
                   <MapEditControls geometry={geometry} projection={projection} />
                   <TrackSettings />
                 </>
