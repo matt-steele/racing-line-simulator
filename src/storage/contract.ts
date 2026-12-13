@@ -86,10 +86,30 @@ export interface SaveSummary {
   readonly savedAt: number
 }
 
-/** A save with its contents. */
-export interface SavedScenario extends SaveSummary {
-  /** The scenario, already upgraded to the current format (TRK-9). */
-  readonly data: ScenarioData
+/** A named save with its contents. */
+export interface NamedSave<T> extends SaveSummary {
+  /** The contents, already upgraded to the current format (TRK-9). */
+  readonly data: T
+}
+
+/** A saved scenario with its contents. */
+export type SavedScenario = NamedSave<ScenarioData>
+
+/** A saved car with its type, sliders and driveline. */
+export type SavedCar = NamedSave<CarChoice>
+
+/** Saves, lists, loads, renames and deletes named items of one kind (PREF-2, PREF-8). */
+export interface NamedStore<T> {
+  /** Lists every save, newest first. */
+  list(): Promise<readonly SaveSummary[]>
+  /** Loads one save by id, or null if there is none or it cannot be read. */
+  load(id: string): Promise<NamedSave<T> | null>
+  /** Saves under a name: a new save, or over an existing one when its id is given. */
+  save(name: string, data: T, id?: string): Promise<SaveSummary>
+  /** Renames a save; does nothing if it is gone. */
+  rename(id: string, name: string): Promise<void>
+  /** Deletes a save; does nothing if it is gone. */
+  remove(id: string): Promise<void>
 }
 
 /** The scenario being worked on, kept automatically so it comes back on reload (PREF-2). */
@@ -113,20 +133,12 @@ export class StorageError extends Error {
   }
 }
 
-/** Saves, lists, loads, renames and deletes named scenarios (PREF-2, PREF-8). */
-export interface ScenarioStorage {
+/** Saves, lists, loads, renames and deletes named scenarios, and named cars beside them (PREF-2, PREF-8). */
+export interface ScenarioStorage extends NamedStore<ScenarioData> {
   /** Short id of the implementation, such as `storage/local`. */
   readonly id: string
-  /** Lists every save, newest first. */
-  list(): Promise<readonly SaveSummary[]>
-  /** Loads one save by id, or null if there is none or it cannot be read. */
-  load(id: string): Promise<SavedScenario | null>
-  /** Saves a scenario under a name: a new save, or over an existing one when its id is given. */
-  save(name: string, data: ScenarioData, id?: string): Promise<SaveSummary>
-  /** Renames a save; does nothing if it is gone. */
-  rename(id: string, name: string): Promise<void>
-  /** Deletes a save; does nothing if it is gone. */
-  remove(id: string): Promise<void>
+  /** The named car saves, kept apart from the scenarios. */
+  readonly cars: NamedStore<CarChoice>
   /** Keeps the scenario being worked on, replacing the last one (PREF-2 autosave). Not listed as a named save. */
   saveWorking(copy: WorkingCopy): Promise<void>
   /** The scenario being worked on when the app last ran, or null if there is none or it cannot be read. */

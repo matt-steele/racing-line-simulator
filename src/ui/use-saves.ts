@@ -1,25 +1,25 @@
 /**
- * The saves panel's data and actions (PREF-2): the list of named saves, and
+ * Track saves' data and actions (PREF-2): the list of named saves, and
  * save, load, rename and delete through the active storage (PREF-8).
  *
  * @module ui/use-saves
  */
 import { useCallback, useEffect, useState } from 'react'
 import { activeStorage, scenarioOf, useScenarioStore } from '@state'
-import { cleanName, StorageError, type SaveSummary } from '@storage'
+import { cleanName, StorageError, type NamedStore, type SaveSummary } from '@storage'
 
 /** Runs one action and shows the note it returns, or its error. */
-type Runner = (action: () => Promise<string>) => Promise<void>
+export type Runner = (action: () => Promise<string>) => Promise<void>
 
-/** What the saves panel needs. */
+/** What a saves section needs. */
 export interface Saves {
   /** Every save, newest first; null while the first read is under way. */
   readonly list: readonly SaveSummary[] | null
   /** A short note on the last action, such as "Saved Kart hairpin", or an error. */
   readonly status: string
-  /** Saves the current scenario: over the open save when the name matches it, otherwise as a new save. */
+  /** Saves the current scenario or car: over the matching save when the name matches it, otherwise as a new save. */
   save(name: string): Promise<void>
-  /** Opens a save in place of the current scenario (undoable). */
+  /** Opens a save in place of the current scenario or car (undoable). */
   load(id: string): Promise<void>
   /** Renames a save. */
   rename(id: string, name: string): Promise<void>
@@ -33,32 +33,32 @@ export interface Saves {
  * @param error - What was thrown.
  * @returns The message to show.
  */
-function messageOf(error: unknown): string {
+export function messageOf(error: unknown): string {
   // Storage errors are already written for the user; anything else gets a general note.
   return error instanceof StorageError ? error.message : 'Something went wrong. Try again.'
 }
 
 /**
- * Reads and changes the named saves.
+ * The list of one kind of named save, a status line, and a runner that refreshes the list after each action.
  *
- * @returns The list, a status note and the actions.
+ * @param storeOf - Gets the named store to read, at the time of each read.
+ * @returns The list, the status note and the runner.
  */
-export function useSaves(): Saves {
+export function useSaveList(storeOf: () => NamedStore<unknown>): Pick<Saves, 'list' | 'status'> & { run: Runner } {
   // Step 1: the list and the status line, refreshed after every action.
   const [list, setList] = useState<readonly SaveSummary[] | null>(null)
   const [status, setStatus] = useState('')
-  const refresh = useCallback(async () => setList(await activeStorage().list()), [])
+  const refresh = useCallback(async () => setList(await storeOf().list()), [storeOf])
   useEffect(() => {
-    // The first read; ignored if the panel closes before it finishes.
+    // The first read; ignored if the section goes before it finishes.
     let live = true
-    void activeStorage()
+    void storeOf()
       .list()
       .then((saves) => live && setList(saves))
     return () => {
       live = false
     }
-  }, [])
-
+  }, [storeOf])
   // Step 2: run an action, then refresh; a failure shows in the status line instead.
   const run = useCallback(
     async (action: () => Promise<string>) => {
@@ -71,8 +71,17 @@ export function useSaves(): Saves {
     },
     [refresh],
   )
+  return { list, status, run }
+}
 
-  // Step 3: the four actions.
+/**
+ * Reads and changes the named track saves.
+ *
+ * @returns The list, a status note and the actions.
+ */
+export function useSaves(): Saves {
+  // The scenario store is the active storage itself.
+  const { list, status, run } = useSaveList(activeStorage)
   return { list, status, ...actionsFor(run) }
 }
 
