@@ -13,6 +13,9 @@ import type { Vec2 } from '@core/units'
 /** Gap between the track's open end and the centre of the + button, in pixels. */
 const ADD_GAP_PX = 34
 
+/** Gap between the track edge and the centre of a seam's +, in pixels. */
+const SEAM_GAP_PX = 22
+
 /** Gap between the track edge and the centre of the red X, in pixels. */
 const DELETE_GAP_PX = 26
 
@@ -79,4 +82,28 @@ export function deleteAnchor(geometry: TrackGeometry, projection: Projection, in
   // Step 3: push out past the edge by a fixed number of pixels, in the on-screen outward direction.
   const outward = screenDirection(projection, mid, { x: -Math.sin(mid.heading) * side, y: Math.cos(mid.heading) * side })
   return { x: edge.x + outward.x * DELETE_GAP_PX, y: edge.y + outward.y * DELETE_GAP_PX }
+}
+
+/**
+ * Screen position of the + for the seam in front of an element: just off the track
+ * edge beside the join, on the outside of the turn there so it stays clear of the line (TRK-1).
+ *
+ * @param geometry - The track.
+ * @param projection - The view's projection.
+ * @param index - Index of the element after the seam (1 to element count - 1).
+ * @returns Pixel position of the button's centre, or null when there is no such seam.
+ */
+export function seamAnchor(geometry: TrackGeometry, projection: Projection, index: number): Vec2 | null {
+  // Step 1: the join, which is where the later element starts.
+  const element = geometry.elements[index]
+  if (index < 1 || !element) return null
+  const s = element.startS
+  const join = trackAt(geometry, s)
+  // Step 2: the outside of the turn around the join, judged a little either side so a straight next to a corner still picks the corner's outside.
+  const bend = trackAt(geometry, s - 2).curvature + trackAt(geometry, s + 2).curvature
+  const side = bend > 0 ? -1 : 1
+  const edge = trackToScreen(projection, geometry, { s, offsetM: side * join.halfWidthM })
+  // Step 3: push out past the edge by a fixed number of pixels, in the on-screen outward direction.
+  const outward = screenDirection(projection, join, { x: -Math.sin(join.heading) * side, y: Math.cos(join.heading) * side })
+  return { x: edge.x + outward.x * SEAM_GAP_PX, y: edge.y + outward.y * SEAM_GAP_PX }
 }

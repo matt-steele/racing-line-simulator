@@ -424,6 +424,24 @@ button {
   line-height: 1;
 }
 
+/* A seam's + is smaller and quieter than the end ones, so a long track stays uncluttered (TRK-1). Its tap target stays 44 px. */
+.map-add-seam .map-add-button {
+  position: relative;
+  background: transparent;
+  border: none;
+  font-size: 1.1rem;
+}
+
+.map-add-seam .map-add-button::before {
+  content: '';
+  position: absolute;
+  inset: 9px;
+  z-index: -1;
+  border: 1.5px dashed var(--accent);
+  border-radius: 50%;
+  background: rgb(15 23 42 / 0.85);
+}
+
 .map-add-menu {
   position: absolute;
   display: flex;

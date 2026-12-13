@@ -139,8 +139,8 @@ describe('dynamic length (TRK-3)', () => {
     // The three anchor points keep the radii the old speed classes had.
     expect(defaultCornerRadius({ tightness: 0, widthM: 8 })).toBeCloseTo(50, 9)
     expect(defaultCornerRadius({ tightness: 0.5, widthM: 8 })).toBeCloseTo(25, 9)
-    expect(defaultCornerRadius({ tightness: 1, widthM: 8 })).toBeCloseTo(7, 9)
-    // The hairpin end leaves a 3 m inside edge radius on any width (TRK-4).
+    expect(defaultCornerRadius({ tightness: 1, widthM: 8 })).toBeCloseTo(5, 9)
+    // The hairpin end leaves a 1 m inside edge radius on any width (TRK-4).
     for (const widthM of [5, 8, 12, 20]) expect(defaultCornerRadius({ tightness: 1, widthM }) - widthM / 2).toBeCloseTo(HAIRPIN_INSIDE_RADIUS_M, 9)
   })
 

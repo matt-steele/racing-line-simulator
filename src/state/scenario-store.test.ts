@@ -116,6 +116,28 @@ describe('scenario store', () => {
   })
 })
 
+describe('inserting at a seam (TRK-1)', () => {
+  it('inserts between two elements at the earlier one\'s exit width and selects it', () => {
+    state().updateElement('e2', { widthM: 10, widthChange: -1 })
+    state().insertElement('chicane', 2)
+    expect(kinds()).toEqual(['straight', 'corner', 'chicane', 'straight'])
+    expect(state().track.elements[2]!.widthM).toBeCloseTo(7, 9)
+    expect(state().selectedId).toBe('e4')
+  })
+
+  it('ignores the ends, which have their own + buttons', () => {
+    state().insertElement('straight', 0)
+    state().insertElement('straight', 3)
+    expect(kinds()).toEqual(['straight', 'corner', 'straight'])
+  })
+
+  it('is undoable (NFR-5)', () => {
+    state().insertElement('corner', 1)
+    state().undo()
+    expect(kinds()).toEqual(['straight', 'corner', 'straight'])
+  })
+})
+
 describe('undo and redo (LINE-5, NFR-5)', () => {
   it('undoes and redoes adding, editing and removing elements', () => {
     state().addElement('chicane')

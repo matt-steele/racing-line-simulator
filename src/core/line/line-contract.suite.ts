@@ -86,7 +86,7 @@ export function describeLineContract(generator: LineGenerator): void {
       const { geometry, line } = run({ elements: [straight('a'), corner('b'), straight('c'), corner('d', { direction: 'right', tightness: 1 }), straight('e')] })
       // Track curvature jumps at every corner start and end; the line must not. A join may
       // change the line's curvature no faster than the line already changes it inside the
-      // corners (a tight 3 m-inside hairpin ramps quickly), and never more than 0.03/sample
+      // corners (a tight 1 m-inside hairpin ramps quickly), and never more than 0.03/sample
       // where the corners are gentle.
       const joins = geometry.elements.slice(1).map((e) => e.startS)
       const steps = line.points.slice(1).map((b, i) => ({ s: b.trackS, step: Math.abs(b.curvature - line.points[i]!.curvature) }))

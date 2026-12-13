@@ -15,6 +15,7 @@ import type { MetersPerSecond } from '@core/units'
 import type { VehicleParams } from '@core/vehicle'
 import { GRAVITY } from './constants'
 import type { SolverGrid } from './resample'
+import { dragAccel } from './vehicle-model'
 
 /** Most rounds of the cornering-limit search. It converges in one round with no downforce. */
 const MAX_LIMIT_ROUNDS = 100
@@ -77,7 +78,7 @@ export function sampleLimits(car: VehicleParams, grid: SolverGrid, grip: GripMod
     return { car, speed: v, loadAccel, gripFactor: grid.gripFactor[i]!, lateralAccel }
   }
   return {
-    cornering: (i, cap) => corneringSpeed(grid, grip, state, { i, cap }),
+    cornering: (i, cap) => corneringSpeed(grid, grip, (j, v) => ({ grip: state(j, v), drag: dragAccel(car, v) }), { i, cap }),
     drive: (i, v) => grip.driveLimit(state(i, v)),
     brake: (i, v) => grip.brakeLimit(state(i, v)),
     gravityAlong: (i) => -GRAVITY * Math.sin(grid.slope[i]!),
@@ -87,19 +88,27 @@ export function sampleLimits(car: VehicleParams, grid: SolverGrid, grip: GripMod
 /**
  * Searches for the fastest speed whose sideways demand the tyres can still meet.
  *
- * Needs |v² κ cos φ − g sin φ| ≤ lateral limit(v). Starting from the cap, each round
- * sets v² = (limit(v) ± g sin φ) / |κ cos φ|, which only ever lowers v and settles on
- * the answer: in one round with no downforce, and in a few with it.
+ * A steady speed also needs the tyres to push against drag, and that push shares the
+ * friction circle, so the sideways grip left is √(limit(v)² − drag(v)²). Then it needs
+ * |v² κ cos φ − g sin φ| ≤ that. Starting from the cap, each round sets
+ * v² = (sideways grip left(v) ± g sin φ) / |κ cos φ|, which settles on the answer in a
+ * few rounds. Without the drag share, a car at top speed in a fast bend could ask the
+ * tyres for more than the circle allows.
  *
  * @param grid - The solver grid.
  * @param grip - The grip model.
- * @param state - Builds the tyres' state at a sample and speed.
+ * @param state - Builds the tyres' state and the drag deceleration (m/s²) at a sample and speed.
  * @param at - The sample index and the speed cap, m/s.
  * @param at.i - Sample index.
  * @param at.cap - Speed cap, m/s.
  * @returns The cornering limit, m/s.
  */
-function corneringSpeed(grid: SolverGrid, grip: GripModel, state: (i: number, v: number) => GripState, at: { i: number; cap: number }): number {
+function corneringSpeed(
+  grid: SolverGrid,
+  grip: GripModel,
+  state: (i: number, v: number) => { grip: GripState; drag: number },
+  at: { i: number; cap: number },
+): number {
   // Step 1: the curvature term; on a straight, grip never limits speed.
   const bank = grid.crossSlope[at.i]!
   const a = grid.curvature[at.i]! * Math.cos(bank)
@@ -110,7 +119,10 @@ function corneringSpeed(grid: SolverGrid, grip: GripModel, state: (i: number, v:
   const start = Number.isFinite(at.cap) ? at.cap : SEARCH_START_SPEED
   let v2 = start * start
   for (let round = 0; round < MAX_LIMIT_ROUNDS; round++) {
-    const next = Math.max(0, (grip.lateralLimit(state(at.i, Math.sqrt(v2))) + assist) / Math.abs(a))
+    const here = state(at.i, Math.sqrt(v2))
+    const limit = grip.lateralLimit(here.grip)
+    const sideways = Math.sqrt(Math.max(0, limit * limit - here.drag * here.drag))
+    const next = Math.max(0, (sideways + assist) / Math.abs(a))
     if (next >= v2) break
     const settled = v2 - next <= 1e-12 * v2
     v2 = next

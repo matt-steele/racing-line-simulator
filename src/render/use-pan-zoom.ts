@@ -29,8 +29,12 @@ export interface PanZoom {
   }
 }
 
-/** Zoom change per wheel notch. */
-const WHEEL_ZOOM = 1.0015
+/**
+ * Zoom factor per pixel of wheel or trackpad scroll: the view zooms by WHEEL_ZOOM ** -deltaY.
+ * Tripled in sensitivity on Matt's request (Dec 13): 1.0015³ ≈ 1.0045, so a typical
+ * 100 px wheel notch zooms by about 1.57× instead of 1.16×. Pinch stays 1:1 with the fingers.
+ */
+export const WHEEL_ZOOM = 1.0015 ** 3
 
 /**
  * Tracks the element's size with a ResizeObserver.

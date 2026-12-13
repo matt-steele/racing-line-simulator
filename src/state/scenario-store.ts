@@ -43,6 +43,8 @@ export interface ScenarioActions {
   addElement(kind: TrackElementKind): void
   /** Adds a new element in front of the first one, building backwards without moving the rest, and selects it (PREF-6). */
   prependElement(kind: TrackElementKind): void
+  /** Inserts a new element in front of the element at an index (1 to length - 1), at the seam with the one before it, and selects it (TRK-1). */
+  insertElement(kind: TrackElementKind, index: number): void
   /** Removes an element, unless the track would drop below the minimum. */
   removeElement(id: string): void
   /** Changes an element's type in place, restoring that type's last settings if it had any (TRK-1). */
@@ -124,6 +126,25 @@ function rotated(track: TrackSpec, rotationRad: number, pivot: { x: number; y: n
   return { ...track, start, rotationRad }
 }
 
+/**
+ * Inserts a new element at a seam and selects it (TRK-1).
+ *
+ * @param state - Current state.
+ * @param kind - Kind of element to insert.
+ * @param index - Index the new element takes: 1 to length - 1, so it sits between two existing elements.
+ * @returns The state patch, or the state unchanged for an index that is not a seam.
+ */
+function insertAt(state: ScenarioState, kind: TrackElementKind, index: number): Partial<ScenarioState> {
+  // Step 1: only seams between two elements count; the ends have their own actions.
+  const elements = state.track.elements
+  if (index < 1 || index >= elements.length) return state
+  // Step 2: the new element starts at the width the element before it ends at (TRK-8); the start pose is unchanged.
+  const id = `e${state.nextId}`
+  const element = createElement(kind, id, exitWidthM(elements[index - 1]!))
+  const next = [...elements.slice(0, index), element, ...elements.slice(index)]
+  return commit(state, { track: { ...state.track, elements: next }, selectedId: id, nextId: state.nextId + 1 })
+}
+
 /** The scenario store hook. */
 export const useScenarioStore = create<ScenarioState & ScenarioActions>()((set) => ({
   ...INITIAL_STATE,
@@ -147,6 +168,7 @@ export const useScenarioStore = create<ScenarioState & ScenarioActions>()((set) 
       const start = startBefore(element, state.track.start ?? TRACK_ORIGIN)
       return commit(state, { track: { ...state.track, elements: [element, ...state.track.elements], start }, selectedId: id, nextId: state.nextId + 1 })
     }),
+  insertElement: (kind, index) => set((state) => insertAt(state, kind, index)),
   removeElement: (id) =>
     set((state) => {
       // Enforce the minimum, then clear the selection if it was the removed element.
