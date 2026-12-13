@@ -45,7 +45,7 @@ export function elementAtPoint(geometry: TrackGeometry, point: Vec2, slopM = 1):
   let best = { d: Infinity, index: -1, half: 0 }
   for (const p of geometry.samples) {
     const d = Math.hypot(point.x - p.x, point.y - p.y)
-    if (d < best.d) best = { d, index: p.elementIndex, half: p.halfWidthM }
+    if (d < best.d) best = { d, index: p.elementIndex ?? -1, half: p.halfWidthM }
   }
   return best.d <= best.half + slopM ? best.index : -1
 }

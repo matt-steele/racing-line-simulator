@@ -30,6 +30,10 @@ export function trackAt(geometry: TrackGeometry, s: Meters): TrackSample {
     heading: mix(a.heading, b.heading),
     curvature: mix(a.curvature, b.curvature),
     halfWidthM: mix(a.halfWidthM, b.halfWidthM),
+    slopeRad: mix(a.slopeRad, b.slopeRad),
+    bankRad: mix(a.bankRad, b.bankRad),
+    verticalCurvature: mix(a.verticalCurvature, b.verticalCurvature),
+    gripFactor: mix(a.gripFactor, b.gripFactor),
     elementIndex: t < 1 ? a.elementIndex : b.elementIndex,
   }
 }

@@ -4,7 +4,7 @@
  * @module core/geometry/sampler
  */
 import type { Meters } from '@core/units'
-import type { TrackSample } from './contract'
+import { NEUTRAL_SURFACE, type TrackSample } from './contract'
 import type { ElementTable } from './element-table'
 
 /** An element table placed on the track. */
@@ -51,6 +51,7 @@ function sampleTable(placed: PlacedTable, s: Meters, elementIndex: number): Trac
     heading: lerpAt(table.heading, index, t),
     curvature: lerpAt(table.curvature, index, t),
     halfWidthM: lerpAt(table.halfWidth, index, t),
+    ...NEUTRAL_SURFACE,
     elementIndex,
   }
 }

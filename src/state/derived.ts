@@ -42,10 +42,11 @@ export function useDefaultLine(geometry: TrackGeometry): RacingLine {
 /**
  * The fastest run along a line for the kart (SIM-1), recomputed only when the line changes.
  *
+ * @param geometry - Geometry from {@link useTrackGeometry}, for the track conditions under the line (SIM-6).
  * @param line - Line from {@link useDefaultLine}.
  * @returns Speed, time and every other channel along the line.
  */
-export function useSolvedRun(line: RacingLine): SolverResult {
-  // A kart is the only car until M6; the solver is pure, so memoising on the line is safe.
-  return useMemo(() => quasiSteadySolver.compute({ line, vehicle: getVehiclePreset('kart') }), [line])
+export function useSolvedRun(geometry: TrackGeometry, line: RacingLine): SolverResult {
+  // A kart is the only car until M6; v1 runs are flying start, free finish (SIM-8). The solver is pure, so memoising is safe.
+  return useMemo(() => quasiSteadySolver.compute({ line, track: geometry, vehicle: getVehiclePreset('kart'), boundary: 'flyingStartFreeFinish' }), [geometry, line])
 }

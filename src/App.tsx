@@ -22,7 +22,7 @@ function App() {
   // Step 1: derive geometry, the default line, its solved run and the run's numbers from the current track.
   const geometry = useTrackGeometry()
   const line = useDefaultLine(geometry)
-  const run = useSolvedRun(line)
+  const run = useSolvedRun(geometry, line)
   const summary = useMemo(() => summarizeRun(run), [run])
   // Step 2: selection and units for the view.
   const elements = useScenarioStore((s) => s.track.elements)

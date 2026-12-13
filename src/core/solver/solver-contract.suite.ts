@@ -9,17 +9,28 @@ import { describePhysicsContract } from '@core/contract/physics-contract.suite'
 import { arcIntegratorGeometry, type TrackSpec } from '@core/geometry'
 import { widestArcLine } from '@core/line'
 import { getVehiclePreset, type VehicleParams } from '@core/vehicle'
-import { pieceLine, testCar } from '@test/line-builders'
+import { pieceInput, pieceLine, testCar } from '@test/line-builders'
 import { chicane, corner, mirrorTrack, straight, trackArb } from '@test/track-arbitraries'
 import { GRAVITY, MAX_SAMPLE_STEP_M } from './constants'
-import type { SolverResult, SpeedSolver } from './contract'
-import { dragAccel, gripAccel } from './vehicle-model'
+import { frictionCircleGrip } from '@core/grip'
+import type { SolverInput, SolverResult, SpeedSolver } from './contract'
+import { dragAccel } from './vehicle-model'
 
 /** Kart half width plus a 0.1 m gap, as the app uses. */
 const MARGIN_M = 0.8
 
 /** The default line for a track spec. */
 export const lineFor = (spec: TrackSpec) => widestArcLine.compute({ geometry: arcIntegratorGeometry.compute(spec), edgeMarginM: MARGIN_M })
+
+/** Solver input for a track spec: its geometry, default line and the given car, flying start. */
+export const inputFor = (spec: TrackSpec, vehicle: VehicleParams = getVehiclePreset('kart')): SolverInput => {
+  const track = arcIntegratorGeometry.compute(spec)
+  return { line: widestArcLine.compute({ geometry: track, edgeMarginM: MARGIN_M }), track, vehicle, boundary: 'flyingStartFreeFinish' }
+}
+
+/** Total grip on flat ground with normal surface, m/s² (the grip model's lateral limit). */
+const flatGrip = (car: VehicleParams, speed: number) =>
+  frictionCircleGrip.lateralLimit({ car, speed, loadAccel: GRAVITY, gripFactor: 1, lateralAccel: 0 })
 
 /** Checks the shape rules every solver result must meet. */
 function expectWellFormed(result: SolverResult, lengthM: number, car: VehicleParams): void {
@@ -37,7 +48,7 @@ function expectWellFormed(result: SolverResult, lengthM: number, car: VehiclePar
     // Drag slows the car on top of the tyres, so it is added back to get the tyres' share.
     const tyreLong = p.longG * GRAVITY + dragAccel(car, p.speed)
     const used = Math.hypot(p.latG * GRAVITY, tyreLong)
-    expect(used).toBeLessThanOrEqual(gripAccel(car, p.speed) * 1.01 + 1e-9)
+    expect(used).toBeLessThanOrEqual(flatGrip(car, p.speed) * 1.01 + 1e-9)
     if (i === 0) continue
     const gap = p.s - samples[i - 1]!.s
     expect(gap).toBeGreaterThan(0)
@@ -54,8 +65,8 @@ function expectWellFormed(result: SolverResult, lengthM: number, car: VehiclePar
 export function describeSolverContract(solver: SpeedSolver): void {
   const kart = getVehiclePreset('kart')
   describePhysicsContract(solver, () => [
-    { line: lineFor({ elements: [straight('a'), corner('b'), straight('c')] }), vehicle: kart },
-    { line: pieceLine([{ lengthM: 20, curvature: 0 }, { lengthM: 15, curvature: -0.1 }]), vehicle: kart },
+    inputFor({ elements: [straight('a'), corner('b'), straight('c')] }),
+    pieceInput(pieceLine([{ lengthM: 20, curvature: 0 }, { lengthM: 15, curvature: -0.1 }]), kart),
   ])
 
   describe(`solver contract: ${solver.id}`, () => {
@@ -63,16 +74,16 @@ export function describeSolverContract(solver: SpeedSolver): void {
       expect.hasAssertions()
       fc.assert(
         fc.property(trackArb, (spec) => {
-          const line = lineFor(spec)
-          expectWellFormed(solver.compute({ line, vehicle: kart }), line.lengthM, kart)
+          const input = inputFor(spec)
+          expectWellFormed(solver.compute(input), input.line.lengthM, kart)
         }),
         { numRuns: 25 },
       )
     })
 
     it('is never slower with more grip or power, or less mass (SIM-1)', () => {
-      const line = lineFor({ elements: [straight('a'), corner('b', { tightness: 0.8 }), chicane('c'), straight('d')] })
-      const time = (car: VehicleParams) => solver.compute({ line, vehicle: car }).totalTimeS
+      const input = inputFor({ elements: [straight('a'), corner('b', { tightness: 0.8 }), chicane('c'), straight('d')] })
+      const time = (car: VehicleParams) => solver.compute({ ...input, vehicle: car }).totalTimeS
       fc.assert(
         fc.property(fc.double({ min: 1, max: 1.5, noNaN: true }), (gain) => {
           const base = time(testCar())
@@ -87,8 +98,8 @@ export function describeSolverContract(solver: SpeedSolver): void {
     it('gives equal times for left and right versions of a track', () => {
       fc.assert(
         fc.property(trackArb, (spec) => {
-          const left = solver.compute({ line: lineFor(spec), vehicle: kart }).totalTimeS
-          const right = solver.compute({ line: lineFor(mirrorTrack(spec)), vehicle: kart }).totalTimeS
+          const left = solver.compute(inputFor(spec)).totalTimeS
+          const right = solver.compute(inputFor(mirrorTrack(spec))).totalTimeS
           expect(right).toBeCloseTo(left, 6)
         }),
         { numRuns: 15 },

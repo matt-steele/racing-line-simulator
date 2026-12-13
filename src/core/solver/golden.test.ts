@@ -3,10 +3,9 @@
 // deliberately updated with `npx vitest run -u src/core/solver/golden.test.ts`.
 import { describe, expect, it } from 'vitest'
 import type { TrackSpec } from '@core/geometry'
-import { getVehiclePreset } from '@core/vehicle'
 import { chicane, corner, straight } from '@test/track-arbitraries'
 import { quasiSteadySolver } from './qss-solver'
-import { lineFor } from './solver-contract.suite'
+import { inputFor } from './solver-contract.suite'
 
 /** Spacing of the stored trace, in metres. */
 const TRACE_STEP_M = 5
@@ -38,7 +37,7 @@ const SCENARIOS: Readonly<Record<string, TrackSpec>> = {
  * @returns A small, rounded summary.
  */
 function goldenOf(spec: TrackSpec) {
-  const result = quasiSteadySolver.compute({ line: lineFor(spec), vehicle: getVehiclePreset('kart') })
+  const result = quasiSteadySolver.compute(inputFor(spec))
   const every = Math.round(TRACE_STEP_M / (result.samples[1]!.s - result.samples[0]!.s))
   const trace = result.samples
     .filter((_, i) => i % every === 0 || i === result.samples.length - 1)

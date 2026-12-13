@@ -7,7 +7,8 @@ import type { VehicleParams } from '@core/vehicle'
 import { GRAVITY } from './constants'
 import type { SolverSample } from './contract'
 import type { SolverGrid } from './resample'
-import { dragAccel, powerAccel, remainingGrip } from './vehicle-model'
+import type { SweepContext } from './sweeps'
+import { dragAccel, powerAccel } from './vehicle-model'
 
 /**
  * Clamps a value into 0 to 1.
@@ -58,23 +59,23 @@ function longAccelAt(speed: Float64Array, i: number, stepM: number): number {
 }
 
 /**
- * Throttle and brake that produce a given acceleration.
+ * Throttle and brake that produce a given acceleration at a sample.
  *
- * The pedals must supply the acceleration plus whatever drag takes away. A push
- * is a share of engine power; a pull is a share of the grip left after cornering.
+ * The tyres must supply the acceleration plus whatever drag and any uphill take away.
+ * A push is a share of engine power; a pull is a share of the tyres' brake limit.
  *
- * @param car - The car.
+ * @param ctx - The sweep context (car and limits).
+ * @param i - Sample index.
  * @param speed - Speed at the sample, m/s.
  * @param accel - Longitudinal acceleration, m/s².
- * @param curvature - Line curvature, 1/m.
  * @returns Throttle and brake, each 0 to 1, never both above 0.
  */
-function pedalsFor(car: VehicleParams, speed: number, accel: number, curvature: number): { throttle: number; brake: number } {
-  // Net push needed from the tyres once drag is accounted for.
-  const push = accel + dragAccel(car, speed)
-  if (push >= 0) return { throttle: unit(push / powerAccel(car, speed)), brake: 0 }
-  // Braking: share of the remaining grip; if cornering uses it all, any braking is full braking.
-  const grip = remainingGrip(car, speed, curvature)
+function pedalsFor(ctx: SweepContext, i: number, speed: number, accel: number): { throttle: number; brake: number } {
+  // Net push needed from the tyres once drag and gravity are accounted for.
+  const push = accel + dragAccel(ctx.car, speed) - ctx.limits.gravityAlong(i)
+  if (push >= 0) return { throttle: unit(push / powerAccel(ctx.car, speed)), brake: 0 }
+  // Braking: share of the brake limit; if cornering uses all the grip, any braking is full braking.
+  const grip = ctx.limits.brake(i, speed)
   return { throttle: 0, brake: grip > 0 ? unit(-push / grip) : 1 }
 }
 
@@ -90,12 +91,12 @@ const steeringFor = (car: VehicleParams, curvature: number): number => Math.atan
 /**
  * Builds every sample with all its channels.
  *
- * @param car - The car.
+ * @param ctx - The sweep context (car and limits).
  * @param grid - The solver grid.
  * @param speed - Speed at each grid sample, m/s.
  * @returns The samples, start to finish.
  */
-export function buildSamples(car: VehicleParams, grid: SolverGrid, speed: Float64Array): SolverSample[] {
+export function buildSamples(ctx: SweepContext, grid: SolverGrid, speed: Float64Array): SolverSample[] {
   const samples: SolverSample[] = []
   let t = 0
   for (let i = 0; i < speed.length; i++) {
@@ -105,7 +106,7 @@ export function buildSamples(car: VehicleParams, grid: SolverGrid, speed: Float6
     const v = speed[i]!
     const k = grid.curvature[i]!
     const accel = longAccelAt(speed, i, grid.stepM)
-    const { throttle, brake } = pedalsFor(car, v, accel, k)
+    const { throttle, brake } = pedalsFor(ctx, i, v, accel)
     // Step 3: assemble the sample, with G channels in multiples of gravity.
     samples.push({
       s: grid.s[i]!,
@@ -117,7 +118,7 @@ export function buildSamples(car: VehicleParams, grid: SolverGrid, speed: Float6
       longG: accel / GRAVITY,
       throttle,
       brake,
-      steeringRad: steeringFor(car, k),
+      steeringRad: steeringFor(ctx.car, k),
     })
   }
   return samples
