@@ -139,4 +139,15 @@ describe('input ribbons on the map', () => {
     expect(startMax).toBeGreaterThan(0)
     expect(endMin).toBeCloseTo(-startMax, 1)
   })
+
+  it('spans the slider to where the neighbouring marker is now, even after it moved (Matt, Dec 13)', () => {
+    useUiStore.setState({ tool: 'inputs' })
+    render(<App />)
+    fireEvent.click(screen.getByTestId('ribbon-b0-start'))
+    const before = Number(screen.getByRole('slider', { name: /Earlier/ }).getAttribute('max'))
+    act(() => useScenarioStore.getState().editRibbon('b0', { endShiftM: -1 }))
+    expect(Number(screen.getByRole('slider', { name: /Earlier/ }).getAttribute('max'))).toBeCloseTo(before - 1, 6)
+    act(() => useScenarioStore.getState().editRibbon('b0', { endShiftM: 3 }))
+    expect(Number(screen.getByRole('slider', { name: /Earlier/ }).getAttribute('max'))).toBeCloseTo(before + 3, 6)
+  })
 })

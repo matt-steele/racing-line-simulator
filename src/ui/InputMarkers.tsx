@@ -64,26 +64,21 @@ function Ribbons({ line, plan, projection }: Omit<InputMarkersProps, 'basePlan'>
 }
 
 /**
- * Where a circle may slide (Matt, Dec 13): between the markers of its kind either side of it. A start
- * runs from the previous ribbon's end to its own end, and an end from its own start to the next
- * ribbon's start. It also stays within the previous ribbon's unshifted end and the next one's unshifted
- * start, the room the ribbon changes are kept in.
+ * Where a circle may slide (Matt, Dec 13): between the markers of its kind either side of it, where
+ * they are now. A start runs from the previous ribbon's end to its own end, and an end from its own
+ * start to the next ribbon's start, or the line's ends where there is none.
  *
- * @param at - The ribbon: its kind's ribbons as driven and before any shift, its place in each, and which end.
- * @param at.driven - The kind's ribbons as driven.
- * @param at.index - The ribbon's place among them.
- * @param at.unshifted - The kind's ribbons before any shift, removed ones included.
- * @param at.baseIndex - The ribbon's place among those.
- * @param at.end - Which end of it.
+ * @param driven - The kind's ribbons as driven, in driving order.
+ * @param index - The ribbon's place among them.
+ * @param end - Which end of it.
  * @param lineLength - The line's length, metres.
  * @returns The room, metres.
  */
-function roomOf(at: { driven: readonly InputRibbon[]; index: number; unshifted: readonly InputRibbon[]; baseIndex: number; end: RibbonEnd }, lineLength: number) {
-  // The tighter of the live neighbours and the unshifted ones.
-  const r = at.driven[at.index]!
-  const from = Math.max(at.driven[at.index - 1]?.endS ?? 0, at.unshifted[at.baseIndex - 1]?.endS ?? 0)
-  const to = Math.min(at.driven[at.index + 1]?.startS ?? lineLength, at.unshifted[at.baseIndex + 1]?.startS ?? lineLength)
-  return at.end === 'start' ? { from, to: r.endS } : { from: r.startS, to }
+function roomOf(driven: readonly InputRibbon[], index: number, end: RibbonEnd, lineLength: number) {
+  // The neighbouring same-kind points, including the other end of its own ribbon.
+  const r = driven[index]!
+  if (end === 'start') return { from: driven[index - 1]?.endS ?? 0, to: r.endS }
+  return { from: r.startS, to: driven[index + 1]?.startS ?? lineLength }
 }
 
 /**
@@ -119,7 +114,7 @@ export function InputMarkers(props: InputMarkersProps) {
         const drawn = spreadStops(k.flatMap((r) => [r.startS, r.endS]), CIRCLE_GAP_PX / pxPerMetre(props.projection))
         return k.flatMap((r, n) => (['start', 'end'] as const).map((end, e) => <Circle key={`${r.id}-${end}`} {...props} ribbon={r} end={end} drawnS={drawn[2 * n + e]!} label={nameOf(r, n, end)} selected={isSel(r.id, end)} onTap={() => tap(r.id, end)} />))
       })}
-      {ribbon && defaultRibbon && selected && <RibbonEditor key={`${ribbon.id}-${selected.end}`} ribbon={ribbon} defaultRibbon={defaultRibbon} end={selected.end} room={roomOf({ driven: list, index, unshifted: defaults, baseIndex, end: selected.end }, props.line.lengthM)} title={nameOf(ribbon, index, selected.end)} onClose={() => setSelected(null)} />}
+      {ribbon && defaultRibbon && selected && <RibbonEditor key={`${ribbon.id}-${selected.end}`} ribbon={ribbon} defaultRibbon={defaultRibbon} end={selected.end} room={roomOf(list, index, selected.end, props.line.lengthM)} title={nameOf(ribbon, index, selected.end)} onClose={() => setSelected(null)} />}
     </>
   )
 }
