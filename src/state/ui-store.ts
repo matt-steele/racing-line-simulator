@@ -16,6 +16,8 @@ export interface UiState {
   readonly editorOn: boolean
   /** True while the outcomes strip shows every number; false shows the total time only (SCORE-1). */
   readonly outcomesOpen: boolean
+  /** True while the saves panel is open (PREF-2). Not kept on reload. */
+  readonly savesOpen: boolean
 }
 
 /** The layout actions. */
@@ -24,10 +26,12 @@ export interface UiActions {
   setEditorOn(on: boolean): void
   /** Opens or collapses the outcomes strip. */
   setOutcomesOpen(open: boolean): void
+  /** Opens or closes the saves panel. */
+  setSavesOpen(open: boolean): void
 }
 
 /** Starting layout: editor mode on, so a new user can build a track straight away, and the outcomes strip open. */
-export const INITIAL_UI: UiState = { editorOn: true, outcomesOpen: true }
+export const INITIAL_UI: UiState = { editorOn: true, outcomesOpen: true, savesOpen: false }
 
 /** Key used in local storage. */
 const STORAGE_KEY = 'rls-ui'
@@ -54,6 +58,7 @@ export const useUiStore = create<UiState & UiActions>()(
       ...INITIAL_UI,
       setEditorOn: (editorOn) => set({ editorOn }),
       setOutcomesOpen: (outcomesOpen) => set({ outcomesOpen }),
+      setSavesOpen: (savesOpen) => set({ savesOpen }),
     }),
     {
       name: STORAGE_KEY,
@@ -61,7 +66,7 @@ export const useUiStore = create<UiState & UiActions>()(
       migrate,
       storage: createJSONStorage(() => localStorage),
       // Only the data is saved, never the actions.
-      partialize: (s): UiState => ({ editorOn: s.editorOn, outcomesOpen: s.outcomesOpen }),
+      partialize: (s) => ({ editorOn: s.editorOn, outcomesOpen: s.outcomesOpen }),
     },
   ),
 )
