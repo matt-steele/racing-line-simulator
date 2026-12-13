@@ -81,7 +81,7 @@ export function RacingLineLayer({ data, pxPerMeter }: LayerProps<RacingLineData>
   // The glow is a wide, soft copy under the crisp line.
   const d = polylinePath(data.line.points)
   return (
-    <g data-testid="racing-line">
+    <g data-testid="racing-line" data-handles={data.line.handles.map((h) => h.id).join(' ')}>
       <path d={d} className={data.run ? 'line-glow line-glow-neutral' : 'line-glow'} strokeWidth={10 / pxPerMeter} />
       <MainLine data={data} pxPerMeter={pxPerMeter} />
       {data.showHandles !== false && data.line.handles.map((h) => (

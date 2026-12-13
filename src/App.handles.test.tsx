@@ -24,6 +24,8 @@ describe('line handles on the map', () => {
     expect(screen.getByRole('button', { name: 'Apex handle, corner 1' })).toBeInTheDocument()
     act(() => useUiStore.getState().setEditorOn(true))
     expect(screen.queryByRole('button', { name: 'Apex handle, corner 1' })).not.toBeInTheDocument()
+    // No static handle dots either: the track editor shows only the track.
+    expect(document.querySelectorAll('circle.handle')).toHaveLength(0)
   })
 
   it('drags the apex to a new track position, then resets the line', () => {

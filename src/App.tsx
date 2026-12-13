@@ -50,7 +50,7 @@ function App() {
           selectedIndex={selectedIndex}
           units={units}
           onSelect={onSelect}
-          showHandles={editorOn}
+          showHandles={false}
           overlay={(projection) => (
             <>
               <OutcomesStrip summary={summary} units={units} open={outcomesOpen} onOpenChange={setOutcomesOpen} />

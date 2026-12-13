@@ -30,6 +30,17 @@ async function pinch(page: Page, spreadFrom: number, spreadTo: number) {
   )
 }
 
+/**
+ * Finds the racing line when it has a handle with this id. Handle dots are hidden in
+ * track editor mode, so the line lists its handle ids on a data attribute instead.
+ * @param page - The page under test.
+ * @param id - Handle id, such as c0-apex-0.
+ * @returns A locator that matches only while the handle exists.
+ */
+function lineHandle(page: Page, id: string) {
+  return page.locator(`[data-testid="racing-line"][data-handles~="${id}"]`)
+}
+
 /** Taps the first element, which starts at the top-left of the starting track. */
 async function tapTrackStart(page: Page) {
   await page.waitForTimeout(300)
@@ -46,7 +57,7 @@ test('shows the starting track and its widest-arc line', async ({ page }) => {
   await expect(page.getByRole('heading', { name: 'Racing Line Simulator' })).toBeVisible()
   await expect(page.getByTestId('track-surface')).toBeVisible()
   await expect(page.getByRole('region', { name: 'Edit element 2' })).toBeVisible()
-  await expect(page.getByTestId('handle-c0-apex-0')).toBeAttached()
+  await expect(lineHandle(page, 'c0-apex-0')).toBeAttached()
 })
 
 test('adds, retypes and deletes elements on the map, keeping at least two (TRK-1, PREF-6)', async ({ page }) => {
@@ -54,14 +65,14 @@ test('adds, retypes and deletes elements on the map, keeping at least two (TRK-1
   await page.getByRole('menuitem', { name: 'Chicane' }).click()
   await expect(page.getByRole('region', { name: 'Edit element 4' })).toBeVisible()
   // A chicane adds two apex handles.
-  await expect(page.getByTestId('handle-c1-apex-0')).toBeAttached()
-  await expect(page.getByTestId('handle-c2-apex-0')).toBeAttached()
+  await expect(lineHandle(page, 'c1-apex-0')).toBeAttached()
+  await expect(lineHandle(page, 'c2-apex-0')).toBeAttached()
   // Change its type to a straight and back: the chicane's settings return.
   const editor = page.getByRole('region', { name: 'Edit element 4' })
   const restriction = editor.getByRole('slider', { name: /Restriction/ })
   await restriction.fill('1')
   await editor.getByRole('radio', { name: 'Straight' }).click()
-  await expect(page.getByTestId('handle-c2-apex-0')).toHaveCount(0)
+  await expect(lineHandle(page, 'c2-apex-0')).toHaveCount(0)
   await editor.getByRole('radio', { name: 'Chicane' }).click()
   await expect(restriction).toHaveAttribute('aria-valuetext', 'Tight')
   // Delete with the red X beside the selection until two are left; then the X is hidden.
@@ -70,7 +81,7 @@ test('adds, retypes and deletes elements on the map, keeping at least two (TRK-1
   await page.getByRole('button', { name: 'Fit track to screen' }).click()
   await tapTrackStart(page)
   await page.getByRole('button', { name: 'Delete element 1' }).click()
-  await expect(page.getByTestId('handle-c0-apex-0')).toBeAttached()
+  await expect(lineHandle(page, 'c0-apex-0')).toBeAttached()
   await tapTrackStart(page)
   await expect(page.getByRole('region', { name: 'Edit element 1' })).toBeVisible()
   await expect(page.getByRole('button', { name: /Delete element/ })).toHaveCount(0)
@@ -106,7 +117,7 @@ test('corner attributes redraw the track (TRK-4)', async ({ page }) => {
   await page.getByRole('radio', { name: 'Left', exact: true }).click()
   await expect.poll(() => page.getByTestId('track-surface').innerHTML()).not.toBe(before)
   await page.getByRole('radio', { name: 'Double' }).click()
-  await expect(page.getByTestId('handle-c0-apex-1')).toBeAttached()
+  await expect(lineHandle(page, 'c0-apex-1')).toBeAttached()
 })
 
 test('switches between metric and imperial (PREF-1)', async ({ page }) => {
