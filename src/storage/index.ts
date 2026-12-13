@@ -8,7 +8,7 @@
 import { createKeyValueStorage, memoryBackend } from './key-value-storage'
 import type { ScenarioStorage } from './contract'
 
-export { StorageError, type SavedHandleEdit, type SavedScenario, type SaveSummary, type ScenarioData, type ScenarioStorage } from './contract'
+export { StorageError, type SavedHandleEdit, type SavedScenario, type SaveSummary, type ScenarioData, type ScenarioStorage, type WorkingCopy } from './contract'
 export { decodeScenario, encodeScenario, SAVE_FORMAT, SAVE_FORMAT_VERSION, type SaveFile } from './format'
 export { cleanName, createKeyValueStorage, DEFAULT_NAME, MAX_NAME_LENGTH, memoryBackend, type KeyValueBackend } from './key-value-storage'
 

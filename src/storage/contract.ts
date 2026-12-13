@@ -44,6 +44,14 @@ export interface SavedScenario extends SaveSummary {
   readonly data: ScenarioData
 }
 
+/** The scenario being worked on, kept automatically so it comes back on reload (PREF-2). */
+export interface WorkingCopy {
+  /** The scenario as last edited. */
+  readonly data: ScenarioData
+  /** Id of the named save it was loaded from or last saved as, so Save can update it; null if it has none. */
+  readonly openId: string | null
+}
+
 /** Thrown when storage refuses a write, for example when the device is out of space. */
 export class StorageError extends Error {
   /**
@@ -71,4 +79,8 @@ export interface ScenarioStorage {
   rename(id: string, name: string): Promise<void>
   /** Deletes a save; does nothing if it is gone. */
   remove(id: string): Promise<void>
+  /** Keeps the scenario being worked on, replacing the last one (PREF-2 autosave). Not listed as a named save. */
+  saveWorking(copy: WorkingCopy): Promise<void>
+  /** The scenario being worked on when the app last ran, or null if there is none or it cannot be read. */
+  loadWorking(): Promise<WorkingCopy | null>
 }

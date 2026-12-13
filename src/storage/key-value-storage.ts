@@ -7,7 +7,7 @@
  *
  * @module storage/key-value-storage
  */
-import { StorageError, type SavedScenario, type SaveSummary, type ScenarioData, type ScenarioStorage } from './contract'
+import { StorageError, type SavedScenario, type SaveSummary, type ScenarioData, type ScenarioStorage, type WorkingCopy } from './contract'
 import { decodeScenario, encodeScenario } from './format'
 
 /** The Web Storage methods this module needs; `localStorage` has them. */
@@ -116,6 +116,26 @@ export function createKeyValueStorage(backend: KeyValueBackend, options: KeyValu
       backend.removeItem(keyOf(id))
       writeIndex(readIndex().filter((s) => s.id !== id))
     },
+    saveWorking: async (copy: WorkingCopy) => write(`${prefix}-working`, { openId: copy.openId, file: encodeScenario(copy.data) }),
+    loadWorking: async () => loadWorking(backend, `${prefix}-working`),
+  }
+}
+
+/**
+ * Reads the autosaved working copy (PREF-2).
+ *
+ * @param backend - The key-value store.
+ * @param key - The key it sits under.
+ * @returns The working copy, or null if there is none or it cannot be read.
+ */
+function loadWorking(backend: KeyValueBackend, key: string): WorkingCopy | null {
+  // Damaged JSON or an unreadable file reads as no working copy, so the app starts fresh.
+  try {
+    const raw = JSON.parse(backend.getItem(key) ?? 'null') as { openId?: unknown; file?: unknown } | null
+    const data = decodeScenario(raw?.file)
+    return data ? { data, openId: typeof raw?.openId === 'string' ? raw.openId : null } : null
+  } catch {
+    return null
   }
 }
 

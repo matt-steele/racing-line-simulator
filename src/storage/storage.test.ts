@@ -25,6 +25,8 @@ describe('device storage', () => {
     expect((await storage.list()).map((s) => s.name)).toEqual(['Good'])
     localStorage.setItem(`rls-saves:${saved.id}`, '{not json')
     expect(await storage.load(saved.id)).toBeNull()
+    localStorage.setItem('rls-saves-working', '{oops')
+    expect(await storage.loadWorking()).toBeNull()
     localStorage.setItem('rls-saves:index', 'garbage')
     expect(await storage.list()).toEqual([])
   })

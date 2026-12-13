@@ -71,6 +71,16 @@ export function describeStorageContract(name: string, make: (now: () => number) 
       expect(await storage.load(saved.id)).toBeNull()
     })
 
+    it('keeps one working copy apart from the named saves (PREF-2 autosave)', async () => {
+      const storage = fresh()
+      expect(await storage.loadWorking()).toBeNull()
+      await storage.saveWorking({ data: SAMPLE, openId: null })
+      const plain: ScenarioData = { track: { elements: [straight('e1'), straight('e2')] } }
+      await storage.saveWorking({ data: plain, openId: 'abc' })
+      expect(await storage.loadWorking()).toEqual({ data: plain, openId: 'abc' })
+      expect(await storage.list()).toEqual([])
+    })
+
     it('names a blank save Untitled', async () => {
       const storage = fresh()
       expect((await storage.save('   ', SAMPLE)).name).toBe('Untitled')
