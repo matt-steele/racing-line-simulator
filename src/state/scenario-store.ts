@@ -10,7 +10,7 @@
 import { create } from 'zustand'
 import type { AddedPoint, HandleEdit } from '@core/line'
 import type { AddedRibbon, RibbonEdit } from '@core/solver'
-import { DEFAULT_CAR, type CarChoice, type TuneKey, type VehicleType } from '@core/vehicle'
+import { DEFAULT_CAR, type CarChoice, type Driveline, type TuneKey, type VehicleType } from '@core/vehicle'
 import { isEdited, withPoint, withPointMoved, withRibbonAdded, withRibbonEdit, withRibbonRemoved } from './line-edits'
 import { exitWidthM, startBefore, startForRotation, TRACK_ORIGIN, type TrackElementKind, type TrackElementSpec, type TrackSpec } from '@core/geometry'
 import { withCarType } from './car-edits'
@@ -92,12 +92,14 @@ export interface ScenarioActions {
   removeRibbon(id: string): void
   /** Puts every ribbon back at its optimal default. Undoable. */
   resetInputs(): void
-  /** Changes the car type, keeping power, grip and mass and putting aero at the new car's baseline (CAR-1). Undoable. */
+  /** Changes the car type, keeping power, grip and mass and putting aero and the driveline back to the new car's defaults (CAR-1). Undoable. */
   setCarType(type: VehicleType): void
   /** Sets one slider, percent (CAR-2). One slider drag is one undo step. */
   tuneCar(key: TuneKey, value: number): void
   /** Puts every slider back at the car's baseline (CAR-2). Undoable. */
   resetTune(): void
+  /** Picks the power source or driven wheels (CAR-3). Undoable. */
+  setDriveline(patch: Driveline): void
   /** Turns the whole track to a rotation, radians, about a world pivot that stays put (TRK-18). One drag is one undo step. */
   rotateTrack(rotationRad: number, pivot: { x: number; y: number }): void
   /** Opens a saved scenario in place of the current one (PREF-2). Undoable, so a mistaken load costs nothing. */
@@ -298,6 +300,7 @@ export const useScenarioStore = create<ScenarioState & ScenarioActions>()((set, 
   resetInputs: () => set((state) => (Object.keys(state.inputEdits).length > 0 ? commit(state, { inputEdits: {} }) : state)),
   setCarType: (type) => set((state) => (type === state.car.type ? state : commit(state, { car: withCarType(state.car, type) }))),
   tuneCar: (key, value) => set((state) => commit(state, { car: { ...state.car, tune: { ...state.car.tune, [key]: value } } }, `tune:${key}`)),
+  setDriveline: (patch) => set((state) => commit(state, { car: { ...state.car, driveline: { ...state.car.driveline, ...patch } } })),
   resetTune: () => set((state) => (Object.keys(state.car.tune).length > 0 ? commit(state, { car: { ...state.car, tune: {} } }) : state)),
   rotateTrack: (rotationRad, pivot) => set((state) => commit(state, { track: rotated(state.track, rotationRad, pivot) }, 'rotate')),
   loadScenario: (data, openSave) => set((state) => commit(state, loaded(data, openSave))),

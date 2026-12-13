@@ -1455,3 +1455,13 @@ button:disabled {
 .car-panel .control-label {
   margin-bottom: 0;
 }
+
+/* Engine and Drive side by side when both show (CAR-3). */
+.car-driveline {
+  display: flex;
+  gap: 0.75rem;
+}
+
+.car-driveline > .control {
+  flex: 1;
+}

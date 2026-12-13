@@ -6,7 +6,7 @@ import { arcIntegratorGeometry } from '@core/geometry'
 import { widestArcLine } from '@core/line'
 import { summarizeRun } from '@core/scoring'
 import { quasiSteadySolver } from '@core/solver'
-import { getVehiclePreset } from '@core/vehicle'
+import { buildVehicle, DEFAULT_CAR } from '@core/vehicle'
 import { INITIAL_STATE, INITIAL_UI, useScenarioStore, useUiStore } from '@state'
 import App from './App'
 
@@ -27,8 +27,9 @@ beforeEach(() => {
 /** What the solver says for the store's current track. */
 const expected = () => {
   const geometry = arcIntegratorGeometry.compute(useScenarioStore.getState().track)
-  const line = widestArcLine.compute({ geometry, edgeMarginM: getVehiclePreset('kart').widthM / 2 + 0.1 })
-  return summarizeRun(quasiSteadySolver.compute({ line, track: geometry, vehicle: getVehiclePreset('kart'), boundary: 'flyingStartFreeFinish' }))
+  const vehicle = buildVehicle(DEFAULT_CAR)
+  const line = widestArcLine.compute({ geometry, edgeMarginM: vehicle.widthM / 2 + 0.1 })
+  return summarizeRun(quasiSteadySolver.compute({ line, track: geometry, vehicle, boundary: 'flyingStartFreeFinish' }))
 }
 
 describe('outcomes strip (SCORE-1)', () => {

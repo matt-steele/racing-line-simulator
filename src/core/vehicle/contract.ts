@@ -38,6 +38,18 @@ export interface VehicleParams {
   readonly wheelbaseM: Meters
   /** Steering wheel angle per road wheel angle, dimensionless. */
   readonly steeringRatio: number
+  /** Share of the tyres' grip the driven wheels can use to push the car, 0 to 1 (CAR-3). Missing means all of it. */
+  readonly driveShare?: number
+  /** How power builds with speed (CAR-3). Missing means full power at any speed. */
+  readonly powerCurve?: PowerCurve
+}
+
+/** Power delivery: a share of peak power at standstill, rising in a straight line to full power at a speed (CAR-3). */
+export interface PowerCurve {
+  /** Share of peak power available at low speed, 0 to 1. */
+  readonly lowShare: number
+  /** Speed at which full power is reached, m/s. */
+  readonly fullAtMps: number
 }
 
 /** Baselines for every car type. */
