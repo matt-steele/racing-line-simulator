@@ -1004,7 +1004,7 @@ button:disabled {
   color: var(--muted);
 }
 
-/* What the driver's inputs cost against the optimal inputs, under the outcomes strip (SCORE-1, INP-4). */
+/* What the adjustment in progress does to the lap time, under the outcomes strip; fades in and out (SCORE-1, INP-4). */
 .time-delta {
   position: absolute;
   z-index: 4;
@@ -1018,6 +1018,31 @@ button:disabled {
   font-variant-numeric: tabular-nums;
   box-shadow: 0 8px 20px rgb(0 0 0 / 0.35);
   pointer-events: none;
+  animation: time-delta-in 150ms ease-out;
+  transition: opacity 400ms ease-in;
+}
+
+.time-delta-fading {
+  opacity: 0;
+}
+
+@keyframes time-delta-in {
+  from {
+    opacity: 0;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .time-delta {
+    animation: none;
+    transition: none;
+  }
+}
+
+.time-delta-even {
+  border: 1px solid rgb(148 163 184 / 0.6);
+  background: rgb(15 23 42 / 0.9);
+  color: #cbd5e1;
 }
 
 .time-delta-added {

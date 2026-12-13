@@ -31,6 +31,8 @@ test('braking well past the brake spot runs the ghost wide and costs time (INP-4
   await page.getByRole('button', { name: 'Reset inputs' }).click()
   await expect(page.getByTestId('ghost-line')).toHaveCount(0)
   await expect(time).toHaveText(optimal.toFixed(2))
+  // Step 4: the delta fades out a couple of seconds after the user stops (SCORE-1; Matt, Dec 13).
+  await expect(page.getByTestId('time-delta')).toHaveCount(0, { timeout: 5000 })
 })
 
 test('a light brake runs wide too, set with the pressure slider (INP-1)', async ({ page }) => {
