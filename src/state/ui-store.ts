@@ -20,6 +20,16 @@ export interface UiState {
   readonly savesOpen: boolean
   /** The map tool with track editor mode off: line points or the driver's inputs (PREF-5). */
   readonly tool: MapTool
+  /** How far the user dragged the marker and point cards from their usual place, pixels (LINE-3, INP-1). */
+  readonly cardOffset: CardOffset
+}
+
+/** A card's shift from its usual place, pixels: right and down are positive. */
+export interface CardOffset {
+  /** Rightwards. */
+  readonly x: number
+  /** Downwards. */
+  readonly y: number
 }
 
 /** The map tools with track editor mode off; only the chosen tool's markers show. */
@@ -35,10 +45,12 @@ export interface UiActions {
   setSavesOpen(open: boolean): void
   /** Switches the map tool. */
   setTool(tool: MapTool): void
+  /** Moves the marker and point cards. */
+  setCardOffset(offset: CardOffset): void
 }
 
 /** Starting layout: editor mode on, so a new user can build a track straight away, and the outcomes strip open. */
-export const INITIAL_UI: UiState = { editorOn: true, outcomesOpen: true, savesOpen: false, tool: 'line' }
+export const INITIAL_UI: UiState = { editorOn: true, outcomesOpen: true, savesOpen: false, tool: 'line', cardOffset: { x: 0, y: 0 } }
 
 /** Key used in local storage. */
 const STORAGE_KEY = 'rls-ui'
@@ -70,7 +82,10 @@ function merge(saved: unknown, current: UiState & UiActions): UiState & UiAction
   // Unknown tools fall back to the line.
   const s = (saved ?? {}) as Omit<Partial<UiState>, 'tool'> & { tool?: string }
   const tool: MapTool = s.tool === 'inputs' || s.tool === 'pedals' ? 'inputs' : 'line'
-  return { ...current, ...s, tool }
+  // A card shift that is not two numbers puts the card back in its usual place.
+  const o = s.cardOffset
+  const cardOffset = o && Number.isFinite(o.x) && Number.isFinite(o.y) ? o : INITIAL_UI.cardOffset
+  return { ...current, ...s, tool, cardOffset }
 }
 
 /** The layout store hook. */
@@ -82,6 +97,7 @@ export const useUiStore = create<UiState & UiActions>()(
       setOutcomesOpen: (outcomesOpen) => set({ outcomesOpen }),
       setSavesOpen: (savesOpen) => set({ savesOpen }),
       setTool: (tool) => set({ tool }),
+      setCardOffset: (cardOffset) => set({ cardOffset }),
     }),
     {
       name: STORAGE_KEY,
@@ -90,7 +106,7 @@ export const useUiStore = create<UiState & UiActions>()(
       merge,
       storage: createJSONStorage(() => localStorage),
       // Only the data is saved, never the actions.
-      partialize: (s) => ({ editorOn: s.editorOn, outcomesOpen: s.outcomesOpen, tool: s.tool }),
+      partialize: (s) => ({ editorOn: s.editorOn, outcomesOpen: s.outcomesOpen, tool: s.tool, cardOffset: s.cardOffset }),
     },
   ),
 )

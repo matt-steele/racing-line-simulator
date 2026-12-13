@@ -7,6 +7,7 @@
 import type { InputRibbon, RibbonEnd } from '@core/solver'
 import { fromDisplayLength, lengthUnit, toDisplayLength } from '@render'
 import { useScenarioStore } from '@state'
+import { useCardDrag } from './card-drag'
 import { SliderControl } from './SliderControl'
 
 /** Props for the ribbon editor. */
@@ -53,9 +54,12 @@ export function RibbonEditor({ ribbon, defaultRibbon, end, room, title, onClose 
   const hi = Math.max(0, Math.floor(show(to - unmoved) / step + 1e-9) * step)
   const move = (v: number) => editRibbon(ribbon.id, isStart ? { startShiftM: fromDisplayLength(v, units) } : { endShiftM: fromDisplayLength(v, units) })
   const setPct = (v: number) => editRibbon(ribbon.id, isStart ? { startPct: v } : { endPct: v })
+  // Step 3: the card, which the user can drag by its header to anywhere on the map.
+  const card = useCardDrag()
   return (
-    <div className="point-editor" role="group" aria-label={`${title} settings`}>
-      <div className="point-editor-head">
+    <div className="point-editor" role="group" aria-label={`${title} settings`} ref={card.ref} style={card.style}>
+      <div className="point-editor-head" {...card.handle}>
+        <span className="point-editor-grip" aria-hidden="true">⠿</span>
         <span className="point-editor-title">{title}</span>
         <button type="button" className="point-editor-close" aria-label="Close marker" onClick={onClose}>
           ×

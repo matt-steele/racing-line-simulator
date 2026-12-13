@@ -11,7 +11,7 @@ import { summarizeRun, type RunSummary } from '@core/scoring'
 import type { SolverResult, SolverSample } from '@core/solver'
 import { TrackView, type Projection } from '@render'
 import { useDefaultLine, useDriverRun, useRacingLine, useScenarioStore, useTrackGeometry, useUiStore, type DriverRun } from '@state'
-import { AppMenu, EditorPanel, InputMarkers, LineHandles, MapEditControls, OutcomesStrip, SavesPanel, ToolPill, TrackRotateControl, TrackSettings, UndoControls, useLineTap } from '@ui'
+import { AppMenu, EditorPanel, InputMarkers, LineHandles, MapEditControls, OutcomesStrip, SavesPanel, TimeDelta, ToolPill, TrackRotateControl, TrackSettings, UndoControls, useLineTap } from '@ui'
 
 /** How far the ghost must stray from the planned line before it is drawn, metres (INP-4). */
 const GHOST_SHOWN_M = 0.3
@@ -78,7 +78,8 @@ function MapOverlay({ geometry, line, summary, driver, projection, pinView }: Ma
   // Step 2: the controls; reset puts back whatever the tool in use moves.
   return (
     <>
-      <OutcomesStrip summary={summary} units={units} open={outcomesOpen} onOpenChange={setOutcomesOpen} gapS={driver.inputs?.gapS} />
+      <OutcomesStrip summary={summary} units={units} open={outcomesOpen} onOpenChange={setOutcomesOpen} />
+      {driver.inputs?.edited && <TimeDelta deltaS={driver.inputs.gapS} />}
       <UndoControls reset={editorOn ? undefined : tool} />
       {/* The gear stays in both modes; with editor mode off it holds only the units switch (PREF-1, PREF-5). */}
       <TrackSettings key={editorOn ? 'edit' : 'units'} unitsOnly={!editorOn} />

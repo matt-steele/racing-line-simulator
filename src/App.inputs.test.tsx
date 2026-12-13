@@ -47,7 +47,7 @@ describe('input ribbons on the map', () => {
     useUiStore.setState({ tool: 'inputs' })
     render(<App />)
     expect(screen.queryByTestId('ghost-line')).not.toBeInTheDocument()
-    expect(screen.queryByTestId('outcome-gap')).not.toBeInTheDocument()
+    expect(screen.queryByTestId('time-delta')).not.toBeInTheDocument()
   })
 
   it('a brake well past its spot draws the ghost off the line and costs time; reset puts it back', () => {
@@ -57,10 +57,12 @@ describe('input ribbons on the map', () => {
     act(() => useScenarioStore.getState().editRibbon('b0', { startShiftM: 12, endShiftM: 12 }))
     expect(screen.getByTestId('ghost-line')).toBeInTheDocument()
     expect(Number(lapTime())).toBeGreaterThan(Number(optimal))
-    expect(screen.getByTestId('outcome-gap')).toHaveTextContent(/^\+\d+\.\d\d$/)
+    expect(screen.getByTestId('time-delta')).toHaveTextContent(/^\+\d+\.\d\ds$/)
+    expect(screen.getByTestId('time-delta')).toHaveClass('time-delta-added')
     fireEvent.click(screen.getByRole('button', { name: 'Reset inputs' }))
     expect(lapTime()).toBe(optimal)
     expect(screen.queryByTestId('ghost-line')).not.toBeInTheDocument()
+    expect(screen.queryByTestId('time-delta')).not.toBeInTheDocument()
   })
 
   it('taps a circle for its sliders, which store the change; a second tap closes the card', () => {
@@ -84,5 +86,21 @@ describe('input ribbons on the map', () => {
     expect(screen.getByRole('slider', { name: /^Throttle/ })).toBeInTheDocument()
     fireEvent.click(screen.getByRole('button', { name: 'Close marker' }))
     expect(screen.queryByRole('slider', { name: /^Throttle/ })).not.toBeInTheDocument()
+  })
+
+  it('drags the card by its header, keeps it there for the next card, and leaves its close button a button', () => {
+    useUiStore.setState({ tool: 'inputs' })
+    render(<App />)
+    fireEvent.click(screen.getByTestId('ribbon-b0-start'))
+    const head = screen.getByText('⠿').parentElement as HTMLElement
+    fireEvent.pointerDown(head, { pointerId: 1, clientX: 100, clientY: 400 })
+    fireEvent.pointerMove(head, { pointerId: 1, clientX: 150, clientY: 470 })
+    fireEvent.pointerUp(head, { pointerId: 1 })
+    expect(useUiStore.getState().cardOffset).toEqual({ x: 50, y: 70 })
+    fireEvent.pointerMove(head, { pointerId: 1, clientX: 400, clientY: 400 })
+    expect(useUiStore.getState().cardOffset).toEqual({ x: 50, y: 70 })
+    fireEvent.click(screen.getByRole('button', { name: 'Close marker' }))
+    fireEvent.click(screen.getByTestId('ribbon-t0-start'))
+    expect(screen.getByRole('group', { name: /settings$/ })).toHaveStyle({ transform: 'translate(50px, 70px)' })
   })
 })
