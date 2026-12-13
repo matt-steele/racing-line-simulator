@@ -1270,4 +1270,11 @@ button:disabled {
 /* A brake marker dragged onto the turn-in point stays on top, so it can be dragged back. */
 .pedal-marker-brake {
   z-index: 3;
+
+/* Direction-of-travel chevrons (VIZ-1): faint, so they read without competing with the line. */
+.direction-arrow {
+  fill: none;
+  stroke: rgb(255 255 255 / 0.5);
+  stroke-linecap: round;
+  stroke-linejoin: round;
 }
