@@ -7,6 +7,7 @@ import { frictionCircleGrip, type GripModel } from '@core/grip'
 import { buildSamples } from './channels'
 import type { SolverInput, SolverResult, SpeedSolver } from './contract'
 import { sampleLimits } from './limits'
+import { planRun } from './plan-run'
 import { resampleLine } from './resample'
 import { speedProfile, type SweepContext } from './sweeps'
 
@@ -21,7 +22,7 @@ export function createQuasiSteadySolver(grip: GripModel, id = `solver/quasi-stea
   /**
    * Solves the fastest speed trace along a line for a car.
    *
-   * @param input - The line, the track under it, the car and the boundary mode.
+   * @param input - The line, the track under it, the car, the boundary mode and any driver plan.
    * @returns Samples every 0.1 m or closer, with the total time.
    */
   const solve = (input: SolverInput): SolverResult => {
@@ -29,10 +30,12 @@ export function createQuasiSteadySolver(grip: GripModel, id = `solver/quasi-stea
     const grid = resampleLine(input.line, input.track)
     // Step 2: cornering limit, then the braking and acceleration sweeps, all asking the grip model.
     const ctx: SweepContext = { car: input.vehicle, limits: sampleLimits(input.vehicle, grid, grip), count: grid.s.length, stepM: grid.stepM }
-    const speed = speedProfile(ctx, input.boundary)
+    // With a driver plan the car follows it under the same braking envelope, and overcooks are priced (INP-4).
+    const run = input.plan ? planRun(ctx, input.plan) : { speed: speedProfile(ctx, input.boundary), events: [] }
     // Step 3: time, G, pedals and steering at every sample.
-    const samples = buildSamples(ctx, grid, speed)
-    return { samples, totalTimeS: samples[samples.length - 1]!.t, lengthM: input.line.lengthM }
+    const samples = buildSamples(ctx, grid, run.speed)
+    const result = { samples, totalTimeS: samples[samples.length - 1]!.t, lengthM: input.line.lengthM }
+    return input.plan ? { ...result, events: run.events } : result
   }
   return {
     id,

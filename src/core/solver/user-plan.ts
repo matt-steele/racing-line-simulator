@@ -1,10 +1,11 @@
 /**
  * The speed trace when the car follows the driver's pedal plan (INP-1 to INP-4).
  *
- * The car runs flat out until a brake point, brakes at the grip limit (tapering
- * through any trail-brake zone) until it is slow enough for the corner or it
- * reaches turn-in, holds its speed, and goes back to full throttle at the
- * throttle point. Whenever it carries more speed than it can shed in time for
+ * On the throttle the car runs flat out, lifting (never braking) to stay within
+ * what the corner ahead allows. From a brake point it brakes at the grip limit
+ * (tapering through any trail-brake zone) until it is slow enough for the corner
+ * or it reaches turn-in, rides the limit through the corner, and is back on the
+ * throttle at the throttle point. Whenever it carries more speed than it can shed in time for
  * what is ahead (more than the fastest run's braking envelope), it has
  * overcooked: like an experienced driver it abandons the plan, brakes hard,
  * scrubs down to what the corner allows and over-slows below the corner's limit
@@ -22,8 +23,11 @@ import { dragAccel, powerAccel } from './vehicle-model'
 /** An overcooked driver slows to this share of the corner's limit speed to be sure of staying on the track. */
 export const OVERSLOW_FACTOR = 0.9
 
-/** Speed above the braking envelope, m/s, that the driver absorbs by easing off rather than overcooking. */
+/** Speed the plan asks for above the braking envelope, summed over consecutive steps, m/s, that the driver absorbs by easing off rather than overcooking. */
 const OVERCOOK_TOLERANCE = 0.3
+
+/** How far past turn-in the braking target looks for the corner's slowest point, in samples (2 m at 0.1 m). */
+const TURN_IN_LOOKAHEAD = 20
 
 /** How far ahead an overcook outside any zone looks for the corner it is trying to make, in samples. */
 const LOOKAHEAD_SAMPLES = 400
@@ -40,7 +44,7 @@ export interface GridZone {
   readonly trailStart: number
   /** Throttle point index. */
   readonly throttle: number
-  /** Slowest cornering limit between the brake and throttle points, m/s: the speed braking aims for. */
+  /** Slowest cornering limit from the brake point to just past turn-in, m/s: the speed braking aims for. */
   readonly needed: number
 }
 
@@ -97,14 +101,9 @@ export function toGridZones(zones: readonly BrakeZone[], stepM: number, limit: F
     const brake = at(z.brakeS)
     const throttle = Math.max(brake, at(z.throttleS))
     const trail = z.trailStartS !== undefined && z.trailEndS !== undefined
-    return {
-      id: z.id,
-      brake,
-      brakeEnd: trail ? at(z.trailEndS!) : at(z.turnInS),
-      trailStart: trail ? at(z.trailStartS!) : -1,
-      throttle,
-      needed: limit[argMin(limit, brake, throttle)]!,
-    }
+    const brakeEnd = trail ? at(z.trailEndS!) : at(z.turnInS)
+    const aimTo = Math.max(brake, Math.min(throttle, brakeEnd + TURN_IN_LOOKAHEAD))
+    return { id: z.id, brake, brakeEnd, trailStart: trail ? at(z.trailStartS!) : -1, throttle, needed: limit[argMin(limit, brake, aimTo)]! }
   })
 }
 
@@ -151,22 +150,59 @@ function brakeShare(zone: GridZone, i: number): number {
   return span > 0 ? Math.max(0, 1 - (i - zone.trailStart) / span) : 0
 }
 
+/** What a plan step needs: the sweep context and the braking envelope at each sample. */
+interface PlanContext {
+  /** Sweep context. */
+  readonly ctx: SweepContext
+  /** The fastest run's braking envelope at each sample, m/s. */
+  readonly envelope: Float64Array
+}
+
+/**
+ * Mid-corner, between turn-in and the throttle point: the driver holds the car at the
+ * limit with part throttle or a touch of brake, as fast as the corner allows and no faster.
+ *
+ * @param run - Sweep context and braking envelope.
+ * @param i - Sample index.
+ * @param v - Speed now, m/s.
+ * @returns Speed at the next sample, m/s.
+ */
+function midCornerStep(run: PlanContext, i: number, v: number): number {
+  // As fast as the engine allows, but never above what the corner ahead allows.
+  return Math.min(throttleStep(run.ctx, i, v), run.envelope[i + 1]!)
+}
+
+/**
+ * On the throttle, outside the brake zones: flat out, but the driver lifts (never brakes) to
+ * stay within what the corner ahead allows. A lift can only shed what drag and gravity take
+ * away, so a corner that needs braking here overcooks.
+ *
+ * @param run - Sweep context and braking envelope.
+ * @param i - Sample index.
+ * @param v - Speed now, m/s.
+ * @returns Speed at the next sample, m/s.
+ */
+function onThrottleStep(run: PlanContext, i: number, v: number): number {
+  // No faster than the envelope, and no slower than coasting.
+  return Math.max(brakeStep(run.ctx, i, v, 0), Math.min(throttleStep(run.ctx, i, v), run.envelope[i + 1]!))
+}
+
 /**
  * The speed the plan asks for at the next sample, before any overcook check.
  *
- * @param ctx - Sweep context.
+ * @param run - Sweep context and braking envelope.
  * @param zone - The zone the car is in, if any.
  * @param i - Sample index.
  * @param v - Speed now, m/s.
  * @returns Planned speed at the next sample, m/s.
  */
-function plannedStep(ctx: SweepContext, zone: GridZone | undefined, i: number, v: number): number {
-  // Step 1: outside a zone, or past its throttle point, the car is flat out.
-  if (!zone || i < zone.brake || i >= zone.throttle) return throttleStep(ctx, i, v)
-  // Step 2: brake until slow enough for the corner or until braking ends, never below the target.
-  if (v > zone.needed && i < zone.brakeEnd) return Math.max(zone.needed, brakeStep(ctx, i, v, brakeShare(zone, i)))
-  // Step 3: then hold the speed until the throttle point.
-  return v
+function plannedStep(run: PlanContext, zone: GridZone | undefined, i: number, v: number): number {
+  // Step 1: outside a zone, or past its throttle point, the car is on the throttle.
+  if (!zone || i < zone.brake || i >= zone.throttle) return onThrottleStep(run, i, v)
+  // Step 2: brake until slow enough for the corner or until turn-in, never below the target; early, hold the speed.
+  if (i < zone.brakeEnd) return v > zone.needed ? Math.max(zone.needed, brakeStep(run.ctx, i, v, brakeShare(zone, i))) : v
+  // Step 3: from turn-in to the throttle point, ride the limit.
+  return midCornerStep(run, i, v)
 }
 
 /**
@@ -206,6 +242,41 @@ function startRecovery(limit: Float64Array, zone: GridZone | undefined, at: numb
   return { recovery: { target: OVERSLOW_FACTOR * limit[corner]!, until: Math.max(corner, zone?.throttle ?? 0) }, corner }
 }
 
+/** What the sweep carries from one sample to the next. */
+interface SweepState {
+  /** The recovery in progress, or null while following the plan. */
+  recovery: Recovery | null
+  /** Overcooks found so far. */
+  readonly overcooks: RawOvercook[]
+  /** Speed asked for above the envelope over the current run of capped steps, m/s. */
+  excess: number
+}
+
+/**
+ * Checks one step for an overcook: more speed than the braking envelope allows. On the first
+ * such step the car abandons the plan and starts recovering, and the event is recorded.
+ *
+ * @param state - The sweep state, updated in place.
+ * @param zone - The zone covering this sample, if any.
+ * @param step - The step: index, wanted speed and the envelope and limit arrays.
+ * @param step.i - Sample index.
+ * @param step.wanted - Speed the plan asks for at the next sample, m/s.
+ * @param step.envelope - The braking envelope, m/s.
+ * @param step.limit - The cornering limit, m/s.
+ */
+function checkOvercook(state: SweepState, zone: GridZone | undefined, step: { i: number; wanted: number; envelope: Float64Array; limit: Float64Array }) {
+  // Step 1: within the envelope, or only a little over it for a few steps (easing off), all is well.
+  const { i, wanted, envelope, limit } = step
+  const over = wanted - envelope[i + 1]!
+  state.excess = over > 0 ? state.excess + over : 0
+  if (state.recovery || state.excess <= OVERCOOK_TOLERANCE) return
+  // Step 2: too fast: recover toward the corner ahead and record it against the zone it spoils, if any.
+  const inZone = zone && i < zone.throttle ? zone : undefined
+  const started = startRecovery(limit, zone, i + 1)
+  state.recovery = started.recovery
+  state.overcooks.push({ zoneId: inZone?.id ?? null, start: i + 1, corner: started.corner, excess: state.excess, from: inZone ? Math.min(inZone.brake, i + 1) : i + 1 })
+}
+
 /**
  * Sweeps forward through the plan.
  *
@@ -218,25 +289,19 @@ function startRecovery(limit: Float64Array, zone: GridZone | undefined, at: numb
 export function planSweep(ctx: SweepContext, envelope: Float64Array, limit: Float64Array, zones: readonly GridZone[]): PlanTrace {
   // Step 1: a flying start at the fastest arrival the braking envelope allows (SIM-8).
   const speed = new Float64Array(ctx.count)
-  const overcooks: RawOvercook[] = []
+  const state: SweepState = { recovery: null, overcooks: [], excess: 0 }
   speed[0] = envelope[0]!
-  let recovery: Recovery | null = null
   let z = 0
   for (let i = 0; i < ctx.count - 1; i++) {
     // Step 2: move on to the zone that covers this sample, and end a finished recovery.
     while (z < zones.length - 1 && i >= zones[z]!.throttle) z++
     const zone = zones[z]
-    if (recovery && i >= recovery.until) recovery = null
+    if (state.recovery && i >= state.recovery.until) state.recovery = null
     const v = speed[i]!
-    const wanted = recovery ? recoveryStep(ctx, recovery, i, v) : plannedStep(ctx, zone, i, v)
-    // Step 3: more than the envelope allows means overcooked: scrub to the envelope and start recovering.
-    if (!recovery && wanted > envelope[i + 1]! + OVERCOOK_TOLERANCE) {
-      const inZone = zone && i >= zone.brake && i < zone.throttle ? zone : undefined
-      const started = startRecovery(limit, zone, i + 1)
-      recovery = started.recovery
-      overcooks.push({ zoneId: inZone?.id ?? null, start: i + 1, corner: started.corner, excess: wanted - envelope[i + 1]!, from: inZone?.brake ?? i + 1 })
-    }
+    const wanted = state.recovery ? recoveryStep(ctx, state.recovery, i, v) : plannedStep({ ctx, envelope }, zone, i, v)
+    // Step 3: more than the envelope allows means overcooked; the car never goes above the envelope.
+    checkOvercook(state, zone, { i, wanted, envelope, limit })
     speed[i + 1] = Math.min(wanted, envelope[i + 1]!)
   }
-  return { speed, overcooks }
+  return { speed, overcooks: state.overcooks }
 }
