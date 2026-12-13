@@ -9,10 +9,10 @@
  *
  * @module ui/LineHandles
  */
-import { useState } from 'react'
 import type { TrackGeometry } from '@core/geometry'
 import type { LineHandle, RacingLine } from '@core/line'
 import { trackToScreen, type Projection } from '@render'
+import { useUiStore } from '@state'
 import { PointEditor } from './PointEditor'
 
 /** Names read out for each handle kind. */
@@ -32,9 +32,13 @@ export interface LineHandlesProps {
  * A point's spoken and shown name.
  *
  * @param handle - The point.
- * @returns For example "Apex point, corner 1".
+ * @returns For example "Apex point, corner 1", or "Added apex point" for one the user added.
  */
-const nameOf = (handle: LineHandle): string => `${KIND_NAMES[handle.kind]} point, ${handle.kind === 'point' ? 'on the line' : `corner ${handle.cornerIndex + 1}`}`
+const nameOf = (handle: LineHandle): string => {
+  // Added points name their kind; the line's own points name their corner.
+  if (!handle.added) return `${KIND_NAMES[handle.kind]} point, corner ${handle.cornerIndex + 1}`
+  return handle.kind === 'point' ? 'Added point, on the line' : `Added ${KIND_NAMES[handle.kind].toLowerCase()} point`
+}
 
 /**
  * One point's button.
@@ -49,7 +53,7 @@ function Handle(props: LineHandlesProps & { handle: LineHandle; selected: boolea
   // Where it sits on screen, and how it reads: edited points glow, the selected one is ringed.
   const { handle } = props
   const at = trackToScreen(props.projection, props.geometry, { s: handle.trackS, offsetM: handle.offsetM })
-  const classes = ['line-handle', `line-handle-${handle.kind}`, handle.edited && 'line-handle-edited', props.selected && 'line-handle-selected'].filter(Boolean).join(' ')
+  const classes = ['line-handle', `line-handle-${handle.kind}`, handle.added && 'line-handle-added', handle.edited && 'line-handle-edited', props.selected && 'line-handle-selected'].filter(Boolean).join(' ')
   return (
     <button type="button" className={classes} data-testid={`drag-${handle.id}`} aria-label={nameOf(handle)} aria-pressed={props.selected} style={{ left: `${at.x}px`, top: `${at.y}px` }} onClick={props.onTap}>
       <span aria-hidden="true" />
@@ -70,7 +74,8 @@ export function LineHandles(props: LineHandlesProps) {
   // Step 1: only points on the track can be selected.
   const visible = props.line.handles.filter((h) => h.trackS >= 0 && h.trackS <= props.geometry.totalLengthM)
   // Step 2: a tap selects a point; a second tap on it, or the card's close button, deselects it.
-  const [selectedId, setSelectedId] = useState<string | null>(null)
+  const selectedId = useUiStore((s) => s.selectedPoint)
+  const setSelectedId = useUiStore((s) => s.setSelectedPoint)
   const selected = visible.find((h) => h.id === selectedId)
   return (
     <>

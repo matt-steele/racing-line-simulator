@@ -91,14 +91,26 @@ async function clearLineSpot(page: Page): Promise<{ x: number; y: number }> {
   })
 }
 
-test('taps the line to add a point, then taps the point and removes it (LINE-3)', async ({ page }) => {
+test('a tap on the line offers Entry, Apex or Exit; Remove takes added and default points away (LINE-3; Matt, Dec 13)', async ({ page }) => {
+  // Step 1: the tap opens the chooser; Apex adds an apex point there and opens its card.
   const spot = await clearLineSpot(page)
   await page.mouse.click(spot.x, spot.y)
-  const point = page.getByRole('button', { name: 'Added point, on the line' })
-  await expect(point).toBeVisible()
-  await point.click()
+  const chooser = page.getByRole('group', { name: 'Add a marker here' })
+  await expect(chooser.getByRole('button', { name: 'Entry' })).toBeVisible()
+  await expect(chooser.getByRole('button', { name: 'Exit' })).toBeVisible()
+  await chooser.getByRole('button', { name: 'Apex' }).click()
+  const point = page.getByRole('button', { name: 'Added apex point' })
+  await expect(point).toHaveAttribute('aria-pressed', 'true')
+  await expect(chooser).toHaveCount(0)
+  // Step 2: Remove takes it away.
   await page.getByRole('button', { name: 'Remove', exact: true }).click()
   await expect(point).toHaveCount(0)
+  // Step 3: a default point can go too, and Reset line brings it back.
+  await page.getByTestId('drag-c0-apex-0').click()
+  await page.getByRole('button', { name: 'Remove', exact: true }).click()
+  await expect(page.getByTestId('drag-c0-apex-0')).toHaveCount(0)
+  await page.getByRole('button', { name: 'Reset line' }).click()
+  await expect(page.getByTestId('drag-c0-apex-0')).toBeVisible()
 })
 
 test('a pinch with one finger on a handle zooms the map and leaves the handle alone (VIZ-1)', async ({ page }) => {

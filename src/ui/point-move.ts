@@ -33,7 +33,7 @@ export function pointRoom(geometry: TrackGeometry, line: RacingLine, handle: Lin
   // Step 1: along the track.
   let fromS = handle.minTrackS
   let toS = handle.maxTrackS
-  if (handle.kind === 'point') {
+  if (handle.added) {
     const others = line.handles.filter((h) => h.id !== handle.id).map((h) => h.trackS)
     fromS = Math.max(0, ...others.filter((s) => s < handle.trackS).map((s) => s + NEIGHBOUR_GAP_M))
     toS = Math.min(geometry.totalLengthM, ...others.filter((s) => s > handle.trackS).map((s) => s - NEIGHBOUR_GAP_M))
@@ -55,6 +55,6 @@ export function pointRoom(geometry: TrackGeometry, line: RacingLine, handle: Lin
 export function storeMove(handle: LineHandle, spot: { trackS: number; offsetM: number }) {
   // Added points and default points live in different store fields.
   const store = useScenarioStore.getState()
-  if (handle.kind === 'point') store.movePoint({ id: handle.id, ...spot })
+  if (handle.added) store.movePoint({ id: handle.id, ...spot, ...(handle.kind !== 'point' ? { kind: handle.kind } : {}) })
   else store.moveHandle(handle.id, { alongM: spot.trackS - handle.defaultTrackS, offsetM: spot.offsetM })
 }

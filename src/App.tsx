@@ -11,7 +11,7 @@ import { summarizeRun, type RunSummary } from '@core/scoring'
 import type { SolverResult, SolverSample } from '@core/solver'
 import { TrackView, type Projection } from '@render'
 import { useDefaultLine, useDriverRun, useRacingLine, useScenarioStore, useTrackGeometry, useUiStore, type DriverRun } from '@state'
-import { AddInputMenu, AppMenu, CarPanel, CarSummary, EditorPanel, InputMarkers, LineHandles, MapEditControls, OutcomesStrip, TimeDelta, ToolPill, TrackRotateControl, TrackSettings, UndoControls, useAdjustmentDelta, useInputTap, useLineTap } from '@ui'
+import { AddInputMenu, AddLineMenu, AppMenu, CarPanel, CarSummary, EditorPanel, InputMarkers, LineHandles, MapEditControls, OutcomesStrip, TimeDelta, ToolPill, TrackRotateControl, TrackSettings, UndoControls, useAdjustmentDelta, useInputTap, useLineTap } from '@ui'
 
 /** How far the ghost must stray from the planned line before it is drawn, metres (INP-4). */
 const GHOST_SHOWN_M = 0.3
@@ -49,7 +49,12 @@ function DrivingTools({ geometry, line, driver, projection }: Omit<MapOverlayPro
   return (
     <>
       <ToolPill />
-      {tool === 'line' && <LineHandles geometry={geometry} line={line} projection={projection} />}
+      {tool === 'line' && (
+        <>
+          <LineHandles geometry={geometry} line={line} projection={projection} />
+          <AddLineMenu />
+        </>
+      )}
       {tool === 'inputs' && driver.inputs && (
         <>
           <InputMarkers line={line} plan={driver.inputs.plan} basePlan={driver.inputs.basePlan} projection={projection} />

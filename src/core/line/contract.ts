@@ -30,6 +30,8 @@ export interface AddedPoint {
   readonly trackS: Meters
   /** Offset from the centreline, metres; positive is left. Clamped to the usable width. */
   readonly offsetM: Meters
+  /** What the user added it as, from the Entry / Apex / Exit chooser; absent for points added before the chooser, shown as plain added points (Matt, Dec 13). */
+  readonly kind?: CornerHandleKind
 }
 
 /**
@@ -41,6 +43,8 @@ export interface HandleEdit {
   readonly alongM: Meters
   /** Offset from the centreline, in metres. Positive is left. Clamped to the usable width. */
   readonly offsetM: Meters
+  /** True when the user removed this default point; the line then no longer passes through it, until reset or undo (Matt, Dec 13). */
+  readonly removed?: boolean
 }
 
 /** One sample along the racing line. */
@@ -57,8 +61,11 @@ export interface LinePoint extends Vec2 {
   readonly curvature: PerMeter
 }
 
-/** What a handle marks on a corner (LINE-3, LINE-4); 'point' is one the user added. */
-export type HandleKind = 'entry' | 'apex' | 'exit' | 'point'
+/** The kinds of point a corner has, and the kinds the user can add (LINE-3, LINE-4). */
+export type CornerHandleKind = 'entry' | 'apex' | 'exit'
+
+/** What a handle marks on a corner (LINE-3, LINE-4); 'point' is one the user added before points had a kind. */
+export type HandleKind = CornerHandleKind | 'point'
 
 /** A draggable point that shapes the line. Placed on the track by centreline distance and offset. */
 export interface LineHandle {
@@ -86,6 +93,8 @@ export interface LineHandle {
   readonly maxTrackS: Meters
   /** True when the user has moved this handle. */
   readonly edited: boolean
+  /** True for a point the user added, of any kind; false for the line's own entry, apex and exit points. */
+  readonly added: boolean
 }
 
 /** A complete racing line. */

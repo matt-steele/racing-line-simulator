@@ -16,6 +16,8 @@ export interface SavedHandleEdit {
   readonly alongM: number
   /** Handle position across the track, in metres from the centreline (positive left). */
   readonly offsetM: number
+  /** True when the user removed this point (Matt, Dec 13). */
+  readonly removed?: boolean
 }
 
 /** A placement point the user added by tapping the line (LINE-3), as saved. */
@@ -26,6 +28,8 @@ export interface SavedAddedPoint {
   readonly trackS: number
   /** Offset from the centreline, metres; positive is left. */
   readonly offsetM: number
+  /** The kind it was added as; absent for a plain added point (Matt, Dec 13). */
+  readonly kind?: 'entry' | 'apex' | 'exit'
 }
 
 /** The driver's changes to one brake or throttle ribbon (INP-1, INP-2), as saved; absent fields keep the default. */

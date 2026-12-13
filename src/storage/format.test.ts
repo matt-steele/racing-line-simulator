@@ -56,3 +56,10 @@ describe('save format (TRK-9)', () => {
     expect(decodeScenario({ ...good, track: { elements: [{ id: 'a', kind: 'straight', widthM: Number.NaN }, { id: 'b', kind: 'straight', widthM: 8 }] } })).toBeNull()
   })
 })
+
+describe('added point kinds (LINE-3)', () => {
+  it('keeps a known kind and drops a point of an unknown kind', () => {
+    const file = { ...encodeScenario(SAMPLE), addedPoints: [{ id: 'u1', trackS: 1, offsetM: 0, kind: 'apex' }, { id: 'u2', trackS: 2, offsetM: 0, kind: 'bogus' }] }
+    expect(decodeScenario(file)?.addedPoints).toEqual([{ id: 'u1', trackS: 1, offsetM: 0, kind: 'apex' }])
+  })
+})

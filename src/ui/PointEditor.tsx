@@ -1,6 +1,6 @@
 /**
  * The card for a selected placement point (LINE-3, NFR-2, NFR-5): an Earlier/Later slider moves
- * it along the line, a Left/Right slider moves it across the track, and an added point can be removed.
+ * it along the line, a Left/Right slider moves it across the track, and Remove takes it off the line (Matt, Dec 13).
  *
  * @module ui/PointEditor
  */
@@ -36,13 +36,14 @@ export interface PointEditorProps {
  * @param props.handle - The selected point.
  * @param props.title - Its name.
  * @param props.onClose - Closes the card.
- * @returns A small card with two sliders, and Remove for an added point.
+ * @returns A small card with two sliders and Remove.
  */
 export function PointEditor({ geometry, line, handle, title, onClose }: PointEditorProps) {
   // Step 1: units, the point's room, and where the along slider counts from: the default place, or where an added point was when selected.
   const units = useScenarioStore((s) => s.units)
   const removePoint = useScenarioStore((s) => s.removePoint)
-  const [openedAt] = useState(handle.kind === 'point' ? handle.trackS : handle.defaultTrackS)
+  const removeHandle = useScenarioStore((s) => s.removeHandle)
+  const [openedAt] = useState(handle.added ? handle.trackS : handle.defaultTrackS)
   const room = pointRoom(geometry, line, handle)
   const show = (m: number) => toDisplayLength(m, units)
   const decimals = units === 'imperial' ? 1 : 2
@@ -60,11 +61,9 @@ export function PointEditor({ geometry, line, handle, title, onClose }: PointEdi
       <div className="point-editor-head" {...card.handle}>
         <span className="point-editor-grip" aria-hidden="true">⠿</span>
         <span className="point-editor-title">{title}</span>
-        {handle.kind === 'point' && (
-          <button type="button" className="point-editor-remove" onClick={() => (removePoint(handle.id), onClose())}>
-            Remove
-          </button>
-        )}
+        <button type="button" className="point-editor-remove" onClick={() => ((handle.added ? removePoint : removeHandle)(handle.id), onClose())}>
+          Remove
+        </button>
         <button type="button" className="point-editor-close" aria-label="Close point" onClick={onClose}>
           ×
         </button>
