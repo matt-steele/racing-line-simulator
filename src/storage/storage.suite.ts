@@ -83,6 +83,18 @@ export function describeStorageContract(name: string, make: (now: () => number) 
       expect(await storage.list()).toEqual([])
     })
 
+    it('keeps named cars apart from the scenarios (PREF-2)', async () => {
+      const storage = fresh()
+      const car = { type: 'coupe', tune: { power: 120, aero: 40 }, driveline: { power: 'ev', drive: 'awd' } } as const
+      const saved = await storage.cars.save('Wet coupe', car)
+      expect(await storage.list()).toEqual([])
+      expect(await storage.cars.load(saved.id)).toEqual({ ...saved, data: car })
+      await storage.cars.rename(saved.id, 'Dry coupe')
+      expect((await storage.cars.list()).map((s) => s.name)).toEqual(['Dry coupe'])
+      await storage.cars.remove(saved.id)
+      expect(await storage.cars.list()).toEqual([])
+    })
+
     it('names a blank save Untitled', async () => {
       const storage = fresh()
       expect((await storage.save('   ', SAMPLE)).name).toBe('Untitled')
