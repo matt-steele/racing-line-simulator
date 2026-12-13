@@ -7,7 +7,7 @@ import { degToRad } from '@core/units'
 import type { ReactNode } from 'react'
 import { effectiveLengthM, MAX_TURN_DEG, type ChicaneSpec, type CornerSpec } from '@core/geometry'
 import { formatLength, type DisplayUnits } from '@render'
-import { changeLabel } from './describe'
+import { changeLabel, restrictionLabel } from './describe'
 import { SegmentedControl } from './SegmentedControl'
 import { SliderControl } from './SliderControl'
 import { SpectrumSlider } from './SpectrumSlider'
@@ -111,15 +111,20 @@ export function CornerFields({ spec, units, onPatch, widthField }: CornerFieldsP
  * @returns The chicane controls.
  */
 export function ChicaneFields({ spec, onPatch }: { spec: ChicaneSpec; onPatch: (patch: Partial<ChicaneSpec>) => void }) {
-  // Direction picks which way it kinks first; restriction how hard.
+  // Direction picks which way it kinks first; the restriction slider how hard, from open to tight (TRK-5).
   return (
     <>
       <SegmentedControl label="Direction" value={spec.direction} onChange={(direction) => onPatch({ direction })} options={[{ value: 'left-right', label: 'Left-right' }, { value: 'right-left', label: 'Right-left' }]} />
-      <SegmentedControl
+      <SpectrumSlider
         label="Restriction"
         value={spec.restriction}
         onChange={(restriction) => onPatch({ restriction })}
-        options={[{ value: 'open', label: 'Open' }, { value: 'medium', label: 'Medium' }, { value: 'tight', label: 'Tight' }]}
+        min={0}
+        max={1}
+        startLabel="Open"
+        middleLabel="Medium"
+        endLabel="Tight"
+        readout={restrictionLabel(spec.restriction)}
       />
     </>
   )

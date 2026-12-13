@@ -2,7 +2,7 @@
 // bounded minimum-curvature offsets, and the default line through real chicanes.
 import fc from 'fast-check'
 import { describe, expect, it } from 'vitest'
-import { arcIntegratorGeometry } from '@core/geometry'
+import { arcIntegratorGeometry, CHICANE_RESTRICTION } from '@core/geometry'
 import { chicane, straight } from '@test/track-arbitraries'
 import { solvePentadiagonal, zeroPentadiagonal } from './banded-solve'
 import { widestArcLine } from './generator'
@@ -63,11 +63,11 @@ describe('minimumCurvatureOffsets', () => {
 })
 
 describe('default line through chicanes (T-072)', () => {
-  const run = (restriction: 'open' | 'medium' | 'tight') => {
-    const geometry = arcIntegratorGeometry.compute({ elements: [straight('a', { lengthM: 100 }), chicane('b', { restriction }), straight('c', { lengthM: 100 })] })
+  const run = (name: keyof typeof CHICANE_RESTRICTION) => {
+    const geometry = arcIntegratorGeometry.compute({ elements: [straight('a', { lengthM: 100 }), chicane('b', { restriction: CHICANE_RESTRICTION[name] }), straight('c', { lengthM: 100 })] })
     return { geometry, line: widestArcLine.compute({ geometry, edgeMarginM: 0.8 }) }
   }
-  const tightestRadius = (restriction: 'open' | 'medium' | 'tight') => 1 / Math.max(...run(restriction).line.points.map((p) => Math.abs(p.curvature)))
+  const tightestRadius = (name: keyof typeof CHICANE_RESTRICTION) => 1 / Math.max(...run(name).line.points.map((p) => Math.abs(p.curvature)))
 
   it('threads an open chicane almost straight', () => {
     expect(tightestRadius('open')).toBeGreaterThan(100)

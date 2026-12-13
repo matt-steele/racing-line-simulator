@@ -25,7 +25,7 @@ export const chicane = (id: string, extra: Partial<ChicaneSpec> = {}): ChicaneSp
   kind: 'chicane',
   widthM: 8,
   direction: 'left-right',
-  restriction: 'medium',
+  restriction: 0.5,
   ...extra,
 })
 
@@ -60,7 +60,7 @@ const cornerArb = fc
 
 /** Any chicane. */
 const chicaneArb = fc
-  .record({ widthM: width, direction: fc.constantFrom('left-right', 'right-left'), restriction: fc.constantFrom('open', 'medium', 'tight') })
+  .record({ widthM: width, direction: fc.constantFrom('left-right', 'right-left'), restriction: fc.double({ min: 0, max: 1, noNaN: true }) })
   .map((r): ChicaneSpec => ({ id: '', kind: 'chicane', ...r }))
 
 /** Any track of 2 to 6 elements, with unique ids. */

@@ -25,9 +25,9 @@ const SCENARIOS: Readonly<Record<string, TrackSpec>> = {
   'double-apex': { elements: [straight('a'), corner('b', { turnDeg: 150, apexType: 'multi' }), straight('c')] },
   'decreasing-radius': { elements: [straight('a'), corner('b', { turnDeg: 120, radiusChange: -1 }), straight('c')] },
   esses: { elements: [straight('a'), corner('b', { turnDeg: 60 }), corner('c', { direction: 'right', turnDeg: 60 }), straight('d')] },
-  'open-chicane': { elements: [straight('a', { lengthM: 80 }), chicane('b', { restriction: 'open' }), straight('c', { lengthM: 80 })] },
+  'open-chicane': { elements: [straight('a', { lengthM: 80 }), chicane('b', { restriction: 0 }), straight('c', { lengthM: 80 })] },
   'medium-chicane-narrow': { elements: [straight('a', { widthM: 6.5, lengthM: 80 }), chicane('b', { widthM: 6.5 }), straight('c', { widthM: 6.5, lengthM: 80 })] },
-  'tight-chicane': { elements: [straight('a', { lengthM: 80 }), chicane('b', { restriction: 'tight', direction: 'right-left' }), straight('c', { lengthM: 80 })] },
+  'tight-chicane': { elements: [straight('a', { lengthM: 80 }), chicane('b', { restriction: 1, direction: 'right-left' }), straight('c', { lengthM: 80 })] },
 }
 
 /**
