@@ -3,7 +3,6 @@ import { describe, expect, it } from 'vitest'
 import fc from 'fast-check'
 import { arcIntegratorGeometry, offsetPoint, trackAt } from '@core/geometry'
 import { corner, straight, trackArb } from '@test/track-arbitraries'
-import type { LineHandle } from './contract'
 import { widestArcLine } from './generator'
 import type { LineRows } from './line-sampler'
 import { solvePath } from './path-solver'
@@ -22,7 +21,7 @@ function rowsFor(lengthM: number, geometry: Parameters<typeof trackAt>[0]): { ro
 }
 
 /** A placement point. */
-const point = (id: string, trackS: number, offsetM: number): LineHandle => ({ id, kind: 'apex', cornerIndex: 0, trackS, offsetM })
+const point = (_id: string, trackS: number, offsetM: number) => ({ trackS, offsetM })
 
 describe('path solver (LINE-2)', () => {
   const geometry = arcIntegratorGeometry.compute({ elements: [straight('a', { lengthM: 40 }), corner('b'), straight('c', { lengthM: 40 })] })

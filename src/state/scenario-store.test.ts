@@ -172,6 +172,24 @@ describe('undo and redo (LINE-5, NFR-5)', () => {
   })
 })
 
+describe('line handles (LINE-3, LINE-5)', () => {
+  it('stores a handle move, merges one drag into one undo step, and resets the line', () => {
+    state().moveHandle('c0-apex-0', { alongM: 1, offsetM: 0 })
+    state().moveHandle('c0-apex-0', { alongM: 2, offsetM: 0.5 })
+    expect(state().lineEdits).toEqual({ 'c0-apex-0': { alongM: 2, offsetM: 0.5 } })
+    expect(state().history.past).toHaveLength(1)
+    state().resetLine()
+    expect(state().lineEdits).toEqual({})
+    state().undo()
+    expect(state().lineEdits).toEqual({ 'c0-apex-0': { alongM: 2, offsetM: 0.5 } })
+  })
+
+  it('does not record a reset when the line is already the default', () => {
+    state().resetLine()
+    expect(state().history.past).toHaveLength(0)
+  })
+})
+
 describe('rotating the whole track (TRK-18)', () => {
   it('turns about the pivot, keeps it fixed over several turns, and undoes in one step per drag', () => {
     const pivot = { x: 30, y: -10 }

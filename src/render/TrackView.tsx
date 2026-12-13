@@ -28,6 +28,8 @@ export interface TrackViewProps {
   readonly line: RacingLine
   /** The solved run along the line; when given, the line is coloured by speed (VIZ-5). */
   readonly run?: SolverResult
+  /** False hides the line's handle dots, when draggable handles are drawn in the overlay (LINE-3). Defaults to true. */
+  readonly showHandles?: boolean
   /** Index of the selected element, or -1. */
   readonly selectedIndex: number
   /** Display units for the scale bar. */
@@ -84,9 +86,10 @@ function useTapDetection(base: ReturnType<typeof usePanZoom>['handlers'], onTap:
  * @param props.units - Display units for the scale bar.
  * @param props.onSelect - Called when the user taps an element or empty space.
  * @param props.overlay - Extra controls drawn over the map.
+ * @param props.showHandles - False hides the line's handle dots.
  * @returns The interactive SVG view with its fit button, scale bar and any overlay.
  */
-export function TrackView({ geometry, line, run, selectedIndex, units, onSelect, overlay }: TrackViewProps) {
+export function TrackView({ geometry, line, run, selectedIndex, units, onSelect, overlay, showHandles = true }: TrackViewProps) {
   // Step 1: pan and zoom, fitted to the track until the user takes over.
   const svgRef = useRef<SVGSVGElement>(null)
   const { view, fit, pin, handlers } = usePanZoom(svgRef, geometry.bounds)
@@ -104,7 +107,7 @@ export function TrackView({ geometry, line, run, selectedIndex, units, onSelect,
           <TrackSurfaceLayer data={geometry} pxPerMeter={px} />
           <KerbLayer data={{ geometry, line }} pxPerMeter={px} />
           <SelectionLayer data={{ geometry, selectedIndex }} pxPerMeter={px} />
-          <RacingLineLayer data={{ geometry, line, run }} pxPerMeter={px} />
+          <RacingLineLayer data={{ geometry, line, run, showHandles }} pxPerMeter={px} />
         </g>
       </svg>
       <button type="button" className="fit-button" onClick={fit} aria-label="Fit track to screen">

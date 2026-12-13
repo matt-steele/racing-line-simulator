@@ -3,7 +3,7 @@
  *
  * @module render/projection
  */
-import { trackPositionOf, worldPointOf, type TrackGeometry, type TrackPosition } from '@core/geometry'
+import { trackPositionOf, worldPointOf, type TrackGeometry, type TrackPosition, type TrackRange } from '@core/geometry'
 import type { Vec2 } from '@core/units'
 import type { Projection } from './contract'
 import type { ViewTransform } from './view-transform'
@@ -50,12 +50,13 @@ export function screenDirection(projection: Projection, at: Vec2, direction: Vec
  * @param projection - The projection.
  * @param geometry - The track.
  * @param screen - Pixels from the view's top-left corner.
+ * @param range - Only consider this stretch of the track, so a drag stays on its own leg of a hairpin; the whole track when absent.
  * @returns The track position, or null when the pixel shows no ground.
  */
-export function screenToTrack(projection: Projection, geometry: TrackGeometry, screen: Vec2): TrackPosition | null {
+export function screenToTrack(projection: Projection, geometry: TrackGeometry, screen: Vec2, range?: TrackRange): TrackPosition | null {
   // Screen to world through the projection, then world to track through the geometry.
   const world = projection.toWorld(screen)
-  return world ? trackPositionOf(geometry, world) : null
+  return world ? trackPositionOf(geometry, world, range) : null
 }
 
 /**

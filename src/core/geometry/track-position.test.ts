@@ -30,3 +30,13 @@ describe('track positions', () => {
     expect(trackPositionOf(geometry, { x: -50, y: 0 }).s).toBe(0)
   })
 })
+
+describe('track positions within a range', () => {
+  it('only looks at the given stretch, so a hairpin drag stays on its own leg', () => {
+    const hairpin = arcIntegratorGeometry.compute({ elements: [straight('a', { lengthM: 30 }), corner('b', { turnDeg: 180, tightness: 1 }), straight('c', { lengthM: 30 })] })
+    // A point on the second leg, near its start.
+    const onSecondLeg = worldPointOf(hairpin, { s: hairpin.totalLengthM - 25, offsetM: 0 })
+    expect(trackPositionOf(hairpin, onSecondLeg).s).toBeCloseTo(hairpin.totalLengthM - 25, 1)
+    expect(trackPositionOf(hairpin, onSecondLeg, { fromS: 0, toS: 30 }).s).toBeLessThanOrEqual(30 + hairpin.sampleStepM)
+  })
+})

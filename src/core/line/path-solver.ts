@@ -8,7 +8,13 @@
  * @module core/line/path-solver
  */
 import { offsetPoint, type TrackGeometry, trackAt } from '@core/geometry'
-import type { LineHandle } from './contract'
+/** What the path solver needs of a placement point: where it is. */
+export interface PathPoint {
+  /** Centreline distance, metres. */
+  readonly trackS: number
+  /** Offset from the centreline, metres; positive is left. */
+  readonly offsetM: number
+}
 import type { LineRows } from './line-sampler'
 import { minimumCurvature } from './min-curvature'
 
@@ -69,7 +75,7 @@ function rowOf(rows: LineRows, s: number): number {
  * @param usable - Usable half width at every row, metres.
  * @param points - The placement points the path must pass through.
  */
-export function solvePath(geometry: TrackGeometry, rows: LineRows, usable: Float64Array, points: readonly LineHandle[]): void {
+export function solvePath(geometry: TrackGeometry, rows: LineRows, usable: Float64Array, points: readonly PathPoint[]): void {
   // Step 1: the solver needs five rows; shorter tracks keep their rows.
   const n = rows.trackS.length
   if (n < 5) return
