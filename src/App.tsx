@@ -9,7 +9,7 @@ import type { TrackGeometry } from '@core/geometry'
 import type { RacingLine } from '@core/line'
 import { summarizeRun, type RunSummary } from '@core/scoring'
 import { TrackView, type Projection } from '@render'
-import { useRacingLine, useScenarioStore, useSolvedRun, useTrackGeometry, useUiStore } from '@state'
+import { useDefaultLine, useRacingLine, useScenarioStore, useSolvedRun, useTrackGeometry, useUiStore } from '@state'
 import { AppMenu, EditorPanel, LineHandles, MapEditControls, OutcomesStrip, SavesPanel, TrackRotateControl, TrackSettings, UndoControls, useLineTap } from '@ui'
 
 /** What the map overlay draws over. */
@@ -74,6 +74,7 @@ function App() {
   // Step 1: derive geometry, the default line, its solved run and the run's numbers from the current track.
   const geometry = useTrackGeometry()
   const line = useRacingLine(geometry)
+  const kerbLine = useDefaultLine(geometry)
   const run = useSolvedRun(geometry, line)
   const summary = useMemo(() => summarizeRun(run), [run])
   // Step 2: selection and units for the view.
@@ -99,6 +100,7 @@ function App() {
         <TrackView
           geometry={geometry}
           line={line}
+          kerbLine={kerbLine}
           run={run}
           selectedIndex={selectedIndex}
           units={units}

@@ -107,3 +107,32 @@ test('taps the line to add a point, then taps the point to remove it (LINE-3)', 
   await page.getByRole('button', { name: 'Remove point' }).click()
   await expect(point).toHaveCount(0)
 })
+
+test('a pinch with one finger on a handle zooms the map and leaves the handle alone (VIZ-1)', async ({ page }) => {
+  test.skip(page.viewportSize()!.width >= 1000, 'touch only')
+  const world = page.getByTestId('world')
+  const before = await world.getAttribute('transform')
+  const apex = await centreOf(page, 'drag-c0-apex-0')
+  // One finger lands on the apex handle, the other on the map; they spread apart.
+  await page.evaluate(([a]) => {
+    const handle = document.querySelector('[data-testid="drag-c0-apex-0"]')!
+    const svg = document.querySelector('[data-testid="track-svg"]')!
+    const fire = (el: Element, name: string, id: number, p: { x: number; y: number }) =>
+      el.dispatchEvent(new PointerEvent(name, { pointerId: id, pointerType: 'touch', isPrimary: id === 1, clientX: p.x, clientY: p.y, buttons: name === 'pointerup' ? 0 : 1, bubbles: true }))
+    const bx = a.x + 80
+    fire(handle, 'pointerdown', 1, a)
+    fire(svg, 'pointerdown', 2, { x: bx, y: a.y })
+    for (let k = 1; k <= 10; k++) {
+      fire(handle, 'pointermove', 1, { x: a.x - 4 * k, y: a.y })
+      fire(svg, 'pointermove', 2, { x: bx + 4 * k, y: a.y })
+    }
+    fire(handle, 'pointerup', 1, { x: a.x - 40, y: a.y })
+    fire(svg, 'pointerup', 2, { x: bx + 40, y: a.y })
+  }, [apex] as const)
+  const scaleOf = (m: string | null) => {
+    const [a, b] = m!.slice(7, -1).split(' ').map(Number)
+    return Math.hypot(a!, b!)
+  }
+  expect(scaleOf(await world.getAttribute('transform'))).toBeGreaterThan(1.2 * scaleOf(before))
+  await expect(page.getByRole('button', { name: 'Reset line' })).toHaveCount(0)
+})

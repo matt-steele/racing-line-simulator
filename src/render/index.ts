@@ -5,6 +5,7 @@
  */
 export type { Layer, LayerProps, Projection } from './contract'
 export { TrackView, type TrackViewProps } from './TrackView'
+export { isMultiPointer } from './use-pan-zoom'
 export { formatLength, formatSpeed, fromDisplayLength, lengthUnit, speedUnit, toDisplayLength, toDisplaySpeed, type DisplayUnits } from './units'
 export { screenDirection, screenToTrack, topDownProjection, trackToScreen } from './projection'
 export { SPEED_GRADIENT, speedColor } from './speed-colors'

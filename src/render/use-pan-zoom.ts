@@ -18,6 +18,20 @@ export interface PanZoom {
   readonly fit: () => void
   /** Stops auto-fitting and holds the view where it is, for gestures that change the track's bounds (TRK-18). */
   readonly pin: () => void
+  /**
+   * Capture-phase handlers for the element around the SVG and its on-map controls: a finger
+   * that lands on a control (a line handle, say) still joins a pinch or twist with a finger on the map.
+   */
+  readonly outerHandlers: {
+    /** Starts tracking a pointer that went down on a control. */
+    readonly onPointerDownCapture: (e: ReactPointerEvent<HTMLElement>) => void
+    /** Pinches or twists with a control's pointer once two pointers are down. */
+    readonly onPointerMoveCapture: (e: ReactPointerEvent<HTMLElement>) => void
+    /** Stops tracking a control's pointer. */
+    readonly onPointerUpCapture: (e: ReactPointerEvent<HTMLElement>) => void
+    /** Stops tracking a control's pointer when the browser cancels it. */
+    readonly onPointerCancelCapture: (e: ReactPointerEvent<HTMLElement>) => void
+  }
   /** Pointer handlers to spread onto the SVG element. */
   readonly handlers: {
     /** Starts tracking a pointer. */
@@ -100,7 +114,57 @@ export function usePanZoom(ref: RefObject<SVGSVGElement | null>, bounds: Bounds)
     el.addEventListener('wheel', onWheel, { passive: false })
     return () => el.removeEventListener('wheel', onWheel)
   }, [ref, update])
-  return { view, size, fit, pin, handlers: usePointerHandlers(pointers, update) }
+  return { view, size, fit, pin, handlers: usePointerHandlers(pointers, update), outerHandlers: useOuterHandlers(ref, pointers, update) }
+}
+
+/** Pointers down anywhere on the map, its controls included: more than one means a pinch or twist is under way. */
+let pointersDown = 0
+
+/**
+ * True while two or more fingers are on the map, so a control such as a line handle can
+ * let go and leave the gesture to the view.
+ *
+ * @returns Whether a multi-finger gesture is under way.
+ */
+export const isMultiPointer = (): boolean => pointersDown > 1
+
+/**
+ * Capture-phase handlers that let a pointer on an on-map control join a two-finger gesture.
+ * Pointers that land on the SVG itself are left to its own handlers.
+ *
+ * @param ref - The SVG element.
+ * @param pointers - Shared map of active pointers.
+ * @param update - Applies a change to the view on screen.
+ * @returns The capture-phase handlers.
+ */
+function useOuterHandlers(
+  ref: RefObject<SVGSVGElement | null>,
+  pointers: RefObject<Map<number, PointerPoint>>,
+  update: (change: (v: ViewTransform) => ViewTransform) => void,
+): PanZoom['outerHandlers'] {
+  // Step 1: a control's pointer is one whose target is outside the SVG.
+  const foreign = useRef(new Set<number>())
+  const onControl = (e: ReactPointerEvent<HTMLElement>) => !ref.current?.contains(e.target as Node)
+  const onPointerDownCapture = (e: ReactPointerEvent<HTMLElement>) => {
+    pointersDown++
+    if (!ref.current || !onControl(e)) return
+    foreign.current.add(e.pointerId)
+    pointers.current.set(e.pointerId, localPoint(e, ref.current))
+  }
+  // Step 2: a control's pointer moves the view only as part of a two-finger gesture.
+  const onPointerMoveCapture = (e: ReactPointerEvent<HTMLElement>) => {
+    const map = pointers.current
+    if (!ref.current || !foreign.current.has(e.pointerId)) return
+    const before = [...map.values()]
+    map.set(e.pointerId, localPoint(e, ref.current))
+    if (map.size >= 2) update((v) => applyPointerMove(v, before, [...map.values()]))
+  }
+  // Step 3: forget it when it lifts.
+  const onPointerUpCapture = (e: ReactPointerEvent<HTMLElement>) => {
+    pointersDown = Math.max(0, pointersDown - 1)
+    if (foreign.current.delete(e.pointerId)) pointers.current.delete(e.pointerId)
+  }
+  return { onPointerDownCapture, onPointerMoveCapture, onPointerUpCapture, onPointerCancelCapture: onPointerUpCapture }
 }
 
 /**

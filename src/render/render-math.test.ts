@@ -62,6 +62,16 @@ describe('gestures', () => {
     expect(topDownProjection(next).toWorld({ x: 100, y: 50 })!.x).toBeCloseTo(100, 9)
   })
 
+  it('two pointers twisting turn the view about their midpoint (VIZ-1)', () => {
+    const next = applyPointerMove(v, [{ x: 90, y: 50 }, { x: 110, y: 50 }], [{ x: 100, y: 40 }, { x: 100, y: 60 }])
+    expect(next.rotation).toBeCloseTo(Math.PI / 2, 9)
+    expect(next.scale).toBeCloseTo(1, 9)
+    const mid = topDownProjection(v).toWorld({ x: 100, y: 50 })!
+    const back = topDownProjection(next).toScreen(mid)
+    expect(back.x).toBeCloseTo(100, 9)
+    expect(back.y).toBeCloseTo(50, 9)
+  })
+
   it('no pointers changes nothing', () => {
     expect(applyPointerMove(v, [], [])).toEqual(v)
   })

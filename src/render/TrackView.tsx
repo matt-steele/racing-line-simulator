@@ -26,6 +26,8 @@ export interface TrackViewProps {
   readonly geometry: TrackGeometry
   /** The racing line to draw. */
   readonly line: RacingLine
+  /** The line the kerbs are placed from: the default line, so kerbs stay put while the user moves points (VIZ-6). Defaults to {@link TrackViewProps.line}. */
+  readonly kerbLine?: RacingLine
   /** The solved run along the line; when given, the line is coloured by speed (VIZ-5). */
   readonly run?: SolverResult
   /** False hides the line's handle dots, when draggable handles are drawn in the overlay (LINE-3). Defaults to true. */
@@ -83,6 +85,7 @@ function useTapDetection(base: ReturnType<typeof usePanZoom>['handlers'], onTap:
  * @param props - See {@link TrackViewProps}.
  * @param props.geometry - The track to draw.
  * @param props.line - The racing line to draw.
+ * @param props.kerbLine - The line kerbs are placed from.
  * @param props.run - The solved run, for speed colours.
  * @param props.selectedIndex - Index of the selected element, or -1.
  * @param props.units - Display units for the scale bar.
@@ -92,10 +95,10 @@ function useTapDetection(base: ReturnType<typeof usePanZoom>['handlers'], onTap:
  * @param props.showHandles - False hides the line's handle dots.
  * @returns The interactive SVG view with its fit button, scale bar and any overlay.
  */
-export function TrackView({ geometry, line, run, selectedIndex, units, onSelect, onTap, overlay, showHandles = true }: TrackViewProps) {
+export function TrackView({ geometry, line, kerbLine, run, selectedIndex, units, onSelect, onTap, overlay, showHandles = true }: TrackViewProps) {
   // Step 1: pan and zoom, fitted to the track until the user takes over.
   const svgRef = useRef<SVGSVGElement>(null)
-  const { view, fit, pin, handlers } = usePanZoom(svgRef, geometry.bounds)
+  const { view, fit, pin, handlers, outerHandlers } = usePanZoom(svgRef, geometry.bounds)
   // Step 2: every screen-to-world conversion goes through one projection (VIZ-9); a tap selects the element under the finger.
   const projection = useMemo(() => topDownProjection(view), [view])
   const tap = useTapDetection(handlers, (x, y) => {
@@ -105,11 +108,11 @@ export function TrackView({ geometry, line, run, selectedIndex, units, onSelect,
   })
   const px = view.scale
   return (
-    <div className="track-view">
+    <div className="track-view" {...outerHandlers}>
       <svg ref={svgRef} className="track-svg" role="img" aria-label="Track map" data-testid="track-svg" {...tap} onPointerCancel={handlers.onPointerUp}>
         <g data-testid="world" transform={svgTransform(view)}>
           <TrackSurfaceLayer data={geometry} pxPerMeter={px} />
-          <KerbLayer data={{ geometry, line }} pxPerMeter={px} />
+          <KerbLayer data={{ geometry, line: kerbLine ?? line }} pxPerMeter={px} />
           <SelectionLayer data={{ geometry, selectedIndex }} pxPerMeter={px} />
           <RacingLineLayer data={{ geometry, line, run, showHandles }} pxPerMeter={px} />
         </g>
