@@ -16,6 +16,8 @@ export interface PanZoom {
   readonly size: ViewportSize
   /** Fits the whole track on screen and resumes auto-fitting. */
   readonly fit: () => void
+  /** Stops auto-fitting and holds the view where it is, for gestures that change the track's bounds (TRK-18). */
+  readonly pin: () => void
   /** Pointer handlers to spread onto the SVG element. */
   readonly handlers: {
     /** Starts tracking a pointer. */
@@ -80,6 +82,7 @@ export function usePanZoom(ref: RefObject<SVGSVGElement | null>, bounds: Bounds)
   // Step 2: every user move starts from the view currently on screen.
   const update = useCallback((change: (v: ViewTransform) => ViewTransform) => setManual((m) => change(m ?? fitted)), [fitted])
   const fit = useCallback(() => setManual(null), [])
+  const pin = useCallback(() => setManual((m) => m ?? fitted), [fitted])
   const pointers = useRef(new Map<number, PointerPoint>())
   // Step 3: wheel zoom about the cursor (a native listener, so it can stop the page scrolling).
   useEffect(() => {
@@ -93,7 +96,7 @@ export function usePanZoom(ref: RefObject<SVGSVGElement | null>, bounds: Bounds)
     el.addEventListener('wheel', onWheel, { passive: false })
     return () => el.removeEventListener('wheel', onWheel)
   }, [ref, update])
-  return { view, size, fit, handlers: usePointerHandlers(pointers, update) }
+  return { view, size, fit, pin, handlers: usePointerHandlers(pointers, update) }
 }
 
 /**

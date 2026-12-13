@@ -149,3 +149,22 @@ describe('undo and redo (LINE-5, NFR-5)', () => {
     expect(state().history.past).toHaveLength(0)
   })
 })
+
+describe('rotating the whole track (TRK-18)', () => {
+  it('turns about the pivot, keeps it fixed over several turns, and undoes in one step per drag', () => {
+    const pivot = { x: 30, y: -10 }
+    state().rotateTrack(0.4, pivot)
+    state().rotateTrack(0.9, pivot)
+    expect(state().track.rotationRad).toBe(0.9)
+    expect(state().history.past).toHaveLength(1)
+    state().undo()
+    expect(state().track.rotationRad).toBeUndefined()
+    expect(state().track.start).toBeUndefined()
+  })
+
+  it('keeps the rotation when building backwards', () => {
+    state().rotateTrack(0.5, { x: 0, y: 0 })
+    state().prependElement('straight')
+    expect(state().track.rotationRad).toBe(0.5)
+  })
+})
