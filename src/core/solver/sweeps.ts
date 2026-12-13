@@ -7,7 +7,7 @@ import type { MetersPerSecond } from '@core/units'
 import type { VehicleParams } from '@core/vehicle'
 import type { BoundaryMode } from './contract'
 import type { SampleLimits } from './limits'
-import { dragAccel, powerAccel, topSpeed } from './vehicle-model'
+import { dragAccel, powerAccel, topSpeed, tractionAccel } from './vehicle-model'
 
 /** Everything a sweep needs: the car, the per-sample limits, the grid size and spacing. */
 export interface SweepContext {
@@ -53,7 +53,7 @@ export function forwardSweep(ctx: SweepContext, ceiling: Float64Array, startSpee
   // Step 2: v² grows by 2 a Δs over each step, with a from the speed at the step's start.
   for (let i = 0; i < v.length - 1; i++) {
     const vi = v[i]!
-    const drive = Math.min(powerAccel(car, vi), limits.drive(i, vi))
+    const drive = Math.min(powerAccel(car, vi), tractionAccel(car, limits.drive(i, vi)))
     const accel = drive - dragAccel(car, vi) + limits.gravityAlong(i)
     const next = Math.sqrt(Math.max(0, vi * vi + 2 * accel * stepM))
     v[i + 1] = Math.min(next, ceiling[i + 1]!)

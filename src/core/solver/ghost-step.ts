@@ -15,7 +15,7 @@ import type { VehicleParams } from '@core/vehicle'
 import { GRAVITY } from './constants'
 import type { GhostTrack } from './ghost-track'
 import type { PedalLevels } from './pedal-levels'
-import { dragAccel, powerAccel } from './vehicle-model'
+import { dragAccel, powerAccel, tractionAccel } from './vehicle-model'
 
 /** How hard the ghost steers back toward the line per metre of offset, 1/m². */
 const STEER_GAIN = 0.2
@@ -140,7 +140,7 @@ function controls(env: GhostEnv, i: number, s: GhostState, off: boolean): { kc: 
   const pressure = env.pedals.brake[i]!
   const throttle = env.pedals.throttle[i]!
   const brake = pressure > 0 ? Math.min(pressure * env.grip.brakeLimit({ ...left, lateralAccel: 0 }), env.grip.brakeLimit(left)) : 0
-  const drive = throttle > 0 ? throttle * Math.min(env.grip.driveLimit(left), powerAccel(env.car, s.v)) : 0
+  const drive = throttle > 0 ? throttle * Math.min(tractionAccel(env.car, env.grip.driveLimit(left)), powerAccel(env.car, s.v)) : 0
   const resist = dragAccel(env.car, s.v) + GRAVITY * Math.sin(g.slope[i]!)
   // Step 4: over the driver's limit, off the throttle and onto the brake as hard as it takes.
   const cap = env.cap?.[i + 1] ?? Infinity

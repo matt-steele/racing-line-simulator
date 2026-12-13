@@ -6,8 +6,8 @@
 import type { CarChoice, VehicleType } from '@core/vehicle'
 
 /**
- * The car switched to another type. Aero's scale depends on the car, so it starts again at the
- * new car's baseline; power, grip and mass keep their settings.
+ * The car switched to another type. Aero's scale and the driveline options depend on the car, so
+ * they start again at the new car's defaults; power, grip and mass keep their settings.
  *
  * @param car - The current car.
  * @param type - The new type.

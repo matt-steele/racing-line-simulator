@@ -7,8 +7,8 @@
  */
 import type { VehicleParams } from './contract'
 
-/** The numeric fields of {@link VehicleParams}. */
-export type NumericField = Exclude<keyof VehicleParams, 'label' | 'status'>
+/** The numeric fields of {@link VehicleParams} that the presets file holds; the driveline sets the rest (CAR-3). */
+export type NumericField = Exclude<keyof VehicleParams, 'label' | 'status' | 'driveShare' | 'powerCurve'>
 
 /** How one presets-file field is checked and converted. */
 export interface FieldRule {

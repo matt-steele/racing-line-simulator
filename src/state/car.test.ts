@@ -61,4 +61,18 @@ describe('car choice', () => {
     state().loadScenario(decodeScenario(file)!, null)
     expect(state().car).toEqual(DEFAULT_CAR)
   })
+
+  it('picks the driveline as an undoable step, saves it, and resets it on a type change (CAR-3)', () => {
+    state().setCarType('coupe')
+    state().setDriveline({ power: 'ev' })
+    state().setDriveline({ drive: 'awd' })
+    expect(state().car.driveline).toEqual({ power: 'ev', drive: 'awd' })
+    const file = JSON.parse(JSON.stringify(encodeScenario(scenarioOf(state()))))
+    expect(decodeScenario(file)?.car?.driveline).toEqual({ power: 'ev', drive: 'awd' })
+    expect(decodeScenario({ ...file, car: { ...file.car, driveline: { power: 'steam', drive: 'awd' } } })?.car?.driveline).toEqual({ drive: 'awd' })
+    state().undo()
+    expect(state().car.driveline).toEqual({ power: 'ev' })
+    state().setCarType('kart')
+    expect(state().car).toEqual(DEFAULT_CAR)
+  })
 })

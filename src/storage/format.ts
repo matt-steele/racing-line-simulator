@@ -46,7 +46,7 @@ export function encodeScenario(data: ScenarioData): SaveFile {
   const edits = data.lineEdits && Object.keys(data.lineEdits).length > 0 ? { lineEdits: data.lineEdits } : {}
   const added = data.addedPoints && data.addedPoints.length > 0 ? { addedPoints: data.addedPoints } : {}
   const plan = data.inputEdits && Object.keys(data.inputEdits).length > 0 ? { inputEdits: data.inputEdits } : {}
-  const car = data.car && (data.car.type !== 'kart' || Object.keys(data.car.tune).length > 0) ? { car: data.car } : {}
+  const car = data.car && (data.car.type !== 'kart' || Object.keys(data.car.tune).length > 0 || data.car.driveline) ? { car: data.car } : {}
   return { ...file, ...edits, ...added, ...plan, ...car }
 }
 
