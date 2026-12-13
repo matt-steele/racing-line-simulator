@@ -2,6 +2,7 @@
 import fc from 'fast-check'
 import { describe, expect, it } from 'vitest'
 import { buildVehicle, getVehiclePreset, TUNE_RANGE, VEHICLE_TYPES, type CarChoice, type CarTune, type TuneKey, type VehicleType } from '@core/vehicle'
+import { pieceInput, pieceLine } from '@test/line-builders'
 import { chicane, corner, straight } from '@test/track-arbitraries'
 import { inputFor } from './solver-contract.suite'
 import { quasiSteadySolver } from './qss-solver'
@@ -12,8 +13,14 @@ const input = inputFor({ elements: [straight('a', { lengthM: 60 }), corner('b', 
 /** The lap for a car choice. */
 const run = (car: CarChoice) => quasiSteadySolver.compute({ ...input, vehicle: buildVehicle(car) })
 
-/** Slowest speed anywhere on the lap. */
-const minSpeed = (car: CarChoice) => Math.min(...run(car).samples.map((p) => p.speed))
+/** A long 15 m radius bend: slow enough that grip, not top speed, sets the speed. */
+const bend = pieceLine([{ lengthM: 120, curvature: 1 / 15 }])
+
+/** Steady speed halfway round the bend, where the car has settled at its cornering limit. */
+const bendSpeed = (car: CarChoice) => {
+  const samples = quasiSteadySolver.compute(pieceInput(bend, buildVehicle(car))).samples
+  return samples[Math.floor(samples.length / 2)]!.speed
+}
 
 /** A slider value on its step grid. */
 const valueArb = (key: TuneKey) => fc.integer({ min: TUNE_RANGE[key].min / 5, max: TUNE_RANGE[key].max / 5 }).map((n) => n * 5)
@@ -53,8 +60,8 @@ describe.each(VEHICLE_TYPES)('car type %s (CAR-1, CAR-2)', (type) => {
     slider(type, 'mass', (lo, hi) => expect(run(hi).totalTimeS).toBeGreaterThanOrEqual(run(lo).totalTimeS - 1e-9))
   })
 
-  it('never takes the slowest corner slower with more downforce', () => {
-    slider(type, 'aero', (lo, hi) => expect(minSpeed(hi)).toBeGreaterThanOrEqual(minSpeed(lo) - 1e-9))
+  it('never takes a slow corner slower with more downforce', () => {
+    slider(type, 'aero', (lo, hi) => expect(bendSpeed(hi)).toBeGreaterThanOrEqual(bendSpeed(lo) - 1e-9))
   })
 
   it('adds drag with downforce and keeps drag above zero with none', () => {
@@ -64,5 +71,6 @@ describe.each(VEHICLE_TYPES)('car type %s (CAR-1, CAR-2)', (type) => {
     expect(high.downforceClA).toBeGreaterThan(none.downforceClA)
     expect(high.dragCdA).toBeGreaterThan(none.dragCdA)
     expect(none.dragCdA).toBeGreaterThan(0)
+    expect(bendSpeed({ type, tune: { aero: 100 } })).toBeGreaterThan(bendSpeed({ type, tune: { aero: 0 } }))
   })
 })

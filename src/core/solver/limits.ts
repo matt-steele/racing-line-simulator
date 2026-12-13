@@ -20,6 +20,9 @@ import { dragAccel } from './vehicle-model'
 /** Most rounds of the cornering-limit search. It usually settles in a few. */
 const MAX_LIMIT_ROUNDS = 100
 
+/** Rounds the cornering search follows the demand freely before it mixes in halving steps. */
+const SETTLE_ROUNDS = 8
+
 /** Speed the cornering search starts from, and returns at most, when the cap is unbounded (a car with no drag), m/s. */
 const SEARCH_START_SPEED = 1000
 
@@ -122,18 +125,21 @@ function corneringSpeed(
     const limit = grip.lateralLimit(here.grip)
     return Math.max(0, (Math.sqrt(Math.max(0, limit * limit - here.drag * here.drag)) + assist) / Math.abs(a))
   }
-  // Step 4: keep the answer between a speed the tyres can hold (lo) and one they cannot (hi). Rounds take
-  // turns: one tries the speed the demand fits, which lands close quickly; the next tries halfway, which
-  // always halves the gap. So a light car whose drag at the cap outweighs its grip cannot end at a standstill.
+  // Step 4: keep the answer between a speed the tyres can hold (lo) and one they cannot (hi). Each round
+  // tries the speed the demand fits, which usually settles in a round or two; when that lands outside
+  // the bracket, or keeps bouncing, it tries halfway instead. So a light car whose drag at the cap
+  // outweighs its grip cannot end at a standstill.
   let lo = 0
   let hi = start * start
   let v2 = hi
   for (let round = 0; round < MAX_LIMIT_ROUNDS; round++) {
     const next = fit(v2)
-    if (next >= v2) lo = v2
+    if (Math.abs(next - v2) <= 1e-12 * v2) return Math.sqrt(Math.min(next, v2))
+    if (next > v2) lo = v2
     else hi = v2
     if (hi - lo <= 1e-12 * hi) break
-    v2 = round % 2 === 0 && next > lo && next < hi ? next : (lo + hi) / 2
+    const fits = next > lo && next < hi && (round < SETTLE_ROUNDS || round % 2 === 0)
+    v2 = fits ? next : (lo + hi) / 2
   }
   return Math.sqrt(lo)
 }

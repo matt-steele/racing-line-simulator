@@ -1406,3 +1406,27 @@ button:disabled {
   font-size: 1.2rem;
   cursor: pointer;
 }
+
+/* Car panel (CAR-1, CAR-2): shares the saves panel's sheet; the footer pairs the note with Reset. */
+.car-panel {
+  overflow-y: auto;
+}
+
+.car-foot {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 0.75rem;
+}
+
+.car-foot small {
+  color: var(--muted);
+}
+
+.car-panel .control {
+  margin-bottom: 0.25rem;
+}
+
+.car-panel .control-label {
+  margin-bottom: 0;
+}

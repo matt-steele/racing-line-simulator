@@ -18,6 +18,8 @@ export interface UiState {
   readonly outcomesOpen: boolean
   /** True while the saves panel is open (PREF-2). Not kept on reload. */
   readonly savesOpen: boolean
+  /** True while the car panel is open (CAR-1, CAR-2). Not kept on reload. */
+  readonly carOpen: boolean
   /** The map tool with track editor mode off: line points or the driver's inputs (PREF-5). */
   readonly tool: MapTool
   /** How far the user dragged the marker and point cards from their usual place, pixels (LINE-3, INP-1). */
@@ -65,6 +67,8 @@ export interface UiActions {
   setOutcomesOpen(open: boolean): void
   /** Opens or closes the saves panel. */
   setSavesOpen(open: boolean): void
+  /** Opens or closes the car panel; opening it closes the saves panel, and the other way round. */
+  setCarOpen(open: boolean): void
   /** Switches the map tool. */
   setTool(tool: MapTool): void
   /** Moves the marker and point cards. */
@@ -76,7 +80,7 @@ export interface UiActions {
 }
 
 /** Starting layout: editor mode on, so a new user can build a track straight away, and the outcomes strip open. */
-export const INITIAL_UI: UiState = { editorOn: true, outcomesOpen: true, savesOpen: false, tool: 'line', cardOffset: { x: 0, y: 0 }, selectedRibbon: null, inputSpot: null }
+export const INITIAL_UI: UiState = { editorOn: true, outcomesOpen: true, savesOpen: false, carOpen: false, tool: 'line', cardOffset: { x: 0, y: 0 }, selectedRibbon: null, inputSpot: null }
 
 /** Key used in local storage. */
 const STORAGE_KEY = 'rls-ui'
@@ -121,7 +125,8 @@ export const useUiStore = create<UiState & UiActions>()(
       ...INITIAL_UI,
       setEditorOn: (editorOn) => set({ editorOn }),
       setOutcomesOpen: (outcomesOpen) => set({ outcomesOpen }),
-      setSavesOpen: (savesOpen) => set({ savesOpen }),
+      setSavesOpen: (savesOpen) => set(savesOpen ? { savesOpen, carOpen: false } : { savesOpen }),
+      setCarOpen: (carOpen) => set(carOpen ? { carOpen, savesOpen: false } : { carOpen }),
       setTool: (tool) => set({ tool, selectedRibbon: null, inputSpot: null }),
       setCardOffset: (cardOffset) => set({ cardOffset }),
       setSelectedRibbon: (selectedRibbon) => set({ selectedRibbon }),
