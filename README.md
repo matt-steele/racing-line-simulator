@@ -20,7 +20,7 @@ The code is split by category (NFR-11). Each category has one entry point (`inde
 | `src/core/geometry` | `@core/geometry` | Track spec in, sampled centreline, edges and corners out (TRK) | `TrackGeometryBuilder` |
 | `src/core/vehicle` | `@core/vehicle` | Car types and baselines loaded from `presets/vehicles.json` (CAR) | `VehicleParams` |
 | `src/core/line` | `@core/line` | Racing line through the track (LINE) | `LineGenerator` |
-| `src/core/solver` | `@core/solver` | Speed along a line (SIM, from M2) | `SpeedSolver` |
+| `src/core/solver` | `@core/solver` | Speed, time, G, pedals and steering along a line: point mass on a friction circle, quasi-steady-state sweeps, samples every 0.1 m (SIM) | `SpeedSolver` |
 | `src/core/scoring` | `@core/scoring` | Run versus optimal (SCORE, from M4) | `Scorer` |
 | `src/render` | `@render` | SVG drawing layers for the track view (VIZ) | `LayerProps<Data>` |
 | `src/ui` | `@ui` | Editor controls and panels | `ControlProps<Value>` |
@@ -29,6 +29,7 @@ The code is split by category (NFR-11). Each category has one entry point (`inde
 Rules of the road:
 
 - `src/core` is pure TypeScript: no React, DOM, rendering, UI or state imports (NFR-10). All units inside it are SI.
+- Solver golden files live in `src/core/solver/__golden__/`. If a change moves them on purpose, update them with `npx vitest run -u src/core/solver/golden.test.ts` and say why in the pull request (NFR-6).
 - Every physics component passes the shared contract suite (`describePhysicsContract`) plus its category's own suite.
 - Files stay under 250 lines and functions under 50 (NFR-11).
 - Every function, interface and type has a doc comment covering purpose, inputs, outputs and units, and every function body is commented step by step (NFR-13).
@@ -51,6 +52,7 @@ npm run lint           # oxlint: file/function size limits, import rules, requir
 npm run typecheck      # TypeScript strict type check
 npm test               # Vitest unit, property (fast-check) and component tests
 npm run test:coverage  # same, with the 90% line coverage gate on src/core
+npm run test:perf      # NFR-1 timing checks (*.perf.ts), run without coverage so timings are real
 npm run test:e2e       # Playwright on phone portrait, phone landscape, tablet and desktop
 npm run size           # initial download must stay under 500 KB gzipped (run after build)
 npm run docs           # HTML API docs from doc comments, into api-docs/ (see tools/api-docs)
