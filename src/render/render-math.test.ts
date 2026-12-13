@@ -7,7 +7,7 @@ import { elementAtPoint } from './hit-test'
 import { topDownProjection } from './projection'
 import { niceScaleLength } from './scale'
 import { formatLength, formatSpeed, fromDisplayLength, toDisplayLength } from './units'
-import { fitView, panBy, SCALE_LIMITS, svgTransform, zoomAt } from './view-transform'
+import { fitView, panBy, SCALE_LIMITS, svgTransform, TOP_INSET_PX, topInsetFor, WIDE_TOP_INSET_PX, zoomAt } from './view-transform'
 
 const bounds = { minX: 0, minY: -10, maxX: 100, maxY: 10 }
 
@@ -26,6 +26,12 @@ describe('view transform', () => {
     // The track's top edge sits below the inset and padding; its bottom edge above the padding.
     expect(-100 * v.scale + v.ty).toBeGreaterThanOrEqual(48 + 20 - 1e-9)
     expect(100 * v.scale + v.ty).toBeLessThanOrEqual(400 - 20 + 1e-9)
+  })
+
+  it('keeps room for the car line too, except on a wide map where it sits beside the track (SCORE-1)', () => {
+    expect(topInsetFor({ width: 390, height: 340 })).toBe(TOP_INSET_PX)
+    expect(topInsetFor({ width: 860, height: 300 })).toBe(WIDE_TOP_INSET_PX)
+    expect(WIDE_TOP_INSET_PX).toBeLessThan(TOP_INSET_PX)
   })
 
   it('zooms about a fixed screen point', () => {

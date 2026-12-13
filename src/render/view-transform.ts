@@ -42,8 +42,25 @@ function clampScale(scale: number): number {
   return Math.min(SCALE_LIMITS.max, Math.max(SCALE_LIMITS.min, scale))
 }
 
-/** Space kept free along the top of the map when fitting, in pixels: the outcomes strip's height plus a little air. */
-export const TOP_INSET_PX = 48
+/** Space kept free along the top of the map when fitting, in pixels: the outcomes strip and the car line under it, plus a little air. */
+export const TOP_INSET_PX = 88
+
+/** Space kept free along the top of a wide map, in pixels: the strip's height plus a little air; the car line sits beside the track. */
+export const WIDE_TOP_INSET_PX = 48
+
+/** Width over height at which a map counts as wide: a phone on its side, where the HUD fits beside a centred track. */
+const WIDE_ASPECT = 1.6
+
+/**
+ * The space to keep free along the top of a map of this size.
+ *
+ * @param size - Viewport size in pixels.
+ * @returns {@link WIDE_TOP_INSET_PX} on a wide map, otherwise {@link TOP_INSET_PX}.
+ */
+export function topInsetFor(size: ViewportSize): number {
+  // A short, wide map would lose too much height; its track is centred well clear of the HUD's corner.
+  return size.width >= WIDE_ASPECT * size.height ? WIDE_TOP_INSET_PX : TOP_INSET_PX
+}
 
 /**
  * The view that fits the whole track in the viewport with some padding.
@@ -54,7 +71,7 @@ export const TOP_INSET_PX = 48
  * @param topInsetPx - Extra space kept free along the top, in pixels, for the outcomes strip and the gear (SCORE-1).
  * @returns A centred view.
  */
-export function fitView(bounds: Bounds, size: ViewportSize, paddingPx = 52, topInsetPx = TOP_INSET_PX): ViewTransform {
+export function fitView(bounds: Bounds, size: ViewportSize, paddingPx = 52, topInsetPx = topInsetFor(size)): ViewTransform {
   // Step 1: the largest scale that fits both width and the height left below the top inset.
   const w = Math.max(1, bounds.maxX - bounds.minX)
   const h = Math.max(1, bounds.maxY - bounds.minY)

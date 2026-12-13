@@ -1,6 +1,6 @@
 /**
  * The header menu in the upper-right corner: turns track editor mode on and
- * off, and opens the Saves and Car panels (PREF-5, CAR-1).
+ * off, and opens the Vehicle editor (PREF-5, CAR-1).
  *
  * @module ui/AppMenu
  */
@@ -10,14 +10,13 @@ import { useUiStore } from '@state'
 /**
  * The header menu.
  *
- * @returns A menu button that drops down the Track editor switch, Saves, Car and the build stamp.
+ * @returns A menu button that drops down the Track editor switch, the Vehicle editor and the build stamp.
  */
 export function AppMenu() {
   // Step 1: the list is open only while the user is choosing.
   const [open, setOpen] = useState(false)
   const editorOn = useUiStore((s) => s.editorOn)
   const setEditorOn = useUiStore((s) => s.setEditorOn)
-  const setSavesOpen = useUiStore((s) => s.setSavesOpen)
   const setCarOpen = useUiStore((s) => s.setCarOpen)
   // Step 2: close when focus leaves the menu, for example a tap elsewhere.
   return (
@@ -33,13 +32,8 @@ export function AppMenu() {
             </button>
           </li>
           <li role="none">
-            <button type="button" role="menuitem" onClick={() => { setOpen(false); setSavesOpen(true) }}>
-              Saves <span aria-hidden="true">💾</span>
-            </button>
-          </li>
-          <li role="none">
             <button type="button" role="menuitem" onClick={() => { setOpen(false); setCarOpen(true) }}>
-              Car <span aria-hidden="true">🏎</span>
+              Vehicle editor <span aria-hidden="true">🏎</span>
             </button>
           </li>
           <li role="none" className="build">
