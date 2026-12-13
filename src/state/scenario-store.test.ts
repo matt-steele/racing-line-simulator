@@ -115,3 +115,37 @@ describe('scenario store', () => {
     expect(state().units).toBe('imperial')
   })
 })
+
+describe('undo and redo (LINE-5, NFR-5)', () => {
+  it('undoes and redoes adding, editing and removing elements', () => {
+    state().addElement('chicane')
+    state().removeElement('e1')
+    expect(kinds()).toEqual(['corner', 'straight', 'chicane'])
+    state().undo()
+    expect(kinds()).toEqual(['straight', 'corner', 'straight', 'chicane'])
+    state().undo()
+    expect(kinds()).toEqual(['straight', 'corner', 'straight'])
+    state().redo()
+    expect(kinds()).toEqual(['straight', 'corner', 'straight', 'chicane'])
+  })
+
+  it('makes one slider drag a single step', () => {
+    for (const turnDeg of [100, 110, 130, 150]) state().updateElement('e2', { turnDeg })
+    expect(state().history.past).toHaveLength(1)
+    state().undo()
+    expect(state().track.elements[1]).toEqual(INITIAL_STATE.track.elements[1])
+  })
+
+  it('clears the selection when undo removes the selected element', () => {
+    state().addElement('straight')
+    expect(state().selectedId).toBe('e4')
+    state().undo()
+    expect(state().selectedId).toBeNull()
+  })
+
+  it('does not record selection or units as edits', () => {
+    state().select('e1')
+    state().setUnits('imperial')
+    expect(state().history.past).toHaveLength(0)
+  })
+})
