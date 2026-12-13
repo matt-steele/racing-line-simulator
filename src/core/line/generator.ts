@@ -6,6 +6,7 @@
 import { offsetPoint, type TrackGeometry, trackAt } from '@core/geometry'
 import type { Meters } from '@core/units'
 import type { LineGenerator, LineHandle, LineInput, RacingLine } from './contract'
+import { smoothChicanes } from './chicane-spans'
 import { defaultControlPoints, type ControlPoint } from './control-points'
 import { sampleLine, type LineRows } from './line-sampler'
 import { sideAt, usableHalfWidth } from './offset-profile'
@@ -53,18 +54,36 @@ function buildRows(geometry: TrackGeometry, points: readonly ControlPoint[], mar
     rows.trackS[j] = s(j)
     rows.offset[j] = offset
   }
+  // Step 4: take the least-bend path through every chicane.
+  smoothChicanes(geometry, rows, points, usable)
   return rows
+}
+
+/**
+ * Line offset at the row nearest a centreline distance.
+ *
+ * @param rows - Control rows.
+ * @param s - Centreline distance, metres (may lie past either end).
+ * @returns Offset in metres, positive to the left.
+ */
+function offsetAtRow(rows: LineRows, s: Meters): Meters {
+  // Rows are evenly spaced, so the nearest index is a rounding away.
+  const last = rows.trackS.length - 1
+  const j = Math.max(0, Math.min(last, Math.round((s / rows.trackS[last]!) * last)))
+  return rows.offset[j]!
 }
 
 /**
  * Turns control points into draggable handles with ids and offsets in metres.
  *
- * @param geometry - The track.
+ * Each handle takes the line's own offset at its distance, so it sits on the line
+ * even where a chicane's least-bend path has moved the line off the usable edge.
+ *
+ * @param rows - Control rows of the finished line.
  * @param points - Control points.
- * @param marginM - Edge margin including the smoothing allowance, metres.
  * @returns One handle per control point.
  */
-function toHandles(geometry: TrackGeometry, points: readonly ControlPoint[], marginM: Meters): LineHandle[] {
+function toHandles(rows: LineRows, points: readonly ControlPoint[]): LineHandle[] {
   // Number apexes within each corner so a double apex gets two distinct ids.
   const apexCount = new Map<number, number>()
   return points.map((p) => {
@@ -76,7 +95,7 @@ function toHandles(geometry: TrackGeometry, points: readonly ControlPoint[], mar
       kind: p.kind,
       cornerIndex: p.cornerIndex,
       trackS: p.trackS,
-      offsetM: p.side * usableHalfWidth(geometry, p.trackS, marginM),
+      offsetM: offsetAtRow(rows, p.trackS),
     }
   })
 }
@@ -94,7 +113,7 @@ function computeLine(input: LineInput): RacingLine {
   // Step 2: sample the offset line, then smooth it with a cubic B-spline and resample evenly.
   const rows = buildRows(input.geometry, points, marginM)
   const { points: linePoints, lengthM } = sampleLine(rows, OUTPUT_STEP_M)
-  return { points: linePoints, lengthM, handles: toHandles(input.geometry, points, marginM) }
+  return { points: linePoints, lengthM, handles: toHandles(rows, points) }
 }
 
 /** The default line generator. */
