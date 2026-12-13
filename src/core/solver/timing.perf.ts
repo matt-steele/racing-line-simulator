@@ -5,6 +5,8 @@ import { arcIntegratorGeometry, type TrackSpec } from '@core/geometry'
 import { widestArcLine } from '@core/line'
 import { getVehiclePreset } from '@core/vehicle'
 import { chicane, corner, straight } from '@test/track-arbitraries'
+import { defaultInputs } from './default-inputs'
+import { ghostRun, prepareGhost } from './ghost-run'
 import { quasiSteadySolver } from './qss-solver'
 
 /** One frame at 60 fps, in milliseconds. */
@@ -71,5 +73,30 @@ describe('solve time (NFR-1)', () => {
     })
     console.info(`geometry + line + solver: ${ms.toFixed(2)} ms`)
     expect(ms).toBeLessThan(FRAME_MS / PHONE_SLOWDOWN)
+  })
+
+  it('drives the ghost on a 500 m track inside a third of a frame on CI, for a slider move (INP-4)', () => {
+    const fastest = quasiSteadySolver.compute({ line, track: geometry, vehicle: kart, boundary: 'flyingStartFreeFinish' })
+    const setup = prepareGhost(line, geometry, kart)
+    const plan = defaultInputs(setup, fastest)
+    const ms = medianMs(() => ghostRun(setup, plan, fastest.samples[0]?.speed ?? 0))
+    console.info(`ghost: ${ms.toFixed(2)} ms`)
+    expect(ms).toBeLessThan(FRAME_MS / PHONE_SLOWDOWN)
+  })
+
+  // With changed ribbons a line drag also rebuilds the default ribbons and drives the ghost twice
+  // (defaults and changes); that may take a little over a frame on a phone, so it gets half a frame on CI.
+  it('rebuilds the line, speed, default inputs and both ghosts for a typical track inside half a frame on CI (INP-5)', () => {
+    const ms = medianMs(() => {
+      const g = arcIntegratorGeometry.compute(TYPICAL_TRACK)
+      const l = widestArcLine.compute({ geometry: g, edgeMarginM: 0.8 })
+      const fastest = quasiSteadySolver.compute({ line: l, track: g, vehicle: kart, boundary: 'flyingStartFreeFinish' })
+      const setup = prepareGhost(l, g, kart)
+      const plan = defaultInputs(setup, fastest)
+      ghostRun(setup, plan, fastest.samples[0]?.speed ?? 0)
+      ghostRun(setup, plan, fastest.samples[0]?.speed ?? 0)
+    })
+    console.info(`geometry + line + solver + inputs + ghosts: ${ms.toFixed(2)} ms`)
+    expect(ms).toBeLessThan(FRAME_MS / 2)
   })
 })

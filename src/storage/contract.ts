@@ -27,14 +27,16 @@ export interface SavedAddedPoint {
   readonly offsetM: number
 }
 
-/** The driver's shifts of one brake zone's pedal markers from their default places, metres along the line (INP-1 to INP-3), as saved. */
-export interface SavedPlanEdit {
-  /** Brake point shift. */
-  readonly brake?: number
-  /** Turn-in shift. */
-  readonly turnIn?: number
-  /** Throttle point shift. */
-  readonly throttle?: number
+/** The driver's changes to one brake or throttle ribbon (INP-1, INP-2), as saved; absent fields keep the default. */
+export interface SavedRibbonEdit {
+  /** Shift of the start point from its default place, metres along the line. */
+  readonly startShiftM?: number
+  /** Shift of the end point from its default place, metres along the line. */
+  readonly endShiftM?: number
+  /** Pedal value at the start, 0 to 100. */
+  readonly startPct?: number
+  /** Pedal value at the end, 0 to 100. */
+  readonly endPct?: number
 }
 
 /**
@@ -48,8 +50,8 @@ export interface ScenarioData {
   readonly lineEdits?: Readonly<Record<string, SavedHandleEdit>>
   /** Points the user added to the line (LINE-3); missing means none. */
   readonly addedPoints?: readonly SavedAddedPoint[]
-  /** The driver's pedal marker moves by brake zone id; missing means the default markers (INP-1 to INP-3). */
-  readonly planEdits?: Readonly<Record<string, SavedPlanEdit>>
+  /** The driver's ribbon changes by ribbon id; missing means the default ribbons (INP-1, INP-2). An older save's single pedal markers are ignored. */
+  readonly inputEdits?: Readonly<Record<string, SavedRibbonEdit>>
 }
 
 /** One entry in the list of saves: enough to show it without loading it. */

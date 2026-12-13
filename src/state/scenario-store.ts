@@ -9,8 +9,8 @@
  */
 import { create } from 'zustand'
 import type { AddedPoint, HandleEdit } from '@core/line'
-import type { PlanEdit, PlanMarker } from '@core/solver'
-import { isEdited, withPedal, withPoint, withPointMoved } from './line-edits'
+import type { RibbonEdit } from '@core/solver'
+import { isEdited, withRibbonEdit, withPoint, withPointMoved } from './line-edits'
 import { exitWidthM, startBefore, startForRotation, TRACK_ORIGIN, type TrackElementKind, type TrackElementSpec, type TrackSpec } from '@core/geometry'
 import { createElement, switchKind, type KindMemory } from './element-factory'
 import { EMPTY_HISTORY, record, redo, undo, type History } from './history'
@@ -39,8 +39,8 @@ export interface ScenarioState {
   readonly lineEdits: Readonly<Record<string, HandleEdit>>
   /** Points the user added by tapping the line (LINE-3). */
   readonly addedPoints: readonly AddedPoint[]
-  /** The driver's pedal marker moves by brake zone id (INP-1 to INP-3). Empty means the default plan. */
-  readonly planEdits: Readonly<Record<string, PlanEdit>>
+  /** The driver's ribbon changes by ribbon id (INP-1, INP-2). Empty means the optimal default ribbons. */
+  readonly inputEdits: Readonly<Record<string, RibbonEdit>>
   /** The named save this scenario came from or was last saved as, or null (PREF-2). */
   readonly openSave: OpenSave | null
   /** Undo and redo stacks of {@link UndoSnapshot}s (LINE-5). */
@@ -48,7 +48,7 @@ export interface ScenarioState {
 }
 
 /** The part of the state that undo and redo restore: everything the user edits. */
-export type UndoSnapshot = Pick<ScenarioState, 'track' | 'kindMemory' | 'nextId' | 'lineEdits' | 'addedPoints' | 'planEdits' | 'openSave'>
+export type UndoSnapshot = Pick<ScenarioState, 'track' | 'kindMemory' | 'nextId' | 'lineEdits' | 'addedPoints' | 'inputEdits' | 'openSave'>
 
 /** The store's actions. */
 export interface ScenarioActions {
@@ -80,10 +80,10 @@ export interface ScenarioActions {
   removePoint(id: string): void
   /** Puts the line back to the default line: no moved or added points (LINE-5). Undoable. */
   resetLine(): void
-  /** Shifts one pedal marker of a brake zone from its default place, metres along the line (INP-1 to INP-3). One drag is one undo step. */
-  movePedal(zoneId: string, marker: PlanMarker, shiftM: number): void
-  /** Puts every pedal marker back where the fastest run has it. Undoable. */
-  resetPedals(): void
+  /** Changes one brake or throttle ribbon: point shifts in metres along the line, pedal values 0 to 100 (INP-1, INP-2). One slider drag is one undo step. */
+  editRibbon(id: string, patch: RibbonEdit): void
+  /** Puts every ribbon back at its optimal default. Undoable. */
+  resetInputs(): void
   /** Turns the whole track to a rotation, radians, about a world pivot that stays put (TRK-18). One drag is one undo step. */
   rotateTrack(rotationRad: number, pivot: { x: number; y: number }): void
   /** Opens a saved scenario in place of the current one (PREF-2). Undoable, so a mistaken load costs nothing. */
@@ -109,7 +109,7 @@ export const INITIAL_STATE: ScenarioState = {
   kindMemory: {},
   lineEdits: {},
   addedPoints: [],
-  planEdits: {},
+  inputEdits: {},
   openSave: null,
   history: EMPTY_HISTORY,
 }
@@ -120,7 +120,7 @@ export const INITIAL_STATE: ScenarioState = {
  * @param state - Any scenario state.
  * @returns Its track, type memory, id counter, line edits and open save.
  */
-const snapshotOf = (state: ScenarioState): UndoSnapshot => ({ track: state.track, kindMemory: state.kindMemory, nextId: state.nextId, lineEdits: state.lineEdits, addedPoints: state.addedPoints, planEdits: state.planEdits, openSave: state.openSave })
+const snapshotOf = (state: ScenarioState): UndoSnapshot => ({ track: state.track, kindMemory: state.kindMemory, nextId: state.nextId, lineEdits: state.lineEdits, addedPoints: state.addedPoints, inputEdits: state.inputEdits, openSave: state.openSave })
 
 /**
  * The state fields a loaded scenario replaces (PREF-2).
@@ -129,7 +129,7 @@ const snapshotOf = (state: ScenarioState): UndoSnapshot => ({ track: state.track
  * @param openSave - The named save it came from, or null for the autosaved working copy with no name.
  * @returns The patch: the track and line edits, a fresh id counter and type memory, and no selection.
  */
-const loaded = (data: ScenarioData, openSave: OpenSave | null): Partial<ScenarioState> => ({ track: data.track, lineEdits: data.lineEdits ?? {}, addedPoints: data.addedPoints ?? [], planEdits: data.planEdits ?? {}, nextId: nextIdFor(data.track), kindMemory: {}, selectedId: null, openSave })
+const loaded = (data: ScenarioData, openSave: OpenSave | null): Partial<ScenarioState> => ({ track: data.track, lineEdits: data.lineEdits ?? {}, addedPoints: data.addedPoints ?? [], inputEdits: data.inputEdits ?? {}, nextId: nextIdFor(data.track), kindMemory: {}, selectedId: null, openSave })
 
 /**
  * Applies an edit and records the state before it as an undo step (NFR-5).
@@ -264,8 +264,8 @@ export const useScenarioStore = create<ScenarioState & ScenarioActions>()((set) 
   movePoint: (point) => set((state) => commit(state, { addedPoints: withPointMoved(state, point) }, `point:${point.id}`)),
   removePoint: (id) => set((state) => commit(state, { addedPoints: state.addedPoints.filter((p) => p.id !== id) })),
   resetLine: () => set((state) => (isEdited(state) ? commit(state, { lineEdits: {}, addedPoints: [] }) : state)),
-  movePedal: (zoneId, marker, shiftM) => set((state) => commit(state, { planEdits: withPedal(state, zoneId, marker, shiftM) }, `pedal:${zoneId}:${marker}`)),
-  resetPedals: () => set((state) => (Object.keys(state.planEdits).length > 0 ? commit(state, { planEdits: {} }) : state)),
+  editRibbon: (id, patch) => set((state) => commit(state, { inputEdits: withRibbonEdit(state, id, patch) }, `ribbon:${id}:${Object.keys(patch).join(',')}`)),
+  resetInputs: () => set((state) => (Object.keys(state.inputEdits).length > 0 ? commit(state, { inputEdits: {} }) : state)),
   rotateTrack: (rotationRad, pivot) => set((state) => commit(state, { track: rotated(state.track, rotationRad, pivot) }, 'rotate')),
   loadScenario: (data, openSave) => set((state) => commit(state, loaded(data, openSave))),
   restoreScenario: (data, openSave) => set({ ...loaded(data, openSave), history: EMPTY_HISTORY }),

@@ -8,9 +8,13 @@ import { useMemo } from 'react'
 import type { TrackGeometry } from '@core/geometry'
 import type { RacingLine } from '@core/line'
 import { summarizeRun, type RunSummary } from '@core/scoring'
+import type { SolverResult, SolverSample } from '@core/solver'
 import { TrackView, type Projection } from '@render'
 import { useDefaultLine, useDriverRun, useRacingLine, useScenarioStore, useTrackGeometry, useUiStore, type DriverRun } from '@state'
-import { AppMenu, EditorPanel, LineHandles, MapEditControls, OutcomesStrip, OvercookFlags, PedalMarkers, SavesPanel, ToolPill, TrackRotateControl, TrackSettings, UndoControls, useLineTap } from '@ui'
+import { AppMenu, EditorPanel, InputMarkers, LineHandles, MapEditControls, OutcomesStrip, SavesPanel, ToolPill, TrackRotateControl, TrackSettings, UndoControls, useLineTap } from '@ui'
+
+/** How far the ghost must stray from the planned line before it is drawn, metres (INP-4). */
+const GHOST_SHOWN_M = 0.3
 
 /** What the map overlay draws over. */
 interface MapOverlayProps {
@@ -20,7 +24,7 @@ interface MapOverlayProps {
   readonly line: RacingLine
   /** The run's numbers for the outcomes strip. */
   readonly summary: RunSummary
-  /** The driver's run and plan. */
+  /** The fastest run, the ghost and the input ribbons. */
   readonly driver: DriverRun
   /** The view's projection (VIZ-9). */
   readonly projection: Projection
@@ -29,13 +33,13 @@ interface MapOverlayProps {
 }
 
 /**
- * The driving tools with editor mode off: the Line / Pedals pill, then either the line's
- * points (LINE-3) or the pedal markers (INP-1 to INP-3), and the overcook flags (INP-4).
+ * The driving tools with editor mode off: the Line / Inputs pill, then either the line's
+ * points (LINE-3) or the brake and throttle ribbons (INP-1, INP-2).
  *
  * @param props - See {@link MapOverlayProps}.
  * @param props.geometry - The track.
  * @param props.line - The racing line.
- * @param props.driver - The driver's run and plan.
+ * @param props.driver - The fastest run, the ghost and the input ribbons.
  * @param props.projection - The view's projection.
  * @returns The driving controls.
  */
@@ -46,8 +50,7 @@ function DrivingTools({ geometry, line, driver, projection }: Omit<MapOverlayPro
     <>
       <ToolPill />
       {tool === 'line' && <LineHandles geometry={geometry} line={line} projection={projection} />}
-      {tool === 'pedals' && <PedalMarkers line={line} plan={driver.plan} defaultPlan={driver.defaultPlan} projection={projection} />}
-      <OvercookFlags line={line} events={driver.run.events ?? []} projection={projection} />
+      {tool === 'inputs' && driver.inputs && <InputMarkers line={line} plan={driver.inputs.plan} defaultPlan={driver.inputs.defaultPlan} projection={projection} />}
     </>
   )
 }
@@ -60,7 +63,7 @@ function DrivingTools({ geometry, line, driver, projection }: Omit<MapOverlayPro
  * @param props.geometry - The track.
  * @param props.line - The racing line.
  * @param props.summary - The run's numbers.
- * @param props.driver - The driver's run and plan.
+ * @param props.driver - The fastest run, the ghost and the input ribbons.
  * @param props.projection - The view's projection.
  * @param props.pinView - Holds the view still during a bounds-changing gesture.
  * @returns The overlay controls.
@@ -75,7 +78,7 @@ function MapOverlay({ geometry, line, summary, driver, projection, pinView }: Ma
   // Step 2: the controls; reset puts back whatever the tool in use moves.
   return (
     <>
-      <OutcomesStrip summary={summary} units={units} open={outcomesOpen} onOpenChange={setOutcomesOpen} />
+      <OutcomesStrip summary={summary} units={units} open={outcomesOpen} onOpenChange={setOutcomesOpen} gapS={driver.inputs?.gapS} />
       <UndoControls reset={editorOn ? undefined : tool} />
       {/* The gear stays in both modes; with editor mode off it holds only the units switch (PREF-1, PREF-5). */}
       <TrackSettings key={editorOn ? 'edit' : 'units'} unitsOnly={!editorOn} />
@@ -91,6 +94,22 @@ function MapOverlay({ geometry, line, summary, driver, projection, pinView }: Ma
 }
 
 /**
+ * What the map and the outcomes strip show. With the optimal inputs that is the fastest run along the
+ * planned line. Once a ribbon is changed it is the ghost, with its time put on the same footing as the
+ * fastest run: the fastest time plus what the changed ribbons lose (INP-4).
+ *
+ * @param driver - The runs from useDriverRun.
+ * @returns The run to colour and score, and the ghost line's samples when the car strays from the line.
+ */
+function shownRuns(driver: DriverRun): { run: SolverResult; ghost?: readonly SolverSample[] } {
+  // Unchanged ribbons hold the line, so the planned run stands.
+  const inputs = driver.inputs
+  if (!inputs?.edited) return { run: driver.fastest }
+  const run = { ...inputs.ghost, totalTimeS: driver.fastest.totalTimeS + inputs.gapS }
+  return { run, ...(inputs.ghost.maxDeviationM >= GHOST_SHOWN_M ? { ghost: inputs.ghost.samples } : {}) }
+}
+
+/**
  * Root component of the app.
  *
  * Wires the scenario store to the track view and builder panels. Geometry, the
@@ -99,20 +118,20 @@ function MapOverlay({ geometry, line, summary, driver, projection, pinView }: Ma
  * @returns The whole app.
  */
 function App() {
-  // Step 1: derive geometry, the line, the driver's run and the run's numbers from the current track.
+  // Step 1: derive geometry, the line, the runs and the run's numbers from the current track.
   const geometry = useTrackGeometry()
   const line = useRacingLine(geometry)
   const kerbLine = useDefaultLine(geometry)
-  const driver = useDriverRun(geometry, line)
-  const run = driver.run
+  const editorOn = useUiStore((s) => s.editorOn)
+  const tool = useUiStore((s) => s.tool)
+  const driver = useDriverRun(geometry, line, !editorOn && tool === 'inputs')
+  const { run, ghost } = useMemo(() => shownRuns(driver), [driver])
   const summary = useMemo(() => summarizeRun(run), [run])
   // Step 2: selection and units for the view.
   const elements = useScenarioStore((s) => s.track.elements)
   const selectedId = useScenarioStore((s) => s.selectedId)
   const units = useScenarioStore((s) => s.units)
   const select = useScenarioStore((s) => s.select)
-  const editorOn = useUiStore((s) => s.editorOn)
-  const tool = useUiStore((s) => s.tool)
   const savesOpen = useUiStore((s) => s.savesOpen)
   // Step 3: with editor mode off, the map shows no selection and taps do nothing.
   const selectedIndex = editorOn ? elements.findIndex((e) => e.id === selectedId) : -1
@@ -132,6 +151,7 @@ function App() {
           line={line}
           kerbLine={kerbLine}
           run={run}
+          ghost={editorOn ? undefined : ghost}
           selectedIndex={selectedIndex}
           units={units}
           onSelect={onSelect}

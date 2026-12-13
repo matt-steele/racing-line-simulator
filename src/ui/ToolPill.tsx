@@ -1,6 +1,6 @@
 /**
- * The map tool switch with editor mode off (PREF-5, T-100): drag the line's points, or drag
- * the pedal markers. A small two-option pill, so the map stays uncluttered.
+ * The map tool switch with editor mode off (PREF-5, T-100): adjust the line's points, or adjust
+ * the brake and throttle ribbons. A small two-option pill, so the map stays uncluttered.
  *
  * @module ui/ToolPill
  */
@@ -9,11 +9,11 @@ import { useUiStore, type MapTool } from '@state'
 /** The tools, in display order. */
 const TOOLS: readonly { value: MapTool; label: string }[] = [
   { value: 'line', label: 'Line' },
-  { value: 'pedals', label: 'Pedals' },
+  { value: 'inputs', label: 'Inputs' },
 ]
 
 /**
- * The Line / Pedals pill.
+ * The Line / Inputs pill.
  *
  * @returns A labelled radio group of two buttons.
  */

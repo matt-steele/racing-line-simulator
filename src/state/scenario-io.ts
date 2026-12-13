@@ -29,7 +29,7 @@ export interface ScenarioFields extends LineFields {
  */
 export function scenarioOf(state: ScenarioFields): ScenarioData {
   // The track, the user's line and the driver's pedal markers.
-  return { track: state.track, lineEdits: state.lineEdits, addedPoints: state.addedPoints, planEdits: state.planEdits }
+  return { track: state.track, lineEdits: state.lineEdits, addedPoints: state.addedPoints, inputEdits: state.inputEdits }
 }
 
 /**

@@ -5,7 +5,7 @@
  * @module state/line-edits
  */
 import type { AddedPoint, HandleEdit } from '@core/line'
-import type { PlanEdit, PlanMarker } from '@core/solver'
+import type { RibbonEdit } from '@core/solver'
 
 /** The line fields of the scenario state. */
 export interface LineFields {
@@ -14,7 +14,7 @@ export interface LineFields {
   /** Points the user added by tapping the line, in any order. */
   readonly addedPoints: readonly AddedPoint[]
   /** The driver's pedal marker moves by brake zone id, as shifts from the default markers (INP-1 to INP-3). Empty means the default plan. */
-  readonly planEdits: Readonly<Record<string, PlanEdit>>
+  readonly inputEdits: Readonly<Record<string, RibbonEdit>>
 }
 
 /**
@@ -63,15 +63,14 @@ export function withPointMoved(line: LineFields, point: AddedPoint): readonly Ad
 export const isEdited = (line: LineFields): boolean => Object.keys(line.lineEdits).length > 0 || line.addedPoints.length > 0
 
 /**
- * Shifts one pedal marker of a brake zone (INP-1 to INP-3).
+ * Changes one brake or throttle ribbon (INP-1, INP-2).
  *
  * @param line - Current line fields.
- * @param zoneId - The brake zone's id.
- * @param marker - Which marker.
- * @param shiftM - Its shift from the default place, metres along the line.
- * @returns The new pedal marker moves.
+ * @param id - The ribbon's id.
+ * @param patch - The fields to change: point shifts in metres, pedal values 0 to 100.
+ * @returns The new ribbon changes.
  */
-export function withPedal(line: LineFields, zoneId: string, marker: PlanMarker, shiftM: number): LineFields['planEdits'] {
-  // Keep the zone's other markers as they are.
-  return { ...line.planEdits, [zoneId]: { ...line.planEdits[zoneId], [marker]: shiftM } }
+export function withRibbonEdit(line: LineFields, id: string, patch: RibbonEdit): LineFields['inputEdits'] {
+  // Keep the ribbon's other fields as they are.
+  return { ...line.inputEdits, [id]: { ...line.inputEdits[id], ...patch } }
 }

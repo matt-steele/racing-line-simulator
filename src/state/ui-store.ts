@@ -18,12 +18,12 @@ export interface UiState {
   readonly outcomesOpen: boolean
   /** True while the saves panel is open (PREF-2). Not kept on reload. */
   readonly savesOpen: boolean
-  /** The map tool with track editor mode off: line points or pedal markers (PREF-5, T-100). */
+  /** The map tool with track editor mode off: line points or the driver's inputs (PREF-5). */
   readonly tool: MapTool
 }
 
 /** The map tools with track editor mode off; only the chosen tool's markers show. */
-export type MapTool = 'line' | 'pedals'
+export type MapTool = 'line' | 'inputs'
 
 /** The layout actions. */
 export interface UiActions {
@@ -58,6 +58,21 @@ function migrate(saved: unknown): UiState {
   return { ...INITIAL_UI, editorOn: typeof old?.paneOpen === 'boolean' ? old.paneOpen : INITIAL_UI.editorOn }
 }
 
+/**
+ * Merges a saved layout into the current one, keeping only a tool that still exists
+ * ("pedals" was renamed "inputs" on Matt's request, Dec 13).
+ *
+ * @param saved - The saved layout, already migrated.
+ * @param current - The current state.
+ * @returns The merged state.
+ */
+function merge(saved: unknown, current: UiState & UiActions): UiState & UiActions {
+  // Unknown tools fall back to the line.
+  const s = (saved ?? {}) as Omit<Partial<UiState>, 'tool'> & { tool?: string }
+  const tool: MapTool = s.tool === 'inputs' || s.tool === 'pedals' ? 'inputs' : 'line'
+  return { ...current, ...s, tool }
+}
+
 /** The layout store hook. */
 export const useUiStore = create<UiState & UiActions>()(
   persist(
@@ -72,6 +87,7 @@ export const useUiStore = create<UiState & UiActions>()(
       name: STORAGE_KEY,
       version: STORAGE_VERSION,
       migrate,
+      merge,
       storage: createJSONStorage(() => localStorage),
       // Only the data is saved, never the actions.
       partialize: (s) => ({ editorOn: s.editorOn, outcomesOpen: s.outcomesOpen, tool: s.tool }),
