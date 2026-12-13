@@ -1,25 +1,24 @@
 /**
- * The saves panel (PREF-2): name and save the current scenario, and open,
- * rename or delete saved ones. Opened from the header menu.
+ * Track saves (PREF-2): name and save the current scenario, and open,
+ * rename or delete saved ones. Sits in the track editor's attributes pane, under the selected element.
  *
  * @module ui/SavesPanel
  */
 import { useState, type FormEvent } from 'react'
-import { useScenarioStore, useUiStore } from '@state'
+import { useScenarioStore } from '@state'
 import { cleanName, MAX_NAME_LENGTH } from '@storage'
 import { SaveRow } from './SaveRow'
 import { useSaves } from './use-saves'
 
 /**
- * The saves panel.
+ * The track saves section.
  *
- * @returns A card with the save form, a status line and the list of saves.
+ * @returns A section with the save form, a status line and the list of saves.
  */
 export function SavesPanel() {
   // Step 1: the saves, the open save, and the name field, which starts at the open save's name.
   const saves = useSaves()
   const openSave = useScenarioStore((s) => s.openSave)
-  const close = () => useUiStore.getState().setSavesOpen(false)
   const [name, setName] = useState(openSave?.name ?? '')
   // Step 2: Save updates the open save when the name still matches it, otherwise makes a new one.
   const updating = openSave !== null && cleanName(name) === openSave.name
@@ -28,11 +27,8 @@ export function SavesPanel() {
     void saves.save(name)
   }
   return (
-    <section className="saves-panel" role="dialog" aria-label="Saves" onKeyDown={(e) => e.key === 'Escape' && close()}>
-      <header className="saves-head">
-        <h2>Saves</h2>
-        <button type="button" className="save-icon" aria-label="Close saves" onClick={close}>✕</button>
-      </header>
+    <section className="panel-section saves-inline" aria-label="Track saves">
+      <h2 className="editor-title">Track saves</h2>
       <form className="saves-form" onSubmit={submit}>
         <input aria-label="Save name" placeholder="Name this track" value={name} maxLength={MAX_NAME_LENGTH} onChange={(e) => setName(e.target.value)} />
         <button type="submit" className="saves-save">{updating ? 'Update' : 'Save'}</button>

@@ -1,5 +1,5 @@
-// The Car panel: pick a type and tune it from the header menu, and the lap changes (CAR-1, CAR-2).
-import { fireEvent, render, screen } from '@testing-library/react'
+// The Vehicle editor: pick a type and tune it from the header menu, and the lap changes (CAR-1, CAR-2).
+import { act, fireEvent, render, screen } from '@testing-library/react'
 import { beforeAll, beforeEach, describe, expect, it } from 'vitest'
 import { INITIAL_STATE, INITIAL_UI, useScenarioStore, useUiStore } from '@state'
 import App from './App'
@@ -21,21 +21,29 @@ beforeEach(() => {
 /** The lap time shown in the outcomes strip. */
 const lapTime = () => Number(screen.getByTestId('outcome-time').textContent)
 
-/** Opens the Car panel from the header menu. */
+/** Opens the Vehicle editor from the header menu. */
 const openCar = () => {
   fireEvent.click(screen.getByRole('button', { name: 'Menu' }))
-  fireEvent.click(screen.getByRole('menuitem', { name: /Car/ }))
+  fireEvent.click(screen.getByRole('menuitem', { name: /Vehicle editor/ }))
 }
 
-describe('car panel', () => {
-  it('opens from the menu, closes the saves panel, and closes with its button', () => {
-    useUiStore.setState({ savesOpen: true })
+describe('vehicle editor', () => {
+  it('opens from the menu and closes with its button', () => {
     render(<App />)
     openCar()
-    expect(screen.getByRole('dialog', { name: 'Car' })).toBeInTheDocument()
-    expect(screen.queryByRole('dialog', { name: 'Saves' })).not.toBeInTheDocument()
-    fireEvent.click(screen.getByRole('button', { name: 'Close car' }))
-    expect(screen.queryByRole('dialog', { name: 'Car' })).not.toBeInTheDocument()
+    expect(screen.getByRole('dialog', { name: 'Vehicle editor' })).toBeInTheDocument()
+    fireEvent.click(screen.getByRole('button', { name: 'Close vehicle editor' }))
+    expect(screen.queryByRole('dialog', { name: 'Vehicle editor' })).not.toBeInTheDocument()
+  })
+
+  it('lists the car under the open outcomes strip, and follows the editor (SCORE-1)', () => {
+    render(<App />)
+    expect(screen.getByTestId('car-summary')).toHaveTextContent('Kart · 4-stroke')
+    openCar()
+    fireEvent.click(screen.getByRole('radio', { name: 'Coupe' }))
+    expect(screen.getByTestId('car-summary')).toHaveTextContent(/^Coupe · .+ · RWD · \d+ kW · \d+ kg · μ [\d.]+ · [\d.]+ m² ClA$/)
+    act(() => useUiStore.getState().setOutcomesOpen(false))
+    expect(screen.queryByTestId('car-summary')).not.toBeInTheDocument()
   })
 
   it('switches car type and changes the lap time', () => {

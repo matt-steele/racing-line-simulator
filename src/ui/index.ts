@@ -6,6 +6,7 @@
 export type { Control, ControlProps } from './contract'
 export { AppMenu } from './AppMenu'
 export { CarPanel } from './CarPanel'
+export { CarSummary } from './CarSummary'
 export { ChipGroup } from './ChipGroup'
 export { EditorPanel } from './EditorPanel'
 export { ElementEditor } from './ElementEditor'

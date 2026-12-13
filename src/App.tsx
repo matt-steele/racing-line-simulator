@@ -11,7 +11,7 @@ import { summarizeRun, type RunSummary } from '@core/scoring'
 import type { SolverResult, SolverSample } from '@core/solver'
 import { TrackView, type Projection } from '@render'
 import { useDefaultLine, useDriverRun, useRacingLine, useScenarioStore, useTrackGeometry, useUiStore, type DriverRun } from '@state'
-import { AddInputMenu, AppMenu, CarPanel, EditorPanel, InputMarkers, LineHandles, MapEditControls, OutcomesStrip, SavesPanel, TimeDelta, ToolPill, TrackRotateControl, TrackSettings, UndoControls, useAdjustmentDelta, useInputTap, useLineTap } from '@ui'
+import { AddInputMenu, AppMenu, CarPanel, CarSummary, EditorPanel, InputMarkers, LineHandles, MapEditControls, OutcomesStrip, TimeDelta, ToolPill, TrackRotateControl, TrackSettings, UndoControls, useAdjustmentDelta, useInputTap, useLineTap } from '@ui'
 
 /** How far the ghost must stray from the planned line before it is drawn, metres (INP-4). */
 const GHOST_SHOWN_M = 0.3
@@ -85,8 +85,11 @@ function MapOverlay({ geometry, line, summary, driver, projection, pinView }: Ma
   // Step 3: the controls; reset puts back whatever the tool in use moves.
   return (
     <>
-      <OutcomesStrip summary={summary} units={units} open={outcomesOpen} onOpenChange={setOutcomesOpen} />
-      {delta && <TimeDelta deltaS={delta.deltaS} shown={delta.shown} />}
+      <div className="hud">
+        <OutcomesStrip summary={summary} units={units} open={outcomesOpen} onOpenChange={setOutcomesOpen} />
+        {outcomesOpen && <CarSummary />}
+        {delta && <TimeDelta deltaS={delta.deltaS} shown={delta.shown} />}
+      </div>
       <UndoControls reset={editorOn ? undefined : tool} />
       {/* The gear stays in both modes; with editor mode off it holds only the units switch (PREF-1, PREF-5). */}
       <TrackSettings key={editorOn ? 'edit' : 'units'} unitsOnly={!editorOn} />
@@ -118,23 +121,6 @@ function shownRuns(driver: DriverRun): { run: SolverResult; ghost?: readonly Sol
 }
 
 /**
- * The panels the header menu opens: Saves or Car, one at a time.
- *
- * @returns The open panel, or nothing.
- */
-function MenuPanels() {
-  // Opening one closes the other, so at most one shows.
-  const savesOpen = useUiStore((s) => s.savesOpen)
-  const carOpen = useUiStore((s) => s.carOpen)
-  return (
-    <>
-      {savesOpen && <SavesPanel />}
-      {carOpen && <CarPanel />}
-    </>
-  )
-}
-
-/**
  * Root component of the app.
  *
  * Wires the scenario store to the track view and builder panels. Geometry, the
@@ -148,6 +134,7 @@ function App() {
   const line = useRacingLine(geometry)
   const kerbLine = useDefaultLine(geometry)
   const editorOn = useUiStore((s) => s.editorOn)
+  const carOpen = useUiStore((s) => s.carOpen)
   const tool = useUiStore((s) => s.tool)
   const driver = useDriverRun(geometry, line, !editorOn && tool === 'inputs')
   const { run, ghost } = useMemo(() => shownRuns(driver), [driver])
@@ -186,7 +173,7 @@ function App() {
           overlay={(projection, pinView) => <MapOverlay {...{ geometry, line, summary, driver, projection, pinView }} />}
         />
         {editorOn && <EditorPanel />}
-        <MenuPanels />
+        {carOpen && <CarPanel />}
       </main>
     </div>
   )

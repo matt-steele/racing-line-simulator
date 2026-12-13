@@ -18,19 +18,14 @@ test('the track autosaves and comes back after a reload', async ({ page }) => {
 })
 
 test('a named save opens again after a reload', async ({ page }) => {
-  await page.getByRole('button', { name: 'Menu' }).click()
-  await page.getByRole('menuitem', { name: /Saves/ }).click()
+  // Track saves sit in the track editor pane, under the selected element.
   await page.getByRole('textbox', { name: 'Save name' }).fill('Club hairpin')
   await page.getByRole('button', { name: 'Save', exact: true }).click()
   await expect(page.getByRole('button', { name: 'Open Club hairpin' })).toBeVisible()
   await page.reload()
-  await page.getByRole('button', { name: 'Menu' }).click()
-  await page.getByRole('menuitem', { name: /Saves/ }).click()
   await expect(page.getByRole('button', { name: 'Open Club hairpin' })).toBeVisible()
-  // The panel fits on screen and its buttons are big enough to tap.
-  const panel = (await page.getByRole('dialog', { name: 'Saves' }).boundingBox())!
-  const viewport = page.viewportSize()!
-  expect(panel.y + panel.height).toBeLessThanOrEqual(viewport.height + 1)
+  // The section is inside the editor pane and its buttons are big enough to tap.
+  await expect(page.getByRole('complementary', { name: 'Track editor' }).getByRole('region', { name: 'Track saves' })).toBeVisible()
   const del = (await page.getByRole('button', { name: 'Delete Club hairpin' }).boundingBox())!
   expect(del.height).toBeGreaterThanOrEqual(44)
 })

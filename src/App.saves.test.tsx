@@ -1,4 +1,4 @@
-// The saves panel: save, open, rename and delete named scenarios from the header menu (PREF-2).
+// Track saves: save, open, rename and delete named scenarios from the track editor pane (PREF-2).
 import { act, fireEvent, render, screen, waitFor } from '@testing-library/react'
 import { beforeAll, beforeEach, describe, expect, it } from 'vitest'
 import { INITIAL_STATE, INITIAL_UI, startPersistence, useScenarioStore, useUiStore } from '@state'
@@ -21,16 +21,18 @@ beforeEach(async () => {
   stop()
 })
 
-/** Opens the saves panel from the header menu. */
-function openSaves() {
-  fireEvent.click(screen.getByRole('button', { name: 'Menu' }))
-  fireEvent.click(screen.getByRole('menuitem', { name: /Saves/ }))
-}
+describe('track saves (PREF-2)', () => {
+  it('sit in the track editor pane, not the menu, and leave with editor mode', () => {
+    render(<App />)
+    expect(screen.getByRole('complementary', { name: 'Track editor' })).toContainElement(screen.getByRole('region', { name: 'Track saves' }))
+    fireEvent.click(screen.getByRole('button', { name: 'Menu' }))
+    expect(screen.queryByRole('menuitem', { name: /Saves/ })).not.toBeInTheDocument()
+    act(() => useUiStore.getState().setEditorOn(false))
+    expect(screen.queryByRole('region', { name: 'Track saves' })).not.toBeInTheDocument()
+  })
 
-describe('saves panel (PREF-2)', () => {
   it('saves, then opens the save after the track changed', async () => {
     render(<App />)
-    openSaves()
     expect(await screen.findByText(/No saves yet/)).toBeInTheDocument()
     fireEvent.change(screen.getByRole('textbox', { name: 'Save name' }), { target: { value: 'Indoor hairpin' } })
     fireEvent.click(screen.getByRole('button', { name: 'Save' }))
@@ -45,7 +47,6 @@ describe('saves panel (PREF-2)', () => {
 
   it('renames and deletes with a confirming tap', async () => {
     render(<App />)
-    openSaves()
     fireEvent.change(screen.getByRole('textbox', { name: 'Save name' }), { target: { value: 'Old' } })
     fireEvent.click(screen.getByRole('button', { name: 'Save' }))
     fireEvent.click(await screen.findByRole('button', { name: 'Rename Old' }))
@@ -57,7 +58,5 @@ describe('saves panel (PREF-2)', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Confirm delete New' }))
     expect(await screen.findByText(/No saves yet/)).toBeInTheDocument()
     expect(useScenarioStore.getState().openSave).toBeNull()
-    fireEvent.click(screen.getByRole('button', { name: 'Close saves' }))
-    expect(screen.queryByRole('dialog', { name: 'Saves' })).not.toBeInTheDocument()
   })
 })
