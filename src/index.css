@@ -85,8 +85,9 @@ button {
 }
 
 /* Editor mode off: the track fills everything below the header, on every layout. */
+/* The replay bar takes its own row below the map (SCORE-1). */
 .app-main.app-main-full {
-  grid-template-rows: minmax(0, 1fr);
+  grid-template-rows: minmax(0, 1fr) auto;
   grid-template-columns: minmax(0, 1fr);
 }
 
@@ -1412,71 +1413,6 @@ button:disabled {
   transform: scale(1.25);
 }
 
-/* Info markers (SCORE-1): a white "i" on the path the car drives; read-only, they change nothing. */
-.info-marker {
-  position: absolute;
-  z-index: 2;
-  width: var(--tap);
-  height: var(--tap);
-  padding: 0;
-  border: none;
-  background: transparent;
-  transform: translate(-50%, -50%);
-  cursor: pointer;
-}
-
-.info-marker span {
-  position: absolute;
-  inset: 50%;
-  display: grid;
-  place-items: center;
-  width: 22px;
-  height: 22px;
-  margin: -11px;
-  border: 2px solid #0b1220;
-  border-radius: 50%;
-  background: #f8fafc;
-  color: #0b1220;
-  font: italic 700 0.75rem/1 Georgia, serif;
-  box-shadow: 0 0 0 3px rgb(15 23 42 / 0.35);
-  transition: transform 0.1s;
-}
-
-.info-marker-selected {
-  z-index: 3;
-}
-
-.info-marker-selected span {
-  box-shadow: 0 0 0 3px var(--accent);
-  transform: scale(1.25);
-}
-
-.add-input-info {
-  background: #f8fafc;
-  color: #0b1220;
-}
-
-/* The info card's readouts: three label and value pairs in a row. */
-.info-readouts {
-  display: grid;
-  grid-template-columns: repeat(3, 1fr);
-  gap: 0.5rem;
-  margin: 0.25rem 0 0;
-}
-
-.info-readouts dt {
-  color: var(--muted);
-  font-size: 0.7rem;
-  text-transform: uppercase;
-  letter-spacing: 0.04em;
-}
-
-.info-readouts dd {
-  margin: 0;
-  font-weight: 700;
-  font-variant-numeric: tabular-nums;
-}
-
 /* Direction-of-travel chevrons (VIZ-1): faint, so they read without competing with the line. */
 .direction-arrow {
   fill: none;
@@ -1593,4 +1529,140 @@ button:disabled {
 
 .car-driveline > .control {
   flex: 1;
+}
+
+/* The vehicle icon on the line (SCORE-1): top-down, turned to its heading, never in the way of a tap. */
+.vehicle-icon {
+  position: absolute;
+  z-index: 3;
+  pointer-events: none;
+  filter: drop-shadow(0 1px 2px rgb(0 0 0 / 0.7));
+}
+
+.vehicle-wheel {
+  fill: #0b0f19;
+  stroke: #475569;
+  stroke-width: 0.6;
+}
+
+.vehicle-body {
+  fill: #f8fafc;
+  stroke: #0b0f19;
+  stroke-width: 0.8;
+}
+
+.vehicle-driver {
+  fill: var(--accent-strong);
+  stroke: #0b0f19;
+  stroke-width: 0.6;
+}
+
+.vehicle-glass {
+  fill: #334155;
+}
+
+/* Replay bar (SCORE-1): big readouts, then the player controls and the scrub bar. */
+.replay {
+  display: grid;
+  gap: 0.35rem;
+  padding: 0.5rem 0.75rem calc(0.5rem + env(safe-area-inset-bottom));
+  border-top: 1px solid var(--line-soft);
+  background: var(--panel);
+}
+
+.replay-readouts {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 0.5rem;
+  width: 100%;
+  max-width: 720px;
+  margin: 0 auto;
+}
+
+.replay-readouts dt {
+  font-size: 0.7rem;
+  text-transform: uppercase;
+  letter-spacing: 0.06em;
+  color: var(--muted);
+}
+
+.replay-readouts dd {
+  margin: 0;
+  font-size: 1.35rem;
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+
+.replay-readouts small {
+  font-size: 0.75rem;
+  font-weight: 500;
+  color: var(--muted);
+}
+
+.replay-controls {
+  display: flex;
+  align-items: center;
+  gap: 0.4rem;
+  width: 100%;
+  max-width: 720px;
+  margin: 0 auto;
+}
+
+.replay-button {
+  flex: none;
+  width: var(--tap);
+  height: var(--tap);
+  border: 1px solid var(--line-soft);
+  border-radius: 50%;
+  background: var(--panel-raised);
+  color: var(--text);
+  font-size: 1rem;
+}
+
+.replay-play {
+  background: var(--accent-strong);
+  border-color: var(--accent-strong);
+  color: #04111a;
+}
+
+.replay-scrub {
+  flex: 1;
+  min-width: 0;
+  height: var(--tap);
+  accent-color: var(--accent);
+}
+
+/* Phone landscape: the replay is a narrow column beside the map, so the map keeps its height. */
+@media (orientation: landscape) and (max-height: 520px) {
+  .app-main.app-main-full {
+    grid-template-rows: minmax(0, 1fr);
+    grid-template-columns: minmax(0, 1fr) 13rem;
+  }
+
+  .replay {
+    align-content: center;
+    gap: 0.6rem;
+    padding: 0.5rem calc(0.75rem + env(safe-area-inset-right)) 0.5rem 0.75rem;
+    border-top: none;
+    border-left: 1px solid var(--line-soft);
+  }
+
+  .replay-readouts {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 0.3rem;
+  }
+
+  .replay-readouts dd {
+    font-size: 1.2rem;
+  }
+
+  .replay-controls {
+    flex-wrap: wrap;
+    justify-content: space-between;
+  }
+
+  .replay-scrub {
+    flex-basis: 100%;
+  }
 }

@@ -61,8 +61,8 @@ function lineSAtTap(line: RacingLine, projection: Projection, tap: { x: number; 
 }
 
 /**
- * A map-tap handler that opens the Brake / Throttle / Info chooser where the tap lands on the line;
- * a tap anywhere else closes it.
+ * A map-tap handler that opens the Brake / Throttle chooser where the tap lands on the line,
+ * when at least one of them has room there; a tap anywhere else closes it.
  *
  * @param line - The racing line.
  * @param plan - The ribbons driven now, or null to ignore taps (another tool, or editor mode).
@@ -72,8 +72,8 @@ export function useInputTap(line: RacingLine, plan: InputPlan | null) {
   // Remember the spot; the chooser adds the ribbon the user picks.
   const setInputSpot = useUiStore((s) => s.setInputSpot)
   return (screen: { x: number; y: number }, projection: Projection) => {
-    // An info marker fits anywhere on the line, so any tap on it opens the chooser.
     const s = plan ? lineSAtTap(line, projection, screen) : null
-    setInputSpot(s !== null ? { s, x: screen.x, y: screen.y } : null)
+    const fits = plan && s !== null && (['brake', 'throttle'] as const).some((kind) => newRibbonAt(plan, { kind, s }, line.lengthM))
+    setInputSpot(fits ? { s: s!, x: screen.x, y: screen.y } : null)
   }
 }
