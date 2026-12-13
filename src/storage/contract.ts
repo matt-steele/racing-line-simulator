@@ -8,6 +8,7 @@
  * @module storage/contract
  */
 import type { TrackSpec } from '@core/geometry'
+import type { CarChoice } from '@core/vehicle'
 
 /** A user's move of one line handle, as saved (LINE-3). Same shape as the line's own handle edit. */
 export interface SavedHandleEdit {
@@ -67,6 +68,8 @@ export interface ScenarioData {
   readonly addedPoints?: readonly SavedAddedPoint[]
   /** The driver's ribbon changes by ribbon id; missing means the default ribbons (INP-1, INP-2). An older save's single pedal markers are ignored. */
   readonly inputEdits?: Readonly<Record<string, SavedRibbonEdit>>
+  /** The car type and its slider settings; missing means a kart at its baseline (CAR-1, CAR-2). */
+  readonly car?: CarChoice
 }
 
 /** One entry in the list of saves: enough to show it without loading it. */

@@ -1,0 +1,63 @@
+// The Car panel: pick a type and tune it from the header menu, and the lap changes (CAR-1, CAR-2).
+import { fireEvent, render, screen } from '@testing-library/react'
+import { beforeAll, beforeEach, describe, expect, it } from 'vitest'
+import { INITIAL_STATE, INITIAL_UI, useScenarioStore, useUiStore } from '@state'
+import App from './App'
+
+beforeAll(() => {
+  // jsdom has no ResizeObserver; the track view only needs it to exist.
+  globalThis.ResizeObserver ??= class {
+    observe() {}
+    unobserve() {}
+    disconnect() {}
+  } as unknown as typeof ResizeObserver
+})
+
+beforeEach(() => {
+  useScenarioStore.setState(INITIAL_STATE)
+  useUiStore.setState({ ...INITIAL_UI, editorOn: false })
+})
+
+/** The lap time shown in the outcomes strip. */
+const lapTime = () => Number(screen.getByTestId('outcome-time').textContent)
+
+/** Opens the Car panel from the header menu. */
+const openCar = () => {
+  fireEvent.click(screen.getByRole('button', { name: 'Menu' }))
+  fireEvent.click(screen.getByRole('menuitem', { name: /Car/ }))
+}
+
+describe('car panel', () => {
+  it('opens from the menu, closes the saves panel, and closes with its button', () => {
+    useUiStore.setState({ savesOpen: true })
+    render(<App />)
+    openCar()
+    expect(screen.getByRole('dialog', { name: 'Car' })).toBeInTheDocument()
+    expect(screen.queryByRole('dialog', { name: 'Saves' })).not.toBeInTheDocument()
+    fireEvent.click(screen.getByRole('button', { name: 'Close car' }))
+    expect(screen.queryByRole('dialog', { name: 'Car' })).not.toBeInTheDocument()
+  })
+
+  it('switches car type and changes the lap time', () => {
+    render(<App />)
+    openCar()
+    const kart = lapTime()
+    expect(screen.getByRole('radio', { name: 'Kart' })).toHaveAttribute('aria-checked', 'true')
+    fireEvent.click(screen.getByRole('radio', { name: 'Open-wheel' }))
+    expect(useScenarioStore.getState().car.type).toBe('openWheel')
+    expect(lapTime()).toBeLessThan(kart)
+  })
+
+  it('tunes power with its slider, shows the real number, and resets', () => {
+    render(<App />)
+    openCar()
+    const before = lapTime()
+    const reset = screen.getByRole('button', { name: 'Reset sliders' })
+    expect(reset).toBeDisabled()
+    fireEvent.change(screen.getByRole('slider', { name: /Power/ }), { target: { value: '150' } })
+    expect(screen.getByText(/% · 23 kW/)).toBeInTheDocument()
+    expect(lapTime()).toBeLessThan(before)
+    fireEvent.click(reset)
+    expect(lapTime()).toBe(before)
+  })
+})

@@ -8,6 +8,7 @@
  *
  * @module storage/format
  */
+import { parseCarChoice } from '@core/vehicle'
 import type { ScenarioData } from './contract'
 
 /** Name written into every save, so other JSON is never mistaken for one. */
@@ -45,7 +46,8 @@ export function encodeScenario(data: ScenarioData): SaveFile {
   const edits = data.lineEdits && Object.keys(data.lineEdits).length > 0 ? { lineEdits: data.lineEdits } : {}
   const added = data.addedPoints && data.addedPoints.length > 0 ? { addedPoints: data.addedPoints } : {}
   const plan = data.inputEdits && Object.keys(data.inputEdits).length > 0 ? { inputEdits: data.inputEdits } : {}
-  return { ...file, ...edits, ...added, ...plan }
+  const car = data.car && (data.car.type !== 'kart' || Object.keys(data.car.tune).length > 0) ? { car: data.car } : {}
+  return { ...file, ...edits, ...added, ...plan, ...car }
 }
 
 /**
@@ -139,5 +141,6 @@ export function decodeScenario(raw: unknown): ScenarioData | null {
   const edits = current.lineEdits
   const lineEdits = edits && typeof edits === 'object' ? { lineEdits: edits as ScenarioData['lineEdits'] } : {}
   const addedPoints = Array.isArray(current.addedPoints) ? { addedPoints: current.addedPoints.filter(isAddedPoint) } : {}
-  return { track: current.track, ...lineEdits, ...addedPoints, ...inputEditsOf(current.inputEdits) }
+  const car = parseCarChoice(current.car)
+  return { track: current.track, ...lineEdits, ...addedPoints, ...inputEditsOf(current.inputEdits), ...(car ? { car } : {}) }
 }

@@ -84,14 +84,13 @@ describe('where the driver adapts', () => {
 describe('a change at corner 1 (Matt, Dec 13)', () => {
   it('no longer sends the car wide corners later, while the changed corner still costs time', () => {
     // Braking all the way to a point 40 m later used to leave the car faster out of the hairpin, and 8 m wide at the last corner.
+    // Since the cornering limit was made exact (CAR-2), fixed ribbons no longer overshoot on this track, so only the adapting run is checked.
     const { fastest, setup, plan } = prepared(MATT_LIKE)
     const edits = { b0: { endShiftM: 40, endPct: 100 } }
     const v0 = fastest.samples[0]!.speed
-    const fixed = ghostRun(setup, applyInputEdits(plan, edits), v0)
     const adapting = ghostRun(setup, applyInputEdits(plan, edits), v0, driverCap(setup, plan, edits, fastest))
-    const lastCorner = (run: typeof fixed) => Math.max(...run.samples.flatMap((q, i) => (q.s > 300 ? [Math.abs(run.deviationM[i]!)] : [])))
-    expect(lastCorner(fixed)).toBeGreaterThan(1)
-    expect(lastCorner(adapting)).toBeLessThan(0.3)
+    const later = Math.max(...adapting.samples.flatMap((q, i) => (q.s > 150 ? [Math.abs(adapting.deviationM[i]!)] : [])))
+    expect(later).toBeLessThan(0.3)
     const optimal = ghostRun(setup, plan, v0, driverCap(setup, plan, {}, fastest))
     expect(adapting.totalTimeS).toBeGreaterThan(optimal.totalTimeS + 1)
   })
