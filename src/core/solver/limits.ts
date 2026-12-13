@@ -20,8 +20,11 @@ import { dragAccel } from './vehicle-model'
 /** Most rounds of the cornering-limit search. It usually settles in a few. */
 const MAX_LIMIT_ROUNDS = 100
 
-/** Rounds the cornering search follows the demand freely before it mixes in halving steps. */
-const SETTLE_ROUNDS = 8
+/**
+ * Relative change in v² at which the cornering search stops: about 0.5 ppm in speed, far
+ * below the 1 mm/s the results show, and it saves a round on most corner samples.
+ */
+const SETTLED = 1e-6
 
 /** Speed the cornering search starts from, and returns at most, when the cap is unbounded (a car with no drag), m/s. */
 const SEARCH_START_SPEED = 1000
@@ -125,21 +128,27 @@ function corneringSpeed(
     const limit = grip.lateralLimit(here.grip)
     return Math.max(0, (Math.sqrt(Math.max(0, limit * limit - here.drag * here.drag)) + assist) / Math.abs(a))
   }
-  // Step 4: keep the answer between a speed the tyres can hold (lo) and one they cannot (hi). Each round
-  // tries the speed the demand fits, which usually settles in a round or two; when that lands outside
-  // the bracket, or keeps bouncing, it tries halfway instead. So a light car whose drag at the cap
-  // outweighs its grip cannot end at a standstill.
+  // Step 4: keep the answer between a speed the tyres can hold (lo) and one they cannot (hi). The first
+  // round tries the speed the demand fits; later rounds take a secant step through the last two
+  // misfits, which lands on the answer in a round or two (NFR-1). When a step lands outside the
+  // bracket it tries halfway instead, so a light car whose drag at the cap outweighs its grip cannot
+  // end at a standstill.
   let lo = 0
   let hi = start * start
   let v2 = hi
+  let prev = Number.NaN
+  let prevGap = Number.NaN
   for (let round = 0; round < MAX_LIMIT_ROUNDS; round++) {
     const next = fit(v2)
-    if (Math.abs(next - v2) <= 1e-12 * v2) return Math.sqrt(Math.min(next, v2))
+    if (Math.abs(next - v2) <= SETTLED * v2) return Math.sqrt(Math.min(next, v2))
     if (next > v2) lo = v2
     else hi = v2
-    if (hi - lo <= 1e-12 * hi) break
-    const fits = next > lo && next < hi && (round < SETTLE_ROUNDS || round % 2 === 0)
-    v2 = fits ? next : (lo + hi) / 2
+    if (hi - lo <= SETTLED * hi) break
+    const gap = next - v2
+    const secant = Number.isNaN(prev) || gap === prevGap ? next : v2 - (gap * (v2 - prev)) / (gap - prevGap)
+    prev = v2
+    prevGap = gap
+    v2 = secant > lo && secant < hi ? secant : (lo + hi) / 2
   }
   return Math.sqrt(lo)
 }
