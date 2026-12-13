@@ -205,6 +205,23 @@ describe('line handles (LINE-3, LINE-5)', () => {
   })
 })
 
+describe('line point kinds and removal (LINE-3; Matt, Dec 13)', () => {
+  it('adds a point of a kind and hands back its id', () => {
+    expect(state().addPoint(10, 0.5, 'apex')).toBe('u1')
+    expect(state().addedPoints).toEqual([{ id: 'u1', trackS: 10, offsetM: 0.5, kind: 'apex' }])
+  })
+
+  it('removes a default point as one undo step, and reset brings it back', () => {
+    state().removeHandle('c0-apex-0')
+    expect(state().lineEdits['c0-apex-0']?.removed).toBe(true)
+    expect(state().history.past).toHaveLength(1)
+    state().resetLine()
+    expect(state().lineEdits).toEqual({})
+    state().undo()
+    expect(state().lineEdits['c0-apex-0']?.removed).toBe(true)
+  })
+})
+
 describe('input ribbons (INP-1, INP-2, LINE-5)', () => {
   it('stores ribbon changes, merges one slider drag into one undo step, and resets the inputs', () => {
     state().editRibbon('b0', { startShiftM: 2 })

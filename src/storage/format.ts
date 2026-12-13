@@ -71,9 +71,10 @@ function isTrack(track: unknown): track is ScenarioData['track'] {
  * @returns True if the line can use it.
  */
 function isAddedPoint(p: unknown): p is NonNullable<ScenarioData['addedPoints']>[number] {
-  // A damaged entry is dropped rather than failing the whole save.
-  const e = p as { id?: unknown; trackS?: unknown; offsetM?: unknown } | null
-  return typeof e?.id === 'string' && Number.isFinite(e.trackS) && Number.isFinite(e.offsetM)
+  // A damaged entry, or one of an unknown kind, is dropped rather than failing the whole save.
+  const e = p as { id?: unknown; trackS?: unknown; offsetM?: unknown; kind?: unknown } | null
+  const kindOk = e?.kind === undefined || e.kind === 'entry' || e.kind === 'apex' || e.kind === 'exit'
+  return typeof e?.id === 'string' && Number.isFinite(e.trackS) && Number.isFinite(e.offsetM) && kindOk
 }
 
 /**

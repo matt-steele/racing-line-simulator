@@ -395,6 +395,20 @@ button {
   background: #22d3ee;
 }
 
+/* Points the user added keep their kind's look, a size smaller, so they read apart from the corner's own. */
+.line-handle-added.line-handle-entry span,
+.line-handle-added.line-handle-exit span {
+  width: 12px;
+  height: 12px;
+  margin: -6px;
+}
+
+.line-handle-added.line-handle-apex span {
+  width: 15px;
+  height: 15px;
+  margin: -7.5px;
+}
+
 /* The selected point gets a white ring, so it is clear which point the sliders move. */
 .line-handle-selected span {
   box-shadow: 0 0 0 4px #fff;
@@ -1453,6 +1467,17 @@ button:disabled {
 
 .add-input-throttle {
   background: #16a34a;
+}
+
+.add-input-entry,
+.add-input-exit {
+  background: var(--accent);
+  color: #111;
+}
+
+.add-input-apex {
+  background: var(--apex);
+  color: #1f1300;
 }
 
 .add-input-option:disabled {

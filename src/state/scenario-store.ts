@@ -8,7 +8,7 @@
  * @module state/scenario-store
  */
 import { create } from 'zustand'
-import type { AddedPoint, HandleEdit } from '@core/line'
+import type { AddedPoint, CornerHandleKind, HandleEdit } from '@core/line'
 import type { AddedRibbon, RibbonEdit } from '@core/solver'
 import { DEFAULT_CAR, type CarChoice, type Driveline, type TuneKey, type VehicleType } from '@core/vehicle'
 import { isEdited, withPoint, withPointMoved, withRibbonAdded, withRibbonEdit, withRibbonRemoved } from './line-edits'
@@ -76,12 +76,14 @@ export interface ScenarioActions {
   setUnits(units: UnitSystem): void
   /** Moves a line handle: a distance along the track from its default place and an offset across it (LINE-3). One drag is one undo step. */
   moveHandle(id: string, edit: HandleEdit): void
-  /** Adds a point to the line where the user tapped it (LINE-3). Undoable. */
-  addPoint(trackS: number, offsetM: number): void
+  /** Adds a point to the line where the user tapped it, as an entry, apex or exit when one is given (LINE-3). Undoable. Returns its id. */
+  addPoint(trackS: number, offsetM: number, kind?: CornerHandleKind): string
   /** Moves an added point to a new centreline distance and offset. One drag is one undo step. */
   movePoint(point: AddedPoint): void
   /** Removes an added point. Undoable. */
   removePoint(id: string): void
+  /** Removes one of the line's own entry, apex or exit points; reset line and undo bring it back (Matt, Dec 13). Undoable. */
+  removeHandle(id: string): void
   /** Puts the line back to the default line: no moved or added points (LINE-5). Undoable. */
   resetLine(): void
   /** Changes one brake or throttle ribbon: point shifts in metres along the line, pedal values 0 to 100 (INP-1, INP-2). One slider drag is one undo step. */
@@ -258,6 +260,24 @@ function removeFrom(state: ScenarioState, id: string): Partial<ScenarioState> {
   return commit(state, { track: { ...state.track, elements }, selectedId: state.selectedId === id ? null : state.selectedId, kindMemory })
 }
 
+/**
+ * Changes an element's type in place, remembering the old type's settings.
+ *
+ * @param state - Current state.
+ * @param id - The element's id.
+ * @param kind - The new type.
+ * @returns The new state; unchanged for a missing element or the same type.
+ */
+function kindChanged(state: ScenarioState, id: string, kind: TrackElementKind): Partial<ScenarioState> {
+  // Step 1: nothing to do for a missing element or the same type.
+  const current = state.track.elements.find((e) => e.id === id)
+  if (!current || current.kind === kind) return state
+  // Step 2: swap it in place, remembering the old type's settings.
+  const { element, memory } = switchKind(current, kind, state.kindMemory[id])
+  const elements = state.track.elements.map((e) => (e.id === id ? element : e))
+  return commit(state, { track: { ...state.track, elements }, kindMemory: { ...state.kindMemory, [id]: memory } })
+}
+
 /** The scenario store hook. */
 export const useScenarioStore = create<ScenarioState & ScenarioActions>()((set, get) => ({
   ...INITIAL_STATE,
@@ -265,16 +285,7 @@ export const useScenarioStore = create<ScenarioState & ScenarioActions>()((set, 
   prependElement: (kind) => set((state) => prependTo(state, kind)),
   insertElement: (kind, index) => set((state) => insertAt(state, kind, index)),
   removeElement: (id) => set((state) => removeFrom(state, id)),
-  changeKind: (id, kind) =>
-    set((state) => {
-      // Step 1: nothing to do for a missing element or the same type.
-      const current = state.track.elements.find((e) => e.id === id)
-      if (!current || current.kind === kind) return state
-      // Step 2: swap it in place, remembering the old type's settings.
-      const { element, memory } = switchKind(current, kind, state.kindMemory[id])
-      const elements = state.track.elements.map((e) => (e.id === id ? element : e))
-      return commit(state, { track: { ...state.track, elements }, kindMemory: { ...state.kindMemory, [id]: memory } })
-    }),
+  changeKind: (id, kind) => set((state) => kindChanged(state, id, kind)),
   updateElement: (id, patch) =>
     set((state) => {
       // Merge the patch, but never let it change the id or kind. One slider drag on one field is one undo step.
@@ -287,9 +298,15 @@ export const useScenarioStore = create<ScenarioState & ScenarioActions>()((set, 
   select: (id) => set({ selectedId: id }),
   setUnits: (units) => set({ units }),
   moveHandle: (id, edit) => set((state) => commit(state, { lineEdits: { ...state.lineEdits, [id]: edit } }, `handle:${id}`)),
-  addPoint: (trackS, offsetM) => set((state) => commit(state, { addedPoints: withPoint(state, trackS, offsetM) })),
+  addPoint: (trackS, offsetM, kind) => {
+    // The id comes back so the caller can select the new point.
+    const addedPoints = withPoint(get(), { trackS, offsetM, ...(kind ? { kind } : {}) })
+    set((state) => commit(state, { addedPoints }))
+    return addedPoints[addedPoints.length - 1]!.id
+  },
   movePoint: (point) => set((state) => commit(state, { addedPoints: withPointMoved(state, point) }, `point:${point.id}`)),
   removePoint: (id) => set((state) => commit(state, { addedPoints: state.addedPoints.filter((p) => p.id !== id) })),
+  removeHandle: (id) => set((state) => commit(state, { lineEdits: { ...state.lineEdits, [id]: { alongM: 0, offsetM: 0, removed: true } } })),
   resetLine: () => set((state) => (isEdited(state) ? commit(state, { lineEdits: {}, addedPoints: [] }) : state)),
   editRibbon: (id, patch) => set((state) => commit(state, { inputEdits: withRibbonEdit(state, id, patch) }, `ribbon:${id}:${Object.keys(patch).join(',')}`)),
   addRibbon: (ribbon) => {

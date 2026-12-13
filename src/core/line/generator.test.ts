@@ -126,3 +126,24 @@ describe('evaluateBSpline (LINE-2)', () => {
     }
   })
 })
+
+describe('added and removed points (LINE-3; Matt, Dec 13)', () => {
+  const spec: TrackSpec = { elements: [straight('a'), corner('b'), straight('c')] }
+  const geometry = arcIntegratorGeometry.compute(spec)
+
+  it('drops a removed default point, so the line no longer passes through it', () => {
+    const base = widestArcLine.compute({ geometry, edgeMarginM: 0.8 })
+    const apex = base.handles.find((h) => h.kind === 'apex')!
+    const line = widestArcLine.compute({ geometry, edgeMarginM: 0.8, edits: { [apex.id]: { alongM: 0, offsetM: 0, removed: true } } })
+    expect(line.handles.map((h) => h.kind)).toEqual(['entry', 'exit'])
+    expect(line.handles.every((h) => !h.added)).toBe(true)
+  })
+
+  it('keeps the kind a point was added as, and marks it added', () => {
+    const base = widestArcLine.compute({ geometry, edgeMarginM: 0.8 })
+    const s = (base.handles[0]!.trackS + base.handles[1]!.trackS) / 2
+    const line = widestArcLine.compute({ geometry, edgeMarginM: 0.8, added: [{ id: 'u1', trackS: s, offsetM: 0, kind: 'apex' }, { id: 'u2', trackS: s + 1, offsetM: 0 }] })
+    const added = line.handles.filter((h) => h.added)
+    expect(added.map((h) => [h.id, h.kind, h.edited])).toEqual([['u1', 'apex', true], ['u2', 'point', true]])
+  })
+})

@@ -26,6 +26,22 @@ export interface UiState {
   readonly selectedRibbon: RibbonSelection | null
   /** Where the user tapped the line with the Inputs tool, while the Brake / Throttle chooser is open, or null. Not kept on reload. */
   readonly inputSpot: InputSpot | null
+  /** The line point whose card is open, by id, or null (LINE-3). Not kept on reload. */
+  readonly selectedPoint: string | null
+  /** Where the user tapped the track with the Line tool, while the Entry / Apex / Exit chooser is open, or null (Matt, Dec 13). Not kept on reload. */
+  readonly lineSpot: LineSpot | null
+}
+
+/** A tap on the track with the Line tool: where on the track, and where on the map. */
+export interface LineSpot {
+  /** Centreline distance, metres. */
+  readonly trackS: number
+  /** Offset from the centreline, metres; positive is left. */
+  readonly offsetM: number
+  /** Where on the map, pixels from its left. */
+  readonly x: number
+  /** Where on the map, pixels from its top. */
+  readonly y: number
 }
 
 /** A tap on the line with the Inputs tool. */
@@ -73,10 +89,14 @@ export interface UiActions {
   setSelectedRibbon(selection: RibbonSelection | null): void
   /** Opens the Brake / Throttle chooser at a tap, or closes it with null. */
   setInputSpot(spot: InputSpot | null): void
+  /** Opens a line point's card, or closes it with null; closes the Entry / Apex / Exit chooser. */
+  setSelectedPoint(id: string | null): void
+  /** Opens the Entry / Apex / Exit chooser at a tap, or closes it with null; opening it closes any point's card. */
+  setLineSpot(spot: LineSpot | null): void
 }
 
 /** Starting layout: editor mode on, so a new user can build a track straight away, and the outcomes strip open. */
-export const INITIAL_UI: UiState = { editorOn: true, outcomesOpen: true, carOpen: false, tool: 'line', cardOffset: { x: 0, y: 0 }, selectedRibbon: null, inputSpot: null }
+export const INITIAL_UI: UiState = { editorOn: true, outcomesOpen: true, carOpen: false, tool: 'line', cardOffset: { x: 0, y: 0 }, selectedRibbon: null, inputSpot: null, selectedPoint: null, lineSpot: null }
 
 /** Key used in local storage. */
 const STORAGE_KEY = 'rls-ui'
@@ -122,10 +142,12 @@ export const useUiStore = create<UiState & UiActions>()(
       setEditorOn: (editorOn) => set({ editorOn }),
       setOutcomesOpen: (outcomesOpen) => set({ outcomesOpen }),
       setCarOpen: (carOpen) => set({ carOpen }),
-      setTool: (tool) => set({ tool, selectedRibbon: null, inputSpot: null }),
+      setTool: (tool) => set({ tool, selectedRibbon: null, inputSpot: null, selectedPoint: null, lineSpot: null }),
       setCardOffset: (cardOffset) => set({ cardOffset }),
       setSelectedRibbon: (selectedRibbon) => set({ selectedRibbon }),
       setInputSpot: (inputSpot) => set({ inputSpot }),
+      setSelectedPoint: (selectedPoint) => set({ selectedPoint, lineSpot: null }),
+      setLineSpot: (lineSpot) => set(lineSpot ? { lineSpot, selectedPoint: null } : { lineSpot }),
     }),
     {
       name: STORAGE_KEY,
