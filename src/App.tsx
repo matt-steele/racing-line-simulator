@@ -5,10 +5,56 @@
  * @module App
  */
 import { useMemo } from 'react'
-import { summarizeRun } from '@core/scoring'
-import { TrackView } from '@render'
+import type { TrackGeometry } from '@core/geometry'
+import { summarizeRun, type RunSummary } from '@core/scoring'
+import { TrackView, type Projection } from '@render'
 import { useDefaultLine, useScenarioStore, useSolvedRun, useTrackGeometry, useUiStore } from '@state'
 import { AppMenu, EditorPanel, MapEditControls, OutcomesStrip, SavesPanel, TrackRotateControl, TrackSettings, UndoControls } from '@ui'
+
+/** What the map overlay draws over. */
+interface MapOverlayProps {
+  /** The track. */
+  readonly geometry: TrackGeometry
+  /** The run's numbers for the outcomes strip. */
+  readonly summary: RunSummary
+  /** The view's projection (VIZ-9). */
+  readonly projection: Projection
+  /** Holds the view still while a gesture changes the track's bounds. */
+  readonly pinView: () => void
+}
+
+/**
+ * Controls drawn over the map: outcomes, undo, the gear and, in editor mode, the track's edit controls.
+ *
+ * @param props - See {@link MapOverlayProps}.
+ * @param props.geometry - The track.
+ * @param props.summary - The run's numbers.
+ * @param props.projection - The view's projection.
+ * @param props.pinView - Holds the view still during a bounds-changing gesture.
+ * @returns The overlay controls.
+ */
+function MapOverlay({ geometry, summary, projection, pinView }: MapOverlayProps) {
+  // Step 1: the modes and preferences the overlay follows.
+  const editorOn = useUiStore((s) => s.editorOn)
+  const units = useScenarioStore((s) => s.units)
+  const outcomesOpen = useUiStore((s) => s.outcomesOpen)
+  const setOutcomesOpen = useUiStore((s) => s.setOutcomesOpen)
+  // Step 2: the controls.
+  return (
+    <>
+      <OutcomesStrip summary={summary} units={units} open={outcomesOpen} onOpenChange={setOutcomesOpen} />
+      <UndoControls />
+      {/* The gear stays in both modes; with editor mode off it holds only the units switch (PREF-1, PREF-5). */}
+      <TrackSettings key={editorOn ? 'edit' : 'units'} unitsOnly={!editorOn} />
+      {editorOn && (
+        <>
+          <TrackRotateControl geometry={geometry} projection={projection} pinView={pinView} />
+          <MapEditControls geometry={geometry} projection={projection} />
+        </>
+      )}
+    </>
+  )
+}
 
 /**
  * Root component of the app.
@@ -31,8 +77,6 @@ function App() {
   const select = useScenarioStore((s) => s.select)
   const editorOn = useUiStore((s) => s.editorOn)
   const savesOpen = useUiStore((s) => s.savesOpen)
-  const outcomesOpen = useUiStore((s) => s.outcomesOpen)
-  const setOutcomesOpen = useUiStore((s) => s.setOutcomesOpen)
   // Step 3: with editor mode off, the map shows no selection and taps do nothing.
   const selectedIndex = editorOn ? elements.findIndex((e) => e.id === selectedId) : -1
   const onSelect = (i: number) => editorOn && select(elements[i]?.id ?? null)
@@ -51,20 +95,7 @@ function App() {
           selectedIndex={selectedIndex}
           units={units}
           onSelect={onSelect}
-          overlay={(projection, pinView) => (
-            <>
-              <OutcomesStrip summary={summary} units={units} open={outcomesOpen} onOpenChange={setOutcomesOpen} />
-              <UndoControls />
-              {/* The gear stays in both modes; with editor mode off it holds only the units switch (PREF-1, PREF-5). */}
-              <TrackSettings key={editorOn ? 'edit' : 'units'} unitsOnly={!editorOn} />
-              {editorOn && (
-                <>
-                  <TrackRotateControl geometry={geometry} projection={projection} pinView={pinView} />
-                  <MapEditControls geometry={geometry} projection={projection} />
-                </>
-              )}
-            </>
-          )}
+          overlay={(projection, pinView) => <MapOverlay {...{ geometry, summary, projection, pinView }} />}
         />
         {editorOn && <EditorPanel />}
         {savesOpen && <SavesPanel />}
