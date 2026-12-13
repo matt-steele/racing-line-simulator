@@ -4,30 +4,25 @@ import fc from 'fast-check'
 import { describe, expect, it } from 'vitest'
 import { arcIntegratorGeometry, CHICANE_RESTRICTION } from '@core/geometry'
 import { chicane, straight } from '@test/track-arbitraries'
-import { solvePentadiagonal, zeroPentadiagonal } from './banded-solve'
+import { bandedEntry, solveBanded, zeroBanded } from './banded-solve'
 import { widestArcLine } from './generator'
 import { minimumCurvatureOffsets } from './min-curvature'
 
-describe('solvePentadiagonal', () => {
-  it('matches A x = b for random diagonally dominant systems', () => {
+describe('solveBanded', () => {
+  it('matches A x = b for random diagonally dominant systems of any band width', () => {
     fc.assert(
-      fc.property(fc.array(fc.double({ min: -1, max: 1, noNaN: true }), { minLength: 15, maxLength: 15 }), fc.integer({ min: 1, max: 5 }), (vals, n) => {
-        const a = zeroPentadiagonal(n)
+      fc.property(fc.array(fc.double({ min: -1, max: 1, noNaN: true }), { minLength: 40, maxLength: 40 }), fc.integer({ min: 1, max: 9 }), fc.integer({ min: 1, max: 3 }), (vals, n, width) => {
+        const a = zeroBanded(n, width)
         for (let i = 0; i < n; i++) {
-          a.d0[i] = 5 + vals[i]!
-          a.d1[i] = vals[(i + 5) % 15]!
-          a.d2[i] = vals[(i + 10) % 15]!
+          a.bands[0]![i] = 8 + vals[i]!
+          for (let k = 1; k <= width; k++) a.bands[k]![i] = vals[(i + 10 * k) % 40]!
         }
         const b = Float64Array.from({ length: n }, (_, i) => i + 1)
-        const x = solvePentadiagonal(a, b)
+        const x = solveBanded(a, b)
         // Multiply back by the full symmetric matrix and compare with b.
         for (let i = 0; i < n; i++) {
           let sum = 0
-          for (let k = Math.max(0, i - 2); k <= Math.min(n - 1, i + 2); k++) {
-            const lo = Math.min(i, k)
-            const band = Math.abs(i - k) === 0 ? a.d0 : Math.abs(i - k) === 1 ? a.d1 : a.d2
-            sum += band[lo]! * x[k]!
-          }
+          for (let k = Math.max(0, i - width); k <= Math.min(n - 1, i + width); k++) sum += bandedEntry(a, i, k) * x[k]!
           expect(sum).toBeCloseTo(b[i]!, 9)
         }
       }),

@@ -1,10 +1,11 @@
 /**
- * Undo and redo buttons on the map, with Ctrl+Z / Ctrl+Shift+Z (Cmd on a Mac) on desktop (LINE-5, NFR-5).
+ * Undo and redo buttons on the map, with Ctrl+Z / Ctrl+Shift+Z (Cmd on a Mac) on desktop,
+ * and a reset-line button once the line has been edited (LINE-5, NFR-5).
  *
  * @module ui/UndoControls
  */
 import { useEffect } from 'react'
-import { useScenarioStore } from '@state'
+import { isEdited, useScenarioStore } from '@state'
 
 /**
  * True when a key press is the undo or redo shortcut and not typing in a text field.
@@ -24,16 +25,20 @@ function shortcutOf(e: KeyboardEvent): 'undo' | 'redo' | null {
 }
 
 /**
- * The undo and redo buttons.
+ * The undo, redo and reset-line buttons.
  *
- * @returns Two round buttons, each disabled when there is nothing to step to.
+ * @param props - Options.
+ * @param props.showReset - True to offer the reset-line button (when the line handles are shown).
+ * @returns Round buttons; undo and redo are disabled when there is nothing to step to.
  */
-export function UndoControls() {
+export function UndoControls({ showReset = false }: { readonly showReset?: boolean }) {
   // Step 1: what can be stepped to, and the actions.
   const canUndo = useScenarioStore((s) => s.history.past.length > 0)
   const canRedo = useScenarioStore((s) => s.history.future.length > 0)
   const undo = useScenarioStore((s) => s.undo)
   const redo = useScenarioStore((s) => s.redo)
+  const lineEdited = useScenarioStore(isEdited)
+  const resetLine = useScenarioStore((s) => s.resetLine)
   // Step 2: keyboard shortcuts for desktop users.
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
@@ -48,6 +53,11 @@ export function UndoControls() {
   }, [undo, redo])
   return (
     <div className="undo-controls">
+      {showReset && lineEdited && (
+        <button type="button" className="map-round-button map-reset-button" aria-label="Reset line" onClick={resetLine}>
+          <span aria-hidden="true">⟲</span>
+        </button>
+      )}
       <button type="button" className="map-round-button" aria-label="Undo" disabled={!canUndo} onClick={undo}>
         <span aria-hidden="true">↶</span>
       </button>

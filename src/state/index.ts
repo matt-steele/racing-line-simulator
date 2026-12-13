@@ -5,6 +5,9 @@
  */
 export { INITIAL_STATE, MIN_ELEMENTS, useScenarioStore, type ScenarioActions, type ScenarioState, type UndoSnapshot, type UnitSystem } from './scenario-store'
 export { HISTORY_LIMIT } from './history'
+export { activeStorage, AUTOSAVE_DELAY_MS, startPersistence } from './persistence'
+export { nextIdFor, scenarioOf, type OpenSave } from './scenario-io'
 export { createElement } from './element-factory'
-export { useDefaultLine, useSolvedRun, useTrackGeometry } from './derived'
+export { useRacingLine, useSolvedRun, useTrackGeometry } from './derived'
 export { INITIAL_UI, useUiStore, type UiActions, type UiState } from './ui-store'
+export { isEdited, type LineFields } from './line-edits'

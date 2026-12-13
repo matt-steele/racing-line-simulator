@@ -19,12 +19,13 @@ The code is split by category (NFR-11). Each category has one entry point (`inde
 | `src/core/contract` | `@core/contract` | The one contract every physics component implements | `PhysicsComponent<Input, Output>` |
 | `src/core/geometry` | `@core/geometry` | Track spec (or raw samples) in; sampled centreline with slope, cross-slope profile, vertical curvature and grip per sample, edges and corners out (TRK, SIM-6) | `TrackGeometryBuilder` |
 | `src/core/vehicle` | `@core/vehicle` | Car types and baselines loaded from `presets/vehicles.json` (CAR) | `VehicleParams` |
-| `src/core/line` | `@core/line` | Racing line through the track (LINE) | `LineGenerator` |
+| `src/core/line` | `@core/line` | Racing line through the track: default placement points, and the path solver that finds the least-bend line through them (LINE) | `LineGenerator` |
 | `src/core/solver` | `@core/solver` | Speed, time, G, pedals and steering along a line: point mass, quasi-steady-state sweeps, samples every 0.1 m, named start and finish mode (SIM, SIM-8) | `SpeedSolver` |
 | `src/core/grip` | `@core/grip` | Swappable tyre grip models; v1 is the friction circle with downforce (SIM-7) | `GripModel` |
 | `src/core/scoring` | `@core/scoring` | Run summary for the outcomes strip (SCORE-1); run versus optimal from M4 | `RunSummary`, `Scorer` |
 | `src/render` | `@render` | SVG drawing layers for the track view, and the one projection every tap, drag and on-map button converts through (VIZ, VIZ-9) | `LayerProps<Data>`, `Projection` |
 | `src/ui` | `@ui` | Editor controls and panels | `ControlProps<Value>` |
+| `src/storage` | `@storage` | The one storage interface every save goes through, the versioned save format, and the on-device implementation (PREF-2, PREF-8, TRK-9) | `ScenarioStorage` |
 | `src/state` | `@state` | The single serializable scenario store (track, selection, units) and hooks that derive geometry and the line | `ScenarioState` |
 
 Rules of the road:
@@ -33,6 +34,7 @@ Rules of the road:
 - The line, solver, scoring and run drawing read only sampled track geometry; element references are optional labels (NFR-14). A lint rule keeps the element list inside geometry, state and the editor UI, and `src/core/solver/raw-samples.test.ts` runs them on raw samples.
 - Solver golden files live in `src/core/solver/__golden__/`. If a change moves them on purpose, update them with `npx vitest run -u src/core/solver/golden.test.ts` and say why in the pull request (NFR-6).
 - Taps, drags, hit tests and on-map buttons convert between screen and track positions only through a `Projection` (VIZ-9), never through the 2D view transform, so a 3D camera can replace the top-down view. Every projection passes `describeProjectionContract`.
+- Saves go only through a `ScenarioStorage` (PREF-8), never straight to local storage, so cloud saves can be added in v2. Every storage passes `describeStorageContract`. Saves carry a format version (TRK-9): when the saved shape changes, raise `SAVE_FORMAT_VERSION`, add an upgrade step in `src/storage/format.ts`, and add a frozen fixture for the new version beside `src/storage/__fixtures__/scenario-v1.json`.
 - Every physics component passes the shared contract suite (`describePhysicsContract`) plus its category's own suite.
 - Files stay under 250 lines and functions under 50 (NFR-11).
 - Every function, interface and type has a doc comment covering purpose, inputs, outputs and units, and every function body is commented step by step (NFR-13).

@@ -10,7 +10,7 @@ import { buildElementTable, type ElementTable } from './element-table'
 import { elementCornerFeatures } from './features'
 import { resampleTrack, type PlacedTable } from './sampler'
 import { blendWidthJoins } from './width-blend'
-import { TRACK_ORIGIN } from './prepend'
+import { rotatePose, TRACK_ORIGIN } from './prepend'
 import type { TrackSpec } from './spec'
 
 /** Spacing of the output samples, in metres. */
@@ -39,7 +39,8 @@ function computeGeometry(spec: TrackSpec): TrackGeometry {
   const placed: PlacedTable[] = []
   const elements: ElementGeometry[] = []
   const corners: CornerFeature[] = []
-  let start = spec.start ?? TRACK_ORIGIN
+  // The whole-track rotation turns the start pose; every element follows it rigidly (TRK-18).
+  let start = rotatePose(spec.start ?? TRACK_ORIGIN, spec.rotationRad ?? 0)
   let startS = 0
   spec.elements.forEach((element, index) => {
     const table = buildElementTable(element, start)

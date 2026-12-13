@@ -21,10 +21,12 @@ export interface RacingLineData {
   readonly run?: SolverResult
   /** Speeds drawn in the slowest and fastest colours, m/s. Defaults to the run's own range. */
   readonly speedRange?: { readonly min: number; readonly max: number }
+  /** False hides the handle dots, for when draggable handles are drawn over the map instead (LINE-3). Defaults to true. */
+  readonly showHandles?: boolean
 }
 
 /** On-screen handle radius in pixels for each handle kind. Apexes are biggest. */
-const HANDLE_RADIUS_PX: Readonly<Record<LineHandle['kind'], number>> = { entry: 6, apex: 8, exit: 6 }
+const HANDLE_RADIUS_PX: Readonly<Record<LineHandle['kind'], number>> = { entry: 6, apex: 8, exit: 6, point: 5 }
 
 /**
  * One handle marker. Handles beyond the track's ends are not drawn.
@@ -79,10 +81,10 @@ export function RacingLineLayer({ data, pxPerMeter }: LayerProps<RacingLineData>
   // The glow is a wide, soft copy under the crisp line.
   const d = polylinePath(data.line.points)
   return (
-    <g data-testid="racing-line">
+    <g data-testid="racing-line" data-handles={data.line.handles.map((h) => h.id).join(' ')}>
       <path d={d} className={data.run ? 'line-glow line-glow-neutral' : 'line-glow'} strokeWidth={10 / pxPerMeter} />
       <MainLine data={data} pxPerMeter={pxPerMeter} />
-      {data.line.handles.map((h) => (
+      {data.showHandles !== false && data.line.handles.map((h) => (
         <HandleMarker key={h.id} handle={h} geometry={data.geometry} pxPerMeter={pxPerMeter} />
       ))}
     </g>

@@ -1,0 +1,39 @@
+/**
+ * Public entry point for saving and loading (PREF-8): the storage interface, the
+ * versioned save format (TRK-9) and the on-device implementation. Import from
+ * `@storage` only (NFR-12).
+ *
+ * @module storage
+ */
+import { createKeyValueStorage, memoryBackend } from './key-value-storage'
+import type { ScenarioStorage } from './contract'
+
+export { StorageError, type SavedAddedPoint, type SavedHandleEdit, type SavedScenario, type SaveSummary, type ScenarioData, type ScenarioStorage, type WorkingCopy } from './contract'
+export { decodeScenario, encodeScenario, SAVE_FORMAT, SAVE_FORMAT_VERSION, type SaveFile } from './format'
+export { cleanName, createKeyValueStorage, DEFAULT_NAME, MAX_NAME_LENGTH, memoryBackend, type KeyValueBackend } from './key-value-storage'
+
+/**
+ * Checks whether the browser lets this page use local storage. Private modes and strict settings can block it.
+ *
+ * @returns True if a test write succeeds.
+ */
+function localStorageWorks(): boolean {
+  // Writing and removing a probe key is the only reliable check.
+  try {
+    localStorage.setItem('rls-probe', '1')
+    localStorage.removeItem('rls-probe')
+    return true
+  } catch {
+    return false
+  }
+}
+
+/**
+ * The v1 storage: saves stay on this device in local storage (PREF-2). Falls back to memory, lost on reload, when the browser blocks storage.
+ *
+ * @returns The device storage.
+ */
+export function createDeviceStorage(): ScenarioStorage {
+  // Prefer local storage; memory keeps the app working when it is blocked.
+  return localStorageWorks() ? createKeyValueStorage(localStorage, { id: 'storage/local' }) : createKeyValueStorage(memoryBackend(), { id: 'storage/memory' })
+}

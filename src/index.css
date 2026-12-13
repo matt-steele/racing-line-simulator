@@ -338,6 +338,80 @@ button {
   stroke: #1f1300;
 }
 
+/* Draggable line handles (LINE-3): a 44 px touch target around a small dot. */
+.line-handle {
+  position: absolute;
+  z-index: 2;
+  width: var(--tap);
+  height: var(--tap);
+  padding: 0;
+  border: none;
+  background: transparent;
+  transform: translate(-50%, -50%);
+  touch-action: none;
+  cursor: grab;
+}
+
+.line-handle:active {
+  cursor: grabbing;
+}
+
+.line-handle span {
+  position: absolute;
+  inset: 50%;
+  width: 14px;
+  height: 14px;
+  margin: -7px;
+  border: 2.5px solid var(--accent);
+  border-radius: 50%;
+  background: var(--panel);
+  box-shadow: 0 0 0 4px rgb(15 23 42 / 0.35);
+  transition: transform 0.1s;
+}
+
+.line-handle-apex span {
+  width: 18px;
+  height: 18px;
+  margin: -9px;
+  border-color: #1f1300;
+  background: var(--apex);
+}
+
+.line-handle-edited span {
+  box-shadow: 0 0 0 4px rgb(34 211 238 / 0.35);
+}
+
+.line-handle:active span,
+.line-handle:focus-visible span {
+  transform: scale(1.35);
+}
+
+/* Added points (LINE-3) are smaller cyan dots, so they read apart from entry, apex and exit. */
+.line-handle-point span {
+  width: 12px;
+  height: 12px;
+  margin: -6px;
+  border-color: var(--panel);
+  background: #22d3ee;
+}
+
+/* Remove button beside a tapped added point: a full 44 px target. */
+.line-point-remove {
+  position: absolute;
+  z-index: 3;
+  width: var(--tap);
+  height: var(--tap);
+  border: none;
+  border-radius: 50%;
+  background: #dc2626;
+  color: #fff;
+  font-size: 1.5rem;
+  line-height: 1;
+  transform: translate(-50%, -50%);
+  box-shadow: 0 2px 8px rgb(0 0 0 / 0.4);
+  cursor: pointer;
+}
+
 .fit-button {
   position: absolute;
   z-index: 3;
@@ -525,6 +599,47 @@ button {
   margin-bottom: 3px;
   border: 2px solid var(--muted);
   border-top: none;
+}
+
+/* The box around the whole track and its rotate handle, in track editor mode (TRK-18). */
+.track-frame {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  z-index: 1;
+  overflow: visible;
+  pointer-events: none;
+}
+
+.track-frame polygon {
+  fill: none;
+  stroke: var(--accent);
+  stroke-opacity: 0.45;
+  stroke-width: 1.5;
+  stroke-dasharray: 6 5;
+}
+
+.track-rotate {
+  position: absolute;
+  z-index: 4;
+  display: grid;
+  place-items: center;
+  color: var(--accent);
+  transform: translate(-50%, -50%);
+  touch-action: none;
+}
+
+.track-rotate-readout {
+  position: absolute;
+  bottom: calc(100% + 6px);
+  right: 0;
+  padding: 0.15rem 0.45rem;
+  border-radius: 999px;
+  background: var(--panel-raised);
+  color: var(--text, inherit);
+  font-size: 0.8rem;
+  white-space: nowrap;
 }
 
 /* Undo and redo, bottom-right of the map (LINE-5, NFR-5). */
@@ -864,4 +979,147 @@ button:disabled {
   fill: none;
   stroke-linecap: round;
   stroke-linejoin: round;
+}
+
+/* Saves panel (PREF-2): a bottom sheet on a phone, a card at the top right on wider screens. */
+.saves-panel {
+  position: fixed;
+  z-index: 30;
+  right: 0;
+  bottom: 0;
+  left: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 0.5rem;
+  max-height: 70vh;
+  padding: 0.75rem 0.9rem calc(0.75rem + env(safe-area-inset-bottom));
+  border: 1px solid var(--line-soft);
+  border-radius: var(--radius) var(--radius) 0 0;
+  background: var(--panel-raised);
+  box-shadow: 0 -12px 30px rgb(0 0 0 / 0.45);
+}
+
+@media (min-width: 700px) {
+  .saves-panel {
+    top: 4.25rem;
+    right: 0.75rem;
+    bottom: auto;
+    left: auto;
+    width: 360px;
+    border-radius: var(--radius);
+  }
+}
+
+.saves-head {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+}
+
+.saves-head h2 {
+  margin: 0;
+  font-size: 1.05rem;
+}
+
+.saves-form {
+  display: flex;
+  gap: 0.5rem;
+}
+
+.saves-form input,
+.save-rename {
+  flex: 1;
+  min-width: 0;
+  min-height: var(--tap);
+  padding: 0 0.7rem;
+  border: 1px solid var(--line-soft);
+  border-radius: 10px;
+  background: var(--bg);
+  color: inherit;
+  font: inherit;
+}
+
+.saves-save {
+  min-width: 5.5rem;
+  min-height: var(--tap);
+  border: none;
+  border-radius: 10px;
+  background: var(--accent);
+  color: #111;
+  font-weight: 700;
+  cursor: pointer;
+}
+
+.saves-status,
+.saves-empty {
+  margin: 0;
+  color: var(--muted);
+  font-size: 0.8rem;
+}
+
+.saves-list {
+  min-height: 0;
+  margin: 0;
+  padding: 0;
+  overflow-y: auto;
+  list-style: none;
+}
+
+.save-row {
+  display: flex;
+  align-items: center;
+  gap: 0.25rem;
+  border-top: 1px solid var(--line-soft);
+}
+
+.save-load {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  align-items: flex-start;
+  min-width: 0;
+  min-height: var(--tap);
+  padding: 0.35rem 0.25rem;
+  border: none;
+  background: transparent;
+  color: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+
+.save-name {
+  max-width: 100%;
+  overflow: hidden;
+  font-weight: 600;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.save-load small {
+  color: var(--muted);
+  font-size: 0.72rem;
+}
+
+.save-row-open .save-name::before {
+  content: '● ';
+  color: var(--accent);
+}
+
+.save-icon {
+  min-width: var(--tap);
+  min-height: var(--tap);
+  border: none;
+  border-radius: 10px;
+  background: transparent;
+  color: inherit;
+  font-size: 1rem;
+  cursor: pointer;
+}
+
+.save-delete-confirm {
+  padding: 0 0.6rem;
+  background: var(--danger);
+  color: #111;
+  font-size: 0.8rem;
+  font-weight: 700;
 }

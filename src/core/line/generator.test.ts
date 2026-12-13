@@ -55,9 +55,22 @@ describe('widest-arc line (LINE-1)', () => {
     expect(line.handles[2]!.offsetM).toBeLessThan(0)
   })
 
-  it('merges the exit and entry of two close same-direction corners', () => {
+  it('treats corners joined by a short straight as one complex: one entry, an apex each, one exit (LINE-3)', () => {
     const { line } = run({ elements: [corner('a', { turnDeg: 45 }), straight('s', { lengthM: 2 }), corner('b', { turnDeg: 45 })] })
-    expect(line.handles.map((h) => h.kind)).toEqual(['entry', 'apex', 'exit', 'apex', 'exit'])
+    expect(line.handles.map((h) => h.kind)).toEqual(['entry', 'apex', 'apex', 'exit'])
+    expect(new Set(line.handles.map((h) => h.complexIndex))).toEqual(new Set([0]))
+  })
+
+  it('gives corners an entry and exit each when the straight between them is two track widths or more', () => {
+    // 8 m wide track: 15 m is under two widths; 40 m leaves room to get back to the outside.
+    const kinds = (gap: number) => run({ elements: [straight('a'), corner('b'), straight('s', { lengthM: gap }), corner('c', { direction: 'right' }), straight('d')] }).line.handles.map((h) => h.kind)
+    expect(kinds(15)).toEqual(['entry', 'apex', 'apex', 'exit'])
+    expect(kinds(40)).toEqual(['entry', 'apex', 'exit', 'entry', 'apex', 'exit'])
+  })
+
+  it('makes a chicane and the corner right after it one complex', () => {
+    const { line } = run({ elements: [straight('a'), chicane('b'), corner('c'), straight('d')] })
+    expect(line.handles.map((h) => h.kind)).toEqual(['entry', 'apex', 'apex', 'apex', 'exit'])
   })
 
   it('drives the centreline when there are no corners', () => {

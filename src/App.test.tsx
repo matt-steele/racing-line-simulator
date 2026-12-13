@@ -1,5 +1,5 @@
 // App shell component tests: builder panel drives the store and the units toggle changes displayed values (TRK-1, PREF-1).
-import { act, fireEvent, render, screen } from '@testing-library/react'
+import { act, fireEvent, render, screen, within } from '@testing-library/react'
 import { beforeAll, beforeEach, describe, expect, it } from 'vitest'
 import { INITIAL_STATE, INITIAL_UI, useScenarioStore, useUiStore } from '@state'
 import App from './App'
@@ -95,13 +95,24 @@ describe('App', () => {
     expect(screen.getByRole('complementary', { name: 'Track editor' })).toBeInTheDocument()
     fireEvent.click(screen.getByRole('button', { name: 'Menu' }))
     fireEvent.click(screen.getByRole('menuitemcheckbox', { name: 'Track editor' }))
-    // Off: no pane, no gear and no selection on the map.
+    // Off: no pane, no track settings and no selection on the map.
     expect(useUiStore.getState().editorOn).toBe(false)
     expect(screen.queryByRole('complementary', { name: 'Track editor' })).not.toBeInTheDocument()
     expect(screen.queryByRole('button', { name: 'Track settings' })).not.toBeInTheDocument()
     expect(screen.queryByTestId('selected-element')).not.toBeInTheDocument()
     fireEvent.click(screen.getByRole('menuitemcheckbox', { name: 'Track editor' }))
     expect(screen.getByRole('button', { name: 'Track settings' })).toBeInTheDocument()
+  })
+
+  it('keeps a units-only gear with track editor mode off (PREF-1, PREF-5)', () => {
+    act(() => useUiStore.getState().setEditorOn(false))
+    render(<App />)
+    fireEvent.click(screen.getByRole('button', { name: 'Units' }))
+    const card = screen.getByRole('region', { name: 'Units' })
+    // Units only: no width slider or presets.
+    expect(card.querySelector('input[type="range"]')).toBeNull()
+    fireEvent.click(within(card).getByRole('radio', { name: /ft · mph/ }))
+    expect(useScenarioStore.getState().units).toBe('imperial')
   })
 
   it('changes the selected element\'s type from the attributes pane, with no move buttons (TRK-1)', () => {
@@ -133,6 +144,15 @@ describe('App', () => {
     useScenarioStore.setState({ selectedId: null })
     render(<App />)
     expect(screen.getByText(/Tap a piece of track/)).toBeInTheDocument()
+  })
+})
+
+describe('track rotation (TRK-18)', () => {
+  it('shows the rotate handle only in track editor mode', () => {
+    render(<App />)
+    expect(screen.getByRole('button', { name: /Rotate track, now 0°/ })).toBeInTheDocument()
+    act(() => useUiStore.getState().setEditorOn(false))
+    expect(screen.queryByRole('button', { name: /Rotate track/ })).not.toBeInTheDocument()
   })
 })
 
