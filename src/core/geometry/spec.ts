@@ -7,6 +7,7 @@
  * @module core/geometry/spec
  */
 import type { Meters } from '@core/units'
+import type { Pose } from './contract'
 
 /** Which way a corner turns. */
 export type TurnDirection = 'left' | 'right'
@@ -93,4 +94,9 @@ export type TrackElementKind = TrackElementSpec['kind']
 export interface TrackSpec {
   /** Elements in driving order. */
   readonly elements: readonly TrackElementSpec[]
+  /**
+   * Where the first element starts. Leave out for the origin, heading east. Building
+   * backwards moves it so the existing elements stay where they are (PREF-6).
+   */
+  readonly start?: Pose
 }

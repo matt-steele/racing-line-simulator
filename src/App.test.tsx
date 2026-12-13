@@ -112,6 +112,14 @@ describe('App', () => {
     expect(screen.getByText('Restriction')).toBeInTheDocument()
   })
 
+  it('builds backwards from the + at the start of the track (PREF-6)', () => {
+    render(<App />)
+    fireEvent.click(screen.getByRole('button', { name: 'Add before start' }))
+    fireEvent.click(screen.getByRole('menuitem', { name: 'Chicane' }))
+    expect(useScenarioStore.getState().track.elements.map((e) => e.kind)).toEqual(['chicane', 'straight', 'corner', 'straight'])
+    expect(screen.getByRole('region', { name: 'Edit element 1' })).toHaveTextContent('Chicane')
+  })
+
   it('sets chicane restriction with a slider from open to tight, starting at medium (TRK-5)', () => {
     act(() => useScenarioStore.getState().addElement('chicane'))
     render(<App />)

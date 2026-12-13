@@ -4,6 +4,7 @@ import { chicane, corner, straight } from '@test/track-arbitraries'
 import { arcIntegratorGeometry } from './builder'
 import { CHICANE_RESTRICTION, defaultCornerRadius, defaultLengthM, HAIRPIN_INSIDE_RADIUS_M, MIN_STRAIGHT_LENGTH_M } from './defaults'
 import { lengthRangeM, minimumLengthM } from './limits'
+import { startBefore, TRACK_ORIGIN } from './prepend'
 import { describeGeometryContract } from './geometry-contract.suite'
 import type { CornerSpec, TrackGeometry, TrackSpec } from '.'
 
@@ -166,6 +167,24 @@ describe('straight length (TRK-3)', () => {
     expect(MIN_STRAIGHT_LENGTH_M).toBe(1)
     const g = build({ elements: [corner('a'), straight('s', { lengthM: 1 }), corner('b')] })
     expect(g.elements[1]!.lengthM).toBeCloseTo(1, 9)
+  })
+})
+
+describe('building backwards (PREF-6)', () => {
+  it('an element placed in front with startBefore leaves the existing track exactly where it was', () => {
+    const old = [straight('a'), corner('b', { turnDeg: 75 }), chicane('c')]
+    const before = build({ elements: old })
+    for (const front of [straight('n'), corner('n', { direction: 'left', turnDeg: 140 }), chicane('n')]) {
+      const after = build({ elements: [front, ...old], start: startBefore(front, TRACK_ORIGIN) })
+      // Every old element starts and ends at the same pose as before.
+      old.forEach((_, i) => {
+        const was = before.elements[i]!
+        const now = after.elements[i + 1]!
+        expect(now.start.x).toBeCloseTo(was.start.x, 6)
+        expect(now.start.y).toBeCloseTo(was.start.y, 6)
+        expect(now.end.heading).toBeCloseTo(was.end.heading, 9)
+      })
+    }
   })
 })
 

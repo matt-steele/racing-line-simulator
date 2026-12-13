@@ -29,6 +29,21 @@ export function addAnchor(geometry: TrackGeometry, view: ViewTransform): Vec2 {
 }
 
 /**
+ * Screen position of the start + button, just before the start of the first element (PREF-6).
+ *
+ * @param geometry - The track.
+ * @param view - Current view.
+ * @returns Pixel position of the button's centre.
+ */
+export function startAddAnchor(geometry: TrackGeometry, view: ViewTransform): Vec2 {
+  // Step 1: the start of the centreline and the direction the track sets off in.
+  const start = trackAt(geometry, 0)
+  const screen = worldToScreen(view, start)
+  // Step 2: step backward against the heading; screen y points down, so its sine flips.
+  return { x: screen.x - Math.cos(start.heading) * ADD_GAP_PX, y: screen.y + Math.sin(start.heading) * ADD_GAP_PX }
+}
+
+/**
  * Screen position of the red X for an element: beside its middle, on the
  * outside of a corner so it stays clear of the apex and the racing line.
  *

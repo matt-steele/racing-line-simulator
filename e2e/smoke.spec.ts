@@ -35,7 +35,7 @@ async function tapTrackStart(page: Page) {
   await page.waitForTimeout(300)
   const track = (await page.getByTestId('track-surface').boundingBox())!
   const svg = (await page.getByTestId('track-svg').boundingBox())!
-  await page.getByTestId('track-svg').click({ position: { x: track.x - svg.x + track.width * 0.1, y: track.y - svg.y + 8 } })
+  await page.getByTestId('track-svg').click({ position: { x: track.x - svg.x + track.width * 0.25, y: track.y - svg.y + 8 } })
 }
 
 test.beforeEach(async ({ page }) => {
