@@ -9,6 +9,7 @@ import type { TrackGeometry } from '@core/geometry'
 import type { RacingLine } from '@core/line'
 import type { SolverResult } from '@core/solver'
 import type { Projection } from './contract'
+import { DirectionLayer } from './DirectionLayer'
 import { elementAtPoint } from './hit-test'
 import { KerbLayer } from './KerbLayer'
 import { RacingLineLayer } from './RacingLineLayer'
@@ -112,6 +113,7 @@ export function TrackView({ geometry, line, kerbLine, run, selectedIndex, units,
       <svg ref={svgRef} className="track-svg" role="img" aria-label="Track map" data-testid="track-svg" {...tap} onPointerCancel={handlers.onPointerUp}>
         <g data-testid="world" transform={svgTransform(view)}>
           <TrackSurfaceLayer data={geometry} pxPerMeter={px} />
+          <DirectionLayer data={geometry} pxPerMeter={px} />
           <KerbLayer data={{ geometry, line: kerbLine ?? line }} pxPerMeter={px} />
           <SelectionLayer data={{ geometry, selectedIndex }} pxPerMeter={px} />
           <RacingLineLayer data={{ geometry, line, run, showHandles }} pxPerMeter={px} />

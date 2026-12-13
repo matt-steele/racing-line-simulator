@@ -160,3 +160,9 @@ test('outcomes strip shows the time and collapses on tap', async ({ page }) => {
   await expect(page.getByTestId('outcome-avg')).toHaveCount(0)
   await expect(strip).toHaveAttribute('aria-expanded', 'false')
 })
+
+test('arrows on the track show the direction of travel (VIZ-1)', async ({ page }) => {
+  await page.goto('/')
+  await expect(page.getByTestId('direction-arrows').locator('path').first()).toBeAttached()
+  expect(await page.getByTestId('direction-arrows').locator('path').count()).toBeGreaterThanOrEqual(3)
+})
