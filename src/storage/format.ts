@@ -41,23 +41,13 @@ const KINDS = new Set(['straight', 'corner', 'chicane'])
  * @returns The save file.
  */
 export function encodeScenario(data: ScenarioData): SaveFile {
-  // Only known fields are written, so nothing stray from the app state leaks in; empty ones are left out.
+  // Only known fields are written, so nothing stray from the app state leaks in.
   const file: SaveFile = { format: SAVE_FORMAT, version: SAVE_FORMAT_VERSION, track: data.track }
-  const lists = { ...unlessEmpty('lineEdits', data.lineEdits), ...unlessEmpty('addedPoints', data.addedPoints), ...unlessEmpty('inputEdits', data.inputEdits), ...unlessEmpty('infoMarkers', data.infoMarkers) }
+  const edits = data.lineEdits && Object.keys(data.lineEdits).length > 0 ? { lineEdits: data.lineEdits } : {}
+  const added = data.addedPoints && data.addedPoints.length > 0 ? { addedPoints: data.addedPoints } : {}
+  const plan = data.inputEdits && Object.keys(data.inputEdits).length > 0 ? { inputEdits: data.inputEdits } : {}
   const car = data.car && (data.car.type !== 'kart' || Object.keys(data.car.tune).length > 0 || data.car.driveline) ? { car: data.car } : {}
-  return { ...file, ...lists, ...car }
-}
-
-/**
- * One optional field of a save, left out when it is missing or empty.
- *
- * @param key - The field's name.
- * @param value - Its list or record.
- * @returns The field alone, or nothing.
- */
-function unlessEmpty<K extends keyof ScenarioData>(key: K, value: ScenarioData[K] | undefined): Partial<ScenarioData> {
-  // Arrays and records both count their keys.
-  return value && Object.keys(value).length > 0 ? { [key]: value } : {}
+  return { ...file, ...edits, ...added, ...plan, ...car }
 }
 
 /**
@@ -85,18 +75,6 @@ function isAddedPoint(p: unknown): p is NonNullable<ScenarioData['addedPoints']>
   const e = p as { id?: unknown; trackS?: unknown; offsetM?: unknown; kind?: unknown } | null
   const kindOk = e?.kind === undefined || e.kind === 'entry' || e.kind === 'apex' || e.kind === 'exit'
   return typeof e?.id === 'string' && Number.isFinite(e.trackS) && Number.isFinite(e.offsetM) && kindOk
-}
-
-/**
- * Checks one saved info marker: a string id and a finite distance.
- *
- * @param m - One entry of the saved list.
- * @returns True if it can be shown.
- */
-function isInfoMarker(m: unknown): m is NonNullable<ScenarioData['infoMarkers']>[number] {
-  // A damaged entry is dropped rather than failing the whole save.
-  const e = m as { id?: unknown; s?: unknown } | null
-  return typeof e?.id === 'string' && Number.isFinite(e.s)
 }
 
 /**
@@ -163,19 +141,7 @@ export function decodeScenario(raw: unknown): ScenarioData | null {
   // Step 3: hand back only the scenario fields; optional ones only when present and well formed.
   const edits = current.lineEdits
   const lineEdits = edits && typeof edits === 'object' ? { lineEdits: edits as ScenarioData['lineEdits'] } : {}
-  const car = parseCarChoice(current.car)
-  return { track: current.track, ...lineEdits, ...savedLists(current), ...inputEditsOf(current.inputEdits), ...(car ? { car } : {}) }
-}
-
-/**
- * The saved lists of added points and info markers, each entry checked.
- *
- * @param current - The upgraded save.
- * @returns The lists that are present, without damaged entries.
- */
-function savedLists(current: Record<string, unknown>): Pick<ScenarioData, 'addedPoints' | 'infoMarkers'> {
-  // A list that is missing or not a list is left out.
   const addedPoints = Array.isArray(current.addedPoints) ? { addedPoints: current.addedPoints.filter(isAddedPoint) } : {}
-  const infoMarkers = Array.isArray(current.infoMarkers) ? { infoMarkers: current.infoMarkers.filter(isInfoMarker) } : {}
-  return { ...addedPoints, ...infoMarkers }
+  const car = parseCarChoice(current.car)
+  return { track: current.track, ...lineEdits, ...addedPoints, ...inputEditsOf(current.inputEdits), ...(car ? { car } : {}) }
 }

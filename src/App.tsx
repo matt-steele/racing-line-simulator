@@ -11,7 +11,7 @@ import { summarizeRun, type RunSummary } from '@core/scoring'
 import type { SolverResult, SolverSample } from '@core/solver'
 import { TrackView, type Projection } from '@render'
 import { useDefaultLine, useDriverRun, useRacingLine, useScenarioStore, useTrackGeometry, useUiStore, type DriverRun } from '@state'
-import { AddInputMenu, AddLineMenu, AppMenu, CarPanel, CarSummary, EditorPanel, InfoMarkers, InputMarkers, LineHandles, MapEditControls, OutcomesStrip, TimeDelta, ToolPill, TrackRotateControl, TrackSettings, UndoControls, useAdjustmentDelta, useInputTap, useLineTap } from '@ui'
+import { AddInputMenu, AddLineMenu, AppMenu, CarPanel, CarSummary, EditorPanel, InputMarkers, LineHandles, MapEditControls, OutcomesStrip, ReplayBar, TimeDelta, ToolPill, TrackRotateControl, TrackSettings, UndoControls, useAdjustmentDelta, useInputTap, useLineTap, VehicleIcon } from '@ui'
 
 /** How far the ghost must stray from the planned line before it is drawn, metres (INP-4). */
 const GHOST_SHOWN_M = 0.3
@@ -24,10 +24,10 @@ interface MapOverlayProps {
   readonly line: RacingLine
   /** The run's numbers for the outcomes strip. */
   readonly summary: RunSummary
-  /** The run shown on the map, which info markers read (SCORE-1). */
-  readonly run: SolverResult
   /** The fastest run, the ghost and the input ribbons. */
   readonly driver: DriverRun
+  /** The run shown on the map, for the replay. */
+  readonly run: SolverResult
   /** The view's projection (VIZ-9). */
   readonly projection: Projection
   /** Holds the view still while a gesture changes the track's bounds. */
@@ -36,21 +36,22 @@ interface MapOverlayProps {
 
 /**
  * The driving tools with editor mode off: the Line / Inputs pill, then either the line's
- * points (LINE-3) or the brake and throttle ribbons (INP-1, INP-2) and info markers (SCORE-1).
+ * points (LINE-3) or the brake and throttle ribbons (INP-1, INP-2).
  *
  * @param props - See {@link MapOverlayProps}.
  * @param props.geometry - The track.
  * @param props.line - The racing line.
- * @param props.run - The run shown, for info markers.
  * @param props.driver - The fastest run, the ghost and the input ribbons.
+ * @param props.run - The run shown, for the vehicle icon.
  * @param props.projection - The view's projection.
  * @returns The driving controls.
  */
-function DrivingTools({ geometry, line, run, driver, projection }: Omit<MapOverlayProps, 'summary' | 'pinView'>) {
+function DrivingTools({ geometry, line, driver, run, projection }: Omit<MapOverlayProps, 'summary' | 'pinView'>) {
   // One tool at a time, so a finger on the line never grabs the wrong thing.
   const tool = useUiStore((s) => s.tool)
   return (
     <>
+      <VehicleIcon run={run} projection={projection} />
       <ToolPill />
       {tool === 'line' && (
         <>
@@ -61,7 +62,6 @@ function DrivingTools({ geometry, line, run, driver, projection }: Omit<MapOverl
       {tool === 'inputs' && driver.inputs && (
         <>
           <InputMarkers line={line} plan={driver.inputs.plan} basePlan={driver.inputs.basePlan} projection={projection} />
-          <InfoMarkers run={run} projection={projection} />
           <AddInputMenu line={line} plan={driver.inputs.plan} />
         </>
       )}
@@ -77,13 +77,13 @@ function DrivingTools({ geometry, line, run, driver, projection }: Omit<MapOverl
  * @param props.geometry - The track.
  * @param props.line - The racing line.
  * @param props.summary - The run's numbers.
- * @param props.run - The run shown.
  * @param props.driver - The fastest run, the ghost and the input ribbons.
+ * @param props.run - The run shown on the map.
  * @param props.projection - The view's projection.
  * @param props.pinView - Holds the view still during a bounds-changing gesture.
  * @returns The overlay controls.
  */
-function MapOverlay({ geometry, line, summary, run, driver, projection, pinView }: MapOverlayProps) {
+function MapOverlay({ geometry, line, summary, driver, run, projection, pinView }: MapOverlayProps) {
   // Step 1: the modes and preferences the overlay follows.
   const editorOn = useUiStore((s) => s.editorOn)
   const tool = useUiStore((s) => s.tool)
@@ -103,13 +103,34 @@ function MapOverlay({ geometry, line, summary, run, driver, projection, pinView 
       <UndoControls reset={editorOn ? undefined : tool} />
       {/* The gear stays in both modes; with editor mode off it holds only the units switch (PREF-1, PREF-5). */}
       <TrackSettings key={editorOn ? 'edit' : 'units'} unitsOnly={!editorOn} />
-      {!editorOn && <DrivingTools {...{ geometry, line, run, driver, projection }} />}
+      {!editorOn && <DrivingTools {...{ geometry, line, driver, run, projection }} />}
       {editorOn && (
         <>
           <TrackRotateControl geometry={geometry} projection={projection} pinView={pinView} />
           <MapEditControls geometry={geometry} projection={projection} />
         </>
       )}
+    </>
+  )
+}
+
+/**
+ * What sits beside or below the map: the replay with editor mode off (SCORE-1), the editor pane with it on,
+ * and the vehicle editor sheet when open.
+ *
+ * @param props - The mode and the run.
+ * @param props.editorOn - Whether track editor mode is on.
+ * @param props.run - The run shown, for the replay.
+ * @returns The panels.
+ */
+function BelowMap({ editorOn, run }: { editorOn: boolean; run: SolverResult }) {
+  // The replay sits below the map, so the fitted track and the map's controls stay clear of it.
+  const carOpen = useUiStore((s) => s.carOpen)
+  return (
+    <>
+      {!editorOn && <ReplayBar run={run} />}
+      {editorOn && <EditorPanel />}
+      {carOpen && <CarPanel />}
     </>
   )
 }
@@ -144,7 +165,6 @@ function App() {
   const line = useRacingLine(geometry)
   const kerbLine = useDefaultLine(geometry)
   const editorOn = useUiStore((s) => s.editorOn)
-  const carOpen = useUiStore((s) => s.carOpen)
   const tool = useUiStore((s) => s.tool)
   const driver = useDriverRun(geometry, line, !editorOn && tool === 'inputs')
   const { run, ghost } = useMemo(() => shownRuns(driver), [driver])
@@ -180,10 +200,9 @@ function App() {
           onSelect={onSelect}
           onTap={onTap}
           showHandles={false}
-          overlay={(projection, pinView) => <MapOverlay {...{ geometry, line, summary, run, driver, projection, pinView }} />}
+          overlay={(projection, pinView) => <MapOverlay {...{ geometry, line, summary, driver, run, projection, pinView }} />}
         />
-        {editorOn && <EditorPanel />}
-        {carOpen && <CarPanel />}
+        <BelowMap editorOn={editorOn} run={run} />
       </main>
     </div>
   )

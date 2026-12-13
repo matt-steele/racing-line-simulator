@@ -47,7 +47,7 @@ async function restoreWorking(storage: ScenarioStorage): Promise<void> {
  * @returns Whether to schedule a save.
  */
 const changed = (next: ScenarioState, prev: ScenarioState): boolean =>
-  next.track !== prev.track || next.lineEdits !== prev.lineEdits || next.addedPoints !== prev.addedPoints || next.inputEdits !== prev.inputEdits || next.infoMarkers !== prev.infoMarkers || next.car !== prev.car || next.openSave !== prev.openSave
+  next.track !== prev.track || next.lineEdits !== prev.lineEdits || next.addedPoints !== prev.addedPoints || next.inputEdits !== prev.inputEdits || next.car !== prev.car || next.openSave !== prev.openSave
 
 /**
  * Starts keeping the scenario on the device: restores the last working copy, then autosaves after each edit.

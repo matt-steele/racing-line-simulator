@@ -1,7 +1,7 @@
 /**
  * The small chooser a tap on the line opens with the Inputs tool (INP-1, INP-2; Matt, Dec 13):
- * Brake or Throttle adds a ribbon of that kind where the tap landed and opens its card, and Info adds a
- * read-only info marker (SCORE-1). A pedal with no room there is shown but cannot be picked.
+ * Brake or Throttle adds a ribbon of that kind where the tap landed and opens its card.
+ * A kind with no room there is shown but cannot be picked.
  *
  * @module ui/AddInputMenu
  */
@@ -22,9 +22,6 @@ export interface AddInputMenuProps {
 /** The two kinds, with their button labels. */
 const KINDS: Readonly<Record<RibbonKind, string>> = { brake: 'Brake', throttle: 'Throttle' }
 
-/** What the chooser adds: a ribbon of either kind, or a read-only info marker (SCORE-1). */
-type Choice = RibbonKind | 'info'
-
 /**
  * The Brake / Throttle chooser, beside the tap, or nothing while it is closed.
  *
@@ -38,17 +35,14 @@ export function AddInputMenu({ line, plan }: AddInputMenuProps) {
   const spot = useUiStore((s) => s.inputSpot)
   const setInputSpot = useUiStore((s) => s.setInputSpot)
   const setSelectedRibbon = useUiStore((s) => s.setSelectedRibbon)
-  const setSelectedInfo = useUiStore((s) => s.setSelectedInfo)
   const addRibbon = useScenarioStore((s) => s.addRibbon)
-  const addInfo = useScenarioStore((s) => s.addInfo)
   if (!spot) return null
-  const add = (choice: Choice) => {
+  const add = (kind: RibbonKind) => {
+    const ribbon = newRibbonAt(plan, { kind, s: spot.s }, line.lengthM)
     setInputSpot(null)
-    if (choice === 'info') return setSelectedInfo(addInfo(spot.s))
-    const ribbon = newRibbonAt(plan, { kind: choice, s: spot.s }, line.lengthM)
     if (ribbon) setSelectedRibbon({ id: addRibbon(ribbon), end: 'start' })
   }
-  // Step 2: the buttons and a close, just above the tap; a pedal with no room there cannot be picked, Info always can.
-  const pedals = (['brake', 'throttle'] as const).map((kind) => ({ key: kind, label: KINDS[kind], disabled: !newRibbonAt(plan, { kind, s: spot.s }, line.lengthM) }))
-  return <TapChooser<Choice> at={spot} options={[...pedals, { key: 'info', label: 'Info' }]} onPick={add} onCancel={() => setInputSpot(null)} />
+  // Step 2: two buttons and a close, just above the tap; a kind with no room there cannot be picked.
+  const options = (['brake', 'throttle'] as const).map((kind) => ({ key: kind, label: KINDS[kind], disabled: !newRibbonAt(plan, { kind, s: spot.s }, line.lengthM) }))
+  return <TapChooser at={spot} options={options} onPick={add} onCancel={() => setInputSpot(null)} />
 }
