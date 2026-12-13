@@ -1,8 +1,9 @@
 // The Line / Inputs pill, the brake and throttle ribbons on the map and the ghost line, with
 // editor mode off (PREF-5, INP-1 to INP-5, T-112).
 import { act, fireEvent, render, screen } from '@testing-library/react'
-import { beforeAll, beforeEach, describe, expect, it } from 'vitest'
+import { beforeAll, beforeEach, describe, expect, it, vi } from 'vitest'
 import { INITIAL_STATE, INITIAL_UI, useScenarioStore, useUiStore } from '@state'
+import { DELTA_FADE_MS, DELTA_HOLD_MS } from '@ui'
 import App from './App'
 
 beforeAll(() => {
@@ -62,7 +63,35 @@ describe('input ribbons on the map', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Reset inputs' }))
     expect(lapTime()).toBe(optimal)
     expect(screen.queryByTestId('ghost-line')).not.toBeInTheDocument()
-    expect(screen.queryByTestId('time-delta')).not.toBeInTheDocument()
+  })
+
+  it('the delta shows only the adjustment in progress, then fades (SCORE-1; Matt, Dec 13)', () => {
+    vi.useFakeTimers()
+    try {
+      useUiStore.setState({ tool: 'inputs' })
+      render(<App />)
+      // Step 1: a late brake fades the delta in, red; undoing it straight away is the same adjustment, back to 0.00.
+      act(() => useScenarioStore.getState().editRibbon('b0', { startShiftM: 12, endShiftM: 12 }))
+      expect(screen.getByTestId('time-delta')).toHaveClass('time-delta-added')
+      fireEvent.click(screen.getByRole('button', { name: 'Reset inputs' }))
+      expect(screen.getByTestId('time-delta')).toHaveTextContent(/^0\.00s$/)
+      // Step 2: once the user stops, it fades out and goes.
+      act(() => vi.advanceTimersByTime(DELTA_HOLD_MS))
+      expect(screen.getByTestId('time-delta')).toHaveClass('time-delta-fading')
+      act(() => vi.advanceTimersByTime(DELTA_FADE_MS))
+      expect(screen.queryByTestId('time-delta')).not.toBeInTheDocument()
+      // Step 3: the next adjustment starts from the lap time then, not from the optimal inputs.
+      act(() => useScenarioStore.getState().editRibbon('b0', { startShiftM: 12, endShiftM: 12 }))
+      act(() => vi.advanceTimersByTime(DELTA_HOLD_MS + DELTA_FADE_MS))
+      act(() => useScenarioStore.getState().editRibbon('b0', { startShiftM: 0, endShiftM: 0 }))
+      expect(screen.getByTestId('time-delta')).toHaveClass('time-delta-saved')
+      // Step 4: switching tool shows another run, which is not an adjustment.
+      act(() => vi.advanceTimersByTime(DELTA_HOLD_MS + DELTA_FADE_MS))
+      fireEvent.click(screen.getByRole('radio', { name: 'Line' }))
+      expect(screen.queryByTestId('time-delta')).not.toBeInTheDocument()
+    } finally {
+      vi.useRealTimers()
+    }
   })
 
   it('taps a circle for its sliders, which store the change; a second tap closes the card', () => {
