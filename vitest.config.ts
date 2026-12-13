@@ -3,7 +3,7 @@ import { defineConfig } from 'vitest/config'
 
 // Unit, property and component tests (NFR-10). E2E tests live in e2e/ and run with Playwright.
 export default defineConfig({
-  // Resolves the @core/*, @render, @ui and @state aliases from tsconfig.app.json.
+  // Resolves the @core/*, @render, @ui, @state and @storage aliases from tsconfig.app.json.
   resolve: { tsconfigPaths: true },
   plugins: [react()],
   define: {
