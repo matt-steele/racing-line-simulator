@@ -165,6 +165,23 @@ function insertAt(state: ScenarioState, kind: TrackElementKind, index: number): 
   return commit(state, { track: { ...state.track, elements: next }, selectedId: id, nextId: state.nextId + 1 })
 }
 
+/**
+ * Adds a new element in front of the first one, building backwards without moving the rest, and selects it (PREF-6).
+ *
+ * @param state - Current state.
+ * @param kind - Kind of element to add.
+ * @returns The state patch.
+ */
+function prependTo(state: ScenarioState, kind: TrackElementKind): Partial<ScenarioState> {
+  // Step 1: the new element takes the first element's width, so the join matches.
+  const first = state.track.elements[0]
+  const id = `e${state.nextId}`
+  const element = createElement(kind, id, first?.widthM ?? 8)
+  // Step 2: move the track's start back so the new element ends where the track used to begin.
+  const start = startBefore(element, state.track.start ?? TRACK_ORIGIN)
+  return commit(state, { track: { ...state.track, elements: [element, ...state.track.elements], start }, selectedId: id, nextId: state.nextId + 1 })
+}
+
 /** The scenario store hook. */
 export const useScenarioStore = create<ScenarioState & ScenarioActions>()((set) => ({
   ...INITIAL_STATE,
@@ -178,16 +195,7 @@ export const useScenarioStore = create<ScenarioState & ScenarioActions>()((set) 
       const next = [...elements, createElement(kind, id, widthM)]
       return commit(state, { track: { ...state.track, elements: next }, selectedId: id, nextId: state.nextId + 1 })
     }),
-  prependElement: (kind) =>
-    set((state) => {
-      // Step 1: the new element takes the first element's width, so the join matches.
-      const first = state.track.elements[0]
-      const id = `e${state.nextId}`
-      const element = createElement(kind, id, first?.widthM ?? 8)
-      // Step 2: move the track's start back so the new element ends where the track used to begin.
-      const start = startBefore(element, state.track.start ?? TRACK_ORIGIN)
-      return commit(state, { track: { ...state.track, elements: [element, ...state.track.elements], start }, selectedId: id, nextId: state.nextId + 1 })
-    }),
+  prependElement: (kind) => set((state) => prependTo(state, kind)),
   insertElement: (kind, index) => set((state) => insertAt(state, kind, index)),
   removeElement: (id) =>
     set((state) => {
