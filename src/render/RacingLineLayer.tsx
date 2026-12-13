@@ -26,7 +26,7 @@ export interface RacingLineData {
 }
 
 /** On-screen handle radius in pixels for each handle kind. Apexes are biggest. */
-const HANDLE_RADIUS_PX: Readonly<Record<LineHandle['kind'], number>> = { entry: 6, apex: 8, exit: 6 }
+const HANDLE_RADIUS_PX: Readonly<Record<LineHandle['kind'], number>> = { entry: 6, apex: 8, exit: 6, point: 5 }
 
 /**
  * One handle marker. Handles beyond the track's ends are not drawn.

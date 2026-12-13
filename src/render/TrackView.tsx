@@ -36,6 +36,8 @@ export interface TrackViewProps {
   readonly units: DisplayUnits
   /** Called with an element index when the user taps it, or -1 when they tap off the track. */
   readonly onSelect: (index: number) => void
+  /** Called with every tap's map position and the view's projection, such as to add a point on the line (LINE-3). */
+  readonly onTap?: (screen: { x: number; y: number }, projection: Projection) => void
   /**
    * Extra controls drawn over the map, given the view's projection so they can follow the track (VIZ-9),
    * and a function that holds the view still while a gesture changes the track's bounds.
@@ -85,11 +87,12 @@ function useTapDetection(base: ReturnType<typeof usePanZoom>['handlers'], onTap:
  * @param props.selectedIndex - Index of the selected element, or -1.
  * @param props.units - Display units for the scale bar.
  * @param props.onSelect - Called when the user taps an element or empty space.
+ * @param props.onTap - Called with every tap's map position and the projection.
  * @param props.overlay - Extra controls drawn over the map.
  * @param props.showHandles - False hides the line's handle dots.
  * @returns The interactive SVG view with its fit button, scale bar and any overlay.
  */
-export function TrackView({ geometry, line, run, selectedIndex, units, onSelect, overlay, showHandles = true }: TrackViewProps) {
+export function TrackView({ geometry, line, run, selectedIndex, units, onSelect, onTap, overlay, showHandles = true }: TrackViewProps) {
   // Step 1: pan and zoom, fitted to the track until the user takes over.
   const svgRef = useRef<SVGSVGElement>(null)
   const { view, fit, pin, handlers } = usePanZoom(svgRef, geometry.bounds)
@@ -98,6 +101,7 @@ export function TrackView({ geometry, line, run, selectedIndex, units, onSelect,
   const tap = useTapDetection(handlers, (x, y) => {
     const world = projection.toWorld({ x, y })
     onSelect(world ? elementAtPoint(geometry, world) : -1)
+    onTap?.({ x, y }, projection)
   })
   const px = view.scale
   return (

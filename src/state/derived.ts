@@ -27,7 +27,7 @@ export function useTrackGeometry(): TrackGeometry {
 
 /**
  * The racing line for the current track: the default widest-arc line (LINE-1) bent through
- * any handles the user has dragged (LINE-3). A kart is the only car until M6.
+ * any points the user has moved or added (LINE-3); the solver finds the path through them. A kart is the only car until M6.
  *
  * @param geometry - Geometry from {@link useTrackGeometry}.
  * @returns The racing line.
@@ -35,10 +35,11 @@ export function useTrackGeometry(): TrackGeometry {
 export function useRacingLine(geometry: TrackGeometry): RacingLine {
   // Margin = half the kart's width plus a small gap, so the kart's side stays on the track.
   const edits = useScenarioStore((s) => s.lineEdits)
+  const added = useScenarioStore((s) => s.addedPoints)
   return useMemo(() => {
     const edgeMarginM = getVehiclePreset('kart').widthM / 2 + EDGE_GAP_M
-    return widestArcLine.compute({ geometry, edgeMarginM, edits })
-  }, [geometry, edits])
+    return widestArcLine.compute({ geometry, edgeMarginM, edits, added })
+  }, [geometry, edits, added])
 }
 
 /**

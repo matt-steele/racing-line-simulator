@@ -188,6 +188,21 @@ describe('line handles (LINE-3, LINE-5)', () => {
     state().resetLine()
     expect(state().history.past).toHaveLength(0)
   })
+
+  it('adds, drags and removes points, each as one undo step, and reset clears them', () => {
+    state().addPoint(10, 0.5)
+    state().addPoint(20, -0.5)
+    expect(state().addedPoints.map((p) => p.id)).toEqual(['u1', 'u2'])
+    state().movePoint({ id: 'u1', trackS: 11, offsetM: 1 })
+    state().movePoint({ id: 'u1', trackS: 12, offsetM: 1 })
+    expect(state().history.past).toHaveLength(3)
+    state().removePoint('u2')
+    expect(state().addedPoints).toEqual([{ id: 'u1', trackS: 12, offsetM: 1 }])
+    state().resetLine()
+    expect(state().addedPoints).toEqual([])
+    state().undo()
+    expect(state().addedPoints).toHaveLength(1)
+  })
 })
 
 describe('rotating the whole track (TRK-18)', () => {

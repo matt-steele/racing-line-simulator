@@ -17,6 +17,16 @@ export interface SavedHandleEdit {
   readonly offsetM: number
 }
 
+/** A placement point the user added by tapping the line (LINE-3), as saved. */
+export interface SavedAddedPoint {
+  /** Stable id, such as "u3". */
+  readonly id: string
+  /** Centreline distance, metres. */
+  readonly trackS: number
+  /** Offset from the centreline, metres; positive is left. */
+  readonly offsetM: number
+}
+
 /**
  * Everything a saved scenario holds: the track and the user's work on it.
  * Fields added later are optional, so older saves still load (TRK-9).
@@ -26,6 +36,8 @@ export interface ScenarioData {
   readonly track: TrackSpec
   /** The user's handle moves by handle id; missing means the default line (LINE-3). */
   readonly lineEdits?: Readonly<Record<string, SavedHandleEdit>>
+  /** Points the user added to the line (LINE-3); missing means none. */
+  readonly addedPoints?: readonly SavedAddedPoint[]
 }
 
 /** One entry in the list of saves: enough to show it without loading it. */

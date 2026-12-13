@@ -71,3 +71,39 @@ test('undoes a drag and resets the line (LINE-5)', async ({ page }) => {
   const reset = await centreOf(page, 'drag-c0-exit')
   expect(Math.hypot(reset.x - start.x, reset.y - start.y)).toBeLessThan(2)
 })
+
+/**
+ * A spot on the drawn line, clear of every handle and every control, in page pixels.
+ *
+ * @param page - The page.
+ * @returns A point on the line that a tap reaches the map at.
+ */
+async function clearLineSpot(page: Page): Promise<{ x: number; y: number }> {
+  return page.getByTestId('racing-line').locator('path').first().evaluate((el) => {
+    const path = el as SVGPathElement
+    const ctm = path.getScreenCTM()!
+    const handles = [...document.querySelectorAll('.line-handle')].map((h) => {
+      const r = h.getBoundingClientRect()
+      return { x: r.x + r.width / 2, y: r.y + r.height / 2 }
+    })
+    const total = path.getTotalLength()
+    for (let k = 1; k < 200; k++) {
+      const p = path.getPointAtLength((total * k) / 200)
+      const x = ctm.a * p.x + ctm.c * p.y + ctm.e
+      const y = ctm.b * p.x + ctm.d * p.y + ctm.f
+      const clear = handles.every((h) => Math.hypot(h.x - x, h.y - y) > 60)
+      if (clear && document.elementFromPoint(x, y)?.closest('svg')) return { x, y }
+    }
+    throw new Error('no clear spot on the line')
+  })
+}
+
+test('taps the line to add a point, then taps the point to remove it (LINE-3)', async ({ page }) => {
+  const spot = await clearLineSpot(page)
+  await page.mouse.click(spot.x, spot.y)
+  const point = page.getByRole('button', { name: 'Added point, on the line' })
+  await expect(point).toBeVisible()
+  await point.click()
+  await page.getByRole('button', { name: 'Remove point' }).click()
+  await expect(point).toHaveCount(0)
+})

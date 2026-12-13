@@ -5,7 +5,7 @@
  * @module ui/UndoControls
  */
 import { useEffect } from 'react'
-import { useScenarioStore } from '@state'
+import { isEdited, useScenarioStore } from '@state'
 
 /**
  * True when a key press is the undo or redo shortcut and not typing in a text field.
@@ -37,7 +37,7 @@ export function UndoControls({ showReset = false }: { readonly showReset?: boole
   const canRedo = useScenarioStore((s) => s.history.future.length > 0)
   const undo = useScenarioStore((s) => s.undo)
   const redo = useScenarioStore((s) => s.redo)
-  const lineEdited = useScenarioStore((s) => Object.keys(s.lineEdits).length > 0)
+  const lineEdited = useScenarioStore(isEdited)
   const resetLine = useScenarioStore((s) => s.resetLine)
   // Step 2: keyboard shortcuts for desktop users.
   useEffect(() => {
