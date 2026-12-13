@@ -4,7 +4,7 @@ import fc from 'fast-check'
 import { describe, expect, it } from 'vitest'
 import { arcIntegratorGeometry, type TrackSpec } from '@core/geometry'
 import { getVehiclePreset } from '@core/vehicle'
-import { corner, straight, trackArb } from '@test/track-arbitraries'
+import { chicane, corner, straight, trackArb } from '@test/track-arbitraries'
 import { defaultInputs } from './default-inputs'
 import { ghostRun, prepareGhost } from './ghost-run'
 import { applyInputEdits } from './input-edits'
@@ -64,11 +64,41 @@ describe('ghost run (INP-4)', () => {
     expect(optimal.maxDeviationM).toBeLessThanOrEqual(PRUNED_TOLERANCE_M)
   })
 
+  it('reads one brake and one throttle ribbon per corner of a long track, braking hard first and trailing off', () => {
+    const spec: TrackSpec = {
+      elements: [
+        straight('a', { lengthM: 40 }),
+        corner('b', { direction: 'right', tightness: 0.4, turnDeg: 100 }),
+        straight('c', { lengthM: 50 }),
+        corner('d', { direction: 'right', tightness: 0.5, turnDeg: 150 }),
+        corner('e', { direction: 'left', tightness: 0.5, turnDeg: 110 }),
+        straight('f', { lengthM: 30 }),
+        chicane('g', { direction: 'left-right', restriction: 0.4 }),
+        straight('h', { lengthM: 30 }),
+        corner('i', { direction: 'left', tightness: 0.6, turnDeg: 160 }),
+        straight('j', { lengthM: 40 }),
+      ],
+    }
+    const { fastest, plan, optimal } = driveTrack(spec)
+    expect(plan.brakes.length).toBeLessThanOrEqual(4)
+    expect(plan.throttles.length).toBeLessThanOrEqual(4)
+    for (const b of plan.brakes) expect(b.startPct).toBeGreaterThanOrEqual(b.endPct)
+    expect(optimal.maxDeviationM).toBeLessThanOrEqual(PRUNED_TOLERANCE_M)
+    expect(optimal.totalTimeS).toBeLessThanOrEqual(fastest.totalTimeS * 1.03)
+  })
+
+  it('gives a chicane the fastest run takes flat out no inputs', () => {
+    const spec: TrackSpec = { elements: [straight('a'), corner('b'), straight('c'), chicane('d'), straight('e')] }
+    const { plan } = driveTrack(spec)
+    expect(plan.brakes).toHaveLength(1)
+  })
+
   it('keeps the planned line within the pruned tolerance on random tracks with the defaults', () => {
     fc.assert(
       fc.property(trackArb, (spec) => {
-        const { optimal } = driveTrack(spec)
+        const { fastest, optimal } = driveTrack(spec)
         expect(optimal.maxDeviationM).toBeLessThanOrEqual(PRUNED_TOLERANCE_M)
+        expect(optimal.totalTimeS).toBeLessThanOrEqual(fastest.totalTimeS * 1.08)
       }),
       { numRuns: 8, seed: 112, endOnFailure: true },
     )

@@ -48,10 +48,34 @@ function without(plan: InputPlan, drop: readonly RibbonPair[]): InputPlan {
  * @param startSpeed - Speed at the start, m/s.
  * @returns The largest distance from the line, metres.
  */
-function strayOf(setup: GhostSetup, plan: InputPlan, startSpeed: number): number {
+export function strayOf(setup: GhostSetup, plan: InputPlan, startSpeed: number): number {
   // A drive without recording, stopping once it is past the tolerance.
   const to = setup.track.s.length - 1
   return drive(ghostEnv(setup, plan), { from: 0, to, limit: PRUNED_TOLERANCE_M }, { n: 0, psi: 0, v: startSpeed, t: 0 }).maxDev
+}
+
+/**
+ * Turns brake ribbons tuned to no pressure into what they really are: a lift. The brake ribbon goes,
+ * and its corner's throttle ribbon starts where it started instead, so the throttle still comes off
+ * there; kept only if the ghost still holds the line.
+ *
+ * @param setup - The prepared line and car.
+ * @param tuned - The tuned plan and its ribbon pairs.
+ * @param tuned.plan - The tuned plan.
+ * @param tuned.pairs - Its ribbon pairs.
+ * @param startSpeed - Speed at the start, m/s.
+ * @returns The plan and pairs, with the empty brake ribbons turned into lifts where that works.
+ */
+function liftEmpty(setup: GhostSetup, tuned: { plan: InputPlan; pairs: readonly RibbonPair[] }, startSpeed: number): { plan: InputPlan; pairs: readonly RibbonPair[] } {
+  // Step 1: the empty brake ribbons and where each one's throttle ribbon should now start.
+  const empty = new Map(tuned.plan.brakes.filter((r) => r.startPct === 0 && r.endPct === 0).map((r) => [r.id, r.startS]))
+  if (empty.size === 0) return tuned
+  const liftAt = new Map(tuned.pairs.filter((p) => p.brakeId && empty.has(p.brakeId)).map((p) => [p.throttleId, empty.get(p.brakeId!)!]))
+  // Step 2: the plan without them, if the ghost still holds the line.
+  const throttles = tuned.plan.throttles.map((r) => (liftAt.has(r.id) ? { ...r, startS: Math.min(r.startS, liftAt.get(r.id)!) } : r))
+  const plan = { brakes: tuned.plan.brakes.filter((r) => !empty.has(r.id)), throttles }
+  if (strayOf(setup, plan, startSpeed) > PRUNED_TOLERANCE_M) return tuned
+  return { plan, pairs: tuned.pairs.map((p) => (p.brakeId && empty.has(p.brakeId) ? { throttleId: p.throttleId } : p)) }
 }
 
 /**
@@ -60,14 +84,15 @@ function strayOf(setup: GhostSetup, plan: InputPlan, startSpeed: number): number
  * the dabs tuned to no braking at all go; if that strays too, the plan is kept as it is.
  *
  * @param setup - The prepared line and car.
- * @param tuned - The tuned plan and its ribbon pairs in driving order.
- * @param tuned.plan - The tuned plan.
- * @param tuned.pairs - Its ribbon pairs.
+ * @param given - The tuned plan and its ribbon pairs in driving order.
+ * @param given.plan - The tuned plan.
+ * @param given.pairs - Its ribbon pairs.
  * @param startSpeed - Speed at the start, m/s.
  * @returns The plan with the unneeded ribbons dropped.
  */
-export function pruneInputs(setup: GhostSetup, tuned: { plan: InputPlan; pairs: readonly RibbonPair[] }, startSpeed: number): InputPlan {
-  // Step 1: the light dabs and the empty ones, past the first braking zone.
+export function pruneInputs(setup: GhostSetup, given: { plan: InputPlan; pairs: readonly RibbonPair[] }, startSpeed: number): InputPlan {
+  // Step 1: brake ribbons tuned to no pressure become lifts; then the light dabs and the empty ones, past the first braking zone.
+  const tuned = liftEmpty(setup, given, startSpeed)
   const byId = new Map(tuned.plan.brakes.map((r) => [r.id, r]))
   const first = tuned.pairs.find((p) => p.brakeId)
   const dabs = tuned.pairs.filter((p) => p !== first && p.brakeId)

@@ -65,30 +65,41 @@ export function stretchBeside(line: RacingLine, projection: Projection, range: {
 }
 
 /**
- * Where a ribbon's two circles go: at its ends, beside the line, but spread apart along the line
- * around the ribbon's middle when the ends are closer on screen than a circle's tap target, so
- * both can be seen and tapped. Only where they are drawn changes, not the ribbon.
+ * How many pixels a metre is at the current zoom.
  *
- * @param line - The racing line.
  * @param projection - The view's projection.
- * @param ribbon - The ribbon's start and end, metres.
- * @param ribbon.from - Start, metres.
- * @param ribbon.to - End, metres.
- * @param place - Sideways offset and the smallest gap between the circles, pixels.
- * @param place.sidePx - Pixels to the left of the direction of travel (negative is right).
- * @param place.gapPx - Smallest distance between the two circles' centres, pixels.
- * @returns The start and end circles' screen positions.
+ * @returns Pixels per metre.
  */
-export function ribbonEnds(line: RacingLine, projection: Projection, ribbon: { from: number; to: number }, place: { sidePx: number; gapPx: number }) {
-  // Step 1: the ends as they are; far enough apart, they stay.
-  const start = besideLine(line, projection, ribbon.from, place.sidePx)
-  const end = besideLine(line, projection, ribbon.to, place.sidePx)
-  if (Math.hypot(end.x - start.x, end.y - start.y) >= place.gapPx) return { start, end }
-  // Step 2: too close; spread them evenly around the middle by the gap, in metres at this zoom.
-  const p = pointAtS(line, ribbon.from)
-  const a = projection.toScreen(p)
-  const b = projection.toScreen({ x: p.x + 1, y: p.y })
-  const halfM = place.gapPx / 2 / (Math.hypot(b.x - a.x, b.y - a.y) || 1)
-  const mid = (ribbon.from + ribbon.to) / 2
-  return { start: besideLine(line, projection, mid - halfM, place.sidePx), end: besideLine(line, projection, mid + halfM, place.sidePx) }
+export function pxPerMetre(projection: Projection): number {
+  // Project a one-metre step; the top-down view scales evenly.
+  const a = projection.toScreen({ x: 0, y: 0 })
+  const b = projection.toScreen({ x: 1, y: 0 })
+  return Math.hypot(b.x - a.x, b.y - a.y) || 1
+}
+
+/**
+ * Spreads points along the line so neighbours are at least a gap apart, keeping their order and
+ * moving each as little as it can: a crowd spreads evenly around its middle. For drawing only.
+ *
+ * @param stops - Distances along the line, metres, in order.
+ * @param gapM - The smallest distance between neighbours, metres.
+ * @returns Where to draw each, metres.
+ */
+export function spreadStops(stops: readonly number[], gapM: number): number[] {
+  // Group neighbours that crowd each other, then centre each group on its own middle.
+  const out: number[] = []
+  let group: number[] = []
+  const flush = () => {
+    const mid = (group[0]! + group.at(-1)!) / 2
+    const half = ((group.length - 1) * gapM) / 2
+    const width = group.at(-1)! - group[0]!
+    group.forEach((v, k) => out.push(width >= 2 * half ? v : mid - half + k * gapM))
+    group = []
+  }
+  stops.forEach((v, k) => {
+    if (k > 0 && v - stops[k - 1]! >= gapM) flush()
+    group.push(v)
+  })
+  if (group.length) flush()
+  return out
 }

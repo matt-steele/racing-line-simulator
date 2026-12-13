@@ -11,7 +11,7 @@ import { useState } from 'react'
 import type { RacingLine } from '@core/line'
 import type { InputPlan, InputRibbon, RibbonEnd } from '@core/solver'
 import type { Projection } from '@render'
-import { ribbonEnds, stretchBeside } from './line-position'
+import { besideLine, pxPerMetre, spreadStops, stretchBeside } from './line-position'
 import { RibbonEditor } from './RibbonEditor'
 
 /** How far beside the line each kind's ribbon sits, pixels; brake left, throttle right. */
@@ -106,7 +106,11 @@ export function InputMarkers(props: InputMarkersProps) {
   return (
     <>
       <Ribbons line={props.line} plan={props.plan} projection={props.projection} />
-      {kinds.flatMap((k) => k.flatMap((r, n) => (['start', 'end'] as const).map((end) => <Circle key={`${r.id}-${end}`} {...props} ribbon={r} end={end} label={nameOf(r, n, end)} selected={isSel(r.id, end)} onTap={() => tap(r.id, end)} />)))}
+      {kinds.flatMap((k) => {
+        // Circles that would crowd each other on screen are spread apart along the line.
+        const drawn = spreadStops(k.flatMap((r) => [r.startS, r.endS]), CIRCLE_GAP_PX / pxPerMetre(props.projection))
+        return k.flatMap((r, n) => (['start', 'end'] as const).map((end, e) => <Circle key={`${r.id}-${end}`} {...props} ribbon={r} end={end} drawnS={drawn[2 * n + e]!} label={nameOf(r, n, end)} selected={isSel(r.id, end)} onTap={() => tap(r.id, end)} />))
+      })}
       {ribbon && defaultRibbon && selected && <RibbonEditor key={`${ribbon.id}-${selected.end}`} ribbon={ribbon} defaultRibbon={defaultRibbon} end={selected.end} room={roomOf(defaults, index, props.line.lengthM)} title={nameOf(ribbon, index, selected.end)} onClose={() => setSelected(null)} />}
     </>
   )
@@ -118,16 +122,17 @@ export function InputMarkers(props: InputMarkersProps) {
  * @param props - The shared props plus this circle.
  * @param props.ribbon - Its ribbon.
  * @param props.end - Which end.
+ * @param props.drawnS - Where along the line to draw it, metres; near its end, spread from crowding circles.
  * @param props.label - Its spoken name.
  * @param props.selected - True when selected.
  * @param props.onTap - Selects or deselects it.
  * @returns The circle's button.
  */
-function Circle(props: InputMarkersProps & { ribbon: InputRibbon; end: RibbonEnd; label: string; selected: boolean; onTap: () => void }) {
+function Circle(props: InputMarkersProps & { ribbon: InputRibbon; end: RibbonEnd; drawnS: number; label: string; selected: boolean; onTap: () => void }) {
   // On the ribbon, at its end; the number is the pedal value there.
   const { ribbon, end } = props
   const value = Math.round(end === 'start' ? ribbon.startPct : ribbon.endPct)
-  const at = ribbonEnds(props.line, props.projection, { from: ribbon.startS, to: ribbon.endS }, { sidePx: SIDE_PX[ribbon.kind], gapPx: CIRCLE_GAP_PX })[end]
+  const at = besideLine(props.line, props.projection, props.drawnS, SIDE_PX[ribbon.kind])
   return (
     <button
       type="button"

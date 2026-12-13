@@ -4,7 +4,7 @@
  *
  * @module state/derived
  */
-import { useMemo } from 'react'
+import { useDeferredValue, useMemo } from 'react'
 import { arcIntegratorGeometry, type TrackGeometry } from '@core/geometry'
 import { widestArcLine, type RacingLine } from '@core/line'
 import { applyInputEdits, defaultInputs, ghostRun, ghostTime, prepareGhost, quasiSteadySolver, type GhostRun, type InputPlan, type SolverResult } from '@core/solver'
@@ -96,7 +96,8 @@ export interface DriverRun {
 
 /**
  * The fastest run and, while the inputs are in play, the default ribbons and the ghost. The
- * defaults are rebuilt only when the line changes; while only the inputs change, only the ghost reruns.
+ * defaults are rebuilt only when the line changes, and in the background; while only the inputs
+ * change, only the ghost reruns.
  *
  * @param geometry - Geometry from {@link useTrackGeometry}.
  * @param line - Line from {@link useRacingLine}.
@@ -104,19 +105,23 @@ export interface DriverRun {
  * @returns The runs and the ribbons.
  */
 export function useDriverRun(geometry: TrackGeometry, line: RacingLine, inPlay: boolean): DriverRun {
-  // Step 1: per line, and only when needed: the ghost setup, the default ribbons and their ghost's time.
+  // Step 1: the default ribbons follow the line a moment behind (React renders them when it is idle),
+  // so moving a point stays smooth while they are worked out again; until then the old ones are driven.
   const fastest = useSolvedRun(geometry, line)
   const edits = useScenarioStore((s) => s.inputEdits)
   const edited = Object.keys(edits).length > 0
   const needed = inPlay || edited
+  const now = useMemo(() => ({ geometry, line, fastest }), [geometry, line, fastest])
+  const settled = useDeferredValue(now)
+  const defaultPlan = useMemo(() => (needed ? defaultInputs(prepareGhost(settled.line, settled.geometry, getVehiclePreset('kart')), settled.fastest) : null), [settled, needed])
+  // Step 2: per line: the ghost setup and the default ribbons' time on it.
   const base = useMemo(() => {
-    if (!needed) return null
+    if (!defaultPlan) return null
     const setup = prepareGhost(line, geometry, getVehiclePreset('kart'))
-    const defaultPlan = defaultInputs(setup, fastest)
     const startSpeed = fastest.samples[0]?.speed ?? 0
     return { setup, defaultPlan, startSpeed, optimalTimeS: ghostTime(setup, defaultPlan, startSpeed) }
-  }, [geometry, line, fastest, needed])
-  // Step 2: per change of inputs: the ghost with the user's ribbons.
+  }, [geometry, line, fastest, defaultPlan])
+  // Step 3: per change of inputs: the ghost with the user's ribbons.
   return useMemo(() => {
     if (!base) return { fastest, inputs: null }
     const plan = applyInputEdits(base.defaultPlan, edits)
