@@ -9,7 +9,7 @@
  * @module core/geometry/limits
  */
 import type { Meters } from '@core/units'
-import { defaultLengthM, MIN_ELEMENT_LENGTH_M } from './defaults'
+import { defaultLengthM, MIN_ELEMENT_LENGTH_M, MIN_STRAIGHT_LENGTH_M } from './defaults'
 import { curvatureShape, exitWidthMultiplier } from './shapes'
 import type { TrackElementSpec } from './spec'
 import { clampWidth } from './width'
@@ -46,6 +46,8 @@ function peakToMean(weight: (u: number) => number): number {
  * @returns Minimum length in metres.
  */
 export function minimumLengthM(spec: TrackElementSpec): Meters {
+  // Step 0: a straight cannot fold, so it may be as short as the straight minimum (TRK-3).
+  if (spec.kind === 'straight') return MIN_STRAIGHT_LENGTH_M
   // Step 1: widest half width the element reaches (a fully widening corner grows to 130%).
   const growth = spec.kind === 'corner' ? Math.max(1, exitWidthMultiplier(spec.widthChange)) : 1
   const halfWidth = clampWidth(spec.widthM * growth) / 2
@@ -78,6 +80,8 @@ export function effectiveLengthM(spec: TrackElementSpec): Meters {
  */
 export function lengthRangeM(spec: TrackElementSpec): { min: Meters; max: Meters } {
   // A third to three times the default covers tight to sweeping versions, within the fold limit.
+  // Straights go all the way down to their minimum (1 m), for future flexibility (TRK-3).
   const base = Math.max(defaultLengthM(spec), minimumLengthM(spec))
-  return { min: Math.max(minimumLengthM(spec), base / 3), max: Math.max(base * 3, 20) }
+  const min = spec.kind === 'straight' ? MIN_STRAIGHT_LENGTH_M : Math.max(minimumLengthM(spec), base / 3)
+  return { min, max: Math.max(base * 3, 20) }
 }

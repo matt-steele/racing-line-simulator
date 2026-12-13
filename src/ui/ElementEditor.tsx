@@ -1,15 +1,18 @@
 /**
- * Editor for the selected element: its shape, width and length.
+ * Editor for the selected element: its type, shape, width and length.
  *
  * @module ui/ElementEditor
  */
-import type { TrackElementSpec } from '@core/geometry'
+import type { TrackElementKind, TrackElementSpec } from '@core/geometry'
 import { useScenarioStore } from '@state'
 import { KIND_LABELS } from './describe'
 import { LengthField, WidthField } from './DimensionFields'
 import { ElementIcon } from './ElementIcon'
-import { OrderField } from './OrderField'
+import { SegmentedControl } from './SegmentedControl'
 import { ChicaneFields, CornerFields } from './ShapeFields'
+
+/** The Type choices, in the same order as the + menu (TRK-1). */
+const KIND_OPTIONS: readonly { value: TrackElementKind; label: string }[] = (['straight', 'corner', 'chicane'] as const).map((kind) => ({ value: kind, label: KIND_LABELS[kind] }))
 
 /**
  * The element editor. Shows a hint when nothing is selected.
@@ -22,6 +25,7 @@ export function ElementEditor() {
   const selectedId = useScenarioStore((s) => s.selectedId)
   const units = useScenarioStore((s) => s.units)
   const updateElement = useScenarioStore((s) => s.updateElement)
+  const changeKind = useScenarioStore((s) => s.changeKind)
   const index = elements.findIndex((e) => e.id === selectedId)
   const spec = elements[index]
   if (!spec) return <p className="hint">Tap a piece of track to edit it, or + at the end of the track to add one.</p>
@@ -34,11 +38,11 @@ export function ElementEditor() {
       <h2 className="editor-title">
         <ElementIcon spec={spec} /> {KIND_LABELS[spec.kind]} <span className="editor-index">#{index + 1}</span>
       </h2>
+      <SegmentedControl label="Type" value={spec.kind} onChange={(kind) => changeKind(spec.id, kind)} options={KIND_OPTIONS} />
       {spec.kind === 'corner' && <CornerFields spec={spec} units={units} onPatch={onPatch} widthField={widthField} />}
       {spec.kind === 'chicane' && <ChicaneFields spec={spec} onPatch={onPatch} />}
       {spec.kind !== 'corner' && widthField}
       {spec.kind !== 'corner' && <LengthField spec={spec} units={units} onPatch={onPatch} />}
-      <OrderField id={spec.id} index={index} count={elements.length} />
     </section>
   )
 }

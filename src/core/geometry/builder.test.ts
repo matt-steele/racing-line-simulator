@@ -2,7 +2,7 @@
 import { describe, expect, it } from 'vitest'
 import { chicane, corner, straight } from '@test/track-arbitraries'
 import { arcIntegratorGeometry } from './builder'
-import { defaultCornerRadius, defaultLengthM, HAIRPIN_INSIDE_RADIUS_M } from './defaults'
+import { defaultCornerRadius, defaultLengthM, HAIRPIN_INSIDE_RADIUS_M, MIN_STRAIGHT_LENGTH_M } from './defaults'
 import { lengthRangeM, minimumLengthM } from './limits'
 import { describeGeometryContract } from './geometry-contract.suite'
 import type { CornerSpec, TrackGeometry, TrackSpec } from '.'
@@ -157,6 +157,15 @@ describe('dynamic length (TRK-3)', () => {
       expect(range.min).toBeLessThanOrEqual(defaultLengthM(element))
       expect(range.max).toBeGreaterThanOrEqual(defaultLengthM(element))
     }
+  })
+})
+
+describe('straight length (TRK-3)', () => {
+  it('a straight\'s slider goes down to 1 m, and a 1 m straight is drawn 1 m long', () => {
+    expect(lengthRangeM(straight('s')).min).toBe(MIN_STRAIGHT_LENGTH_M)
+    expect(MIN_STRAIGHT_LENGTH_M).toBe(1)
+    const g = build({ elements: [corner('a'), straight('s', { lengthM: 1 }), corner('b')] })
+    expect(g.elements[1]!.lengthM).toBeCloseTo(1, 9)
   })
 })
 
