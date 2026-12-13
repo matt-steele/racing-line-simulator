@@ -54,11 +54,12 @@ function App() {
             <>
               <OutcomesStrip summary={summary} units={units} open={outcomesOpen} onOpenChange={setOutcomesOpen} />
               <UndoControls />
+              {/* The gear stays in both modes; with editor mode off it holds only the units switch (PREF-1, PREF-5). */}
+              <TrackSettings key={editorOn ? 'edit' : 'units'} unitsOnly={!editorOn} />
               {editorOn && (
                 <>
                   <TrackRotateControl geometry={geometry} projection={projection} pinView={pinView} />
                   <MapEditControls geometry={geometry} projection={projection} />
-                  <TrackSettings />
                 </>
               )}
             </>
