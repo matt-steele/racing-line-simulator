@@ -2,9 +2,11 @@
 import { describe, expect, it } from 'vitest'
 import { renderHook } from '@testing-library/react'
 import { INITIAL_STATE, useScenarioStore, useTrackGeometry } from '@state'
+import { topDownProjection } from '@render'
 import { addAnchor, deleteAnchor, startAddAnchor } from './map-anchors'
 
 const view = { scale: 2, tx: 100, ty: 100 }
+const projection = topDownProjection(view)
 
 /** Geometry for the starting track: straight, 120° right corner, straight. */
 function startingGeometry() {
@@ -17,7 +19,7 @@ describe('map anchors', () => {
     const g = startingGeometry()
     const end = g.samples.at(-1)!
     const endPx = { x: end.x * view.scale + view.tx, y: -end.y * view.scale + view.ty }
-    const at = addAnchor(g, view)
+    const at = addAnchor(g, projection)
     expect(Math.hypot(at.x - endPx.x, at.y - endPx.y)).toBeCloseTo(34, 6)
     // The last straight heads down the screen after a 120° right turn from heading east.
     expect(at.y).toBeGreaterThan(endPx.y)
@@ -27,7 +29,7 @@ describe('map anchors', () => {
     const g = startingGeometry()
     const start = g.samples[0]!
     const startPx = { x: start.x * view.scale + view.tx, y: -start.y * view.scale + view.ty }
-    const at = startAddAnchor(g, view)
+    const at = startAddAnchor(g, projection)
     expect(Math.hypot(at.x - startPx.x, at.y - startPx.y)).toBeCloseTo(34, 6)
     // The track heads east from the start, so the + sits to its left on screen.
     expect(at.x).toBeLessThan(startPx.x)
@@ -38,8 +40,8 @@ describe('map anchors', () => {
     const corner = g.elements[1]!
     const mid = g.samples[Math.round((corner.startS + corner.lengthM / 2) / g.sampleStepM)]!
     const midPx = { x: mid.x * view.scale + view.tx, y: -mid.y * view.scale + view.ty }
-    const at = deleteAnchor(g, view, 1)!
+    const at = deleteAnchor(g, projection, 1)!
     expect(Math.hypot(at.x - midPx.x, at.y - midPx.y)).toBeCloseTo(mid.halfWidthM * view.scale + 26, 0)
-    expect(deleteAnchor(g, view, 9)).toBeNull()
+    expect(deleteAnchor(g, projection, 9)).toBeNull()
   })
 })

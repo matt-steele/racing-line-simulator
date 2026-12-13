@@ -7,7 +7,7 @@
  */
 import { useRef, useState } from 'react'
 import type { TrackElementKind, TrackGeometry } from '@core/geometry'
-import type { ViewTransform } from '@render'
+import type { Projection } from '@render'
 import { MIN_ELEMENTS, useScenarioStore } from '@state'
 import { KIND_LABELS } from './describe'
 import { addAnchor, deleteAnchor, startAddAnchor } from './map-anchors'
@@ -59,8 +59,8 @@ const ADD_KINDS: readonly TrackElementKind[] = ['straight', 'corner', 'chicane']
 export interface MapEditControlsProps {
   /** The track. */
   readonly geometry: TrackGeometry
-  /** Current pan and zoom, so the buttons follow the track. */
-  readonly view: ViewTransform
+  /** The view's projection, so the buttons follow the track (VIZ-9). */
+  readonly projection: Projection
 }
 
 /** Which end of the track a + button adds at. */
@@ -75,20 +75,20 @@ const ENDS = {
 /**
  * A + button and its menu of element kinds, at one end of the track.
  *
- * @param props - Track, view and which end.
+ * @param props - Track, projection and which end.
  * @param props.geometry - The track.
- * @param props.view - Current pan and zoom.
+ * @param props.projection - The view's projection.
  * @param props.end - Which end it adds at; the start builds backwards.
  * @returns The button, and the menu while it is open.
  */
-function AddButton({ geometry, view, end }: MapEditControlsProps & { end: TrackEnd }) {
+function AddButton({ geometry, projection, end }: MapEditControlsProps & { end: TrackEnd }) {
   // Step 1: the menu opens on tap and closes when a kind is chosen or focus leaves.
   const [open, setOpen] = useState(false)
   const [placement, setPlacement] = useState<MenuPlacement>({ up: false, align: 'centre' })
   const wrapper = useRef<HTMLDivElement>(null)
   const addElement = useScenarioStore((s) => (end === 'start' ? s.prependElement : s.addElement))
   const { anchor, label, testId } = ENDS[end]
-  const at = anchor(geometry, view)
+  const at = anchor(geometry, projection)
   const choose = (kind: TrackElementKind) => {
     addElement(kind)
     setOpen(false)
@@ -123,21 +123,21 @@ function AddButton({ geometry, view, end }: MapEditControlsProps & { end: TrackE
  *
  * @param props - See {@link MapEditControlsProps}.
  * @param props.geometry - The track.
- * @param props.view - Current pan and zoom.
+ * @param props.projection - The view's projection.
  * @returns The two + buttons, and the red X when an element is selected and the track has more than the minimum.
  */
-export function MapEditControls({ geometry, view }: MapEditControlsProps) {
+export function MapEditControls({ geometry, projection }: MapEditControlsProps) {
   // Step 1: find the selected element.
   const elements = useScenarioStore((s) => s.track.elements)
   const selectedId = useScenarioStore((s) => s.selectedId)
   const removeElement = useScenarioStore((s) => s.removeElement)
   const index = elements.findIndex((e) => e.id === selectedId)
   // Step 2: the X shows only when deleting would leave at least the minimum.
-  const at = elements.length > MIN_ELEMENTS && selectedId ? deleteAnchor(geometry, view, index) : null
+  const at = elements.length > MIN_ELEMENTS && selectedId ? deleteAnchor(geometry, projection, index) : null
   return (
     <>
-      <AddButton geometry={geometry} view={view} end="start" />
-      <AddButton geometry={geometry} view={view} end="end" />
+      <AddButton geometry={geometry} projection={projection} end="start" />
+      <AddButton geometry={geometry} projection={projection} end="end" />
       {at && selectedId && (
         <button type="button" className="map-delete" style={clampedPosition(at)} aria-label={`Delete element ${index + 1}`} onClick={() => removeElement(selectedId)}>
           <span aria-hidden="true">✕</span>

@@ -50,12 +50,12 @@ function App() {
           selectedIndex={selectedIndex}
           units={units}
           onSelect={onSelect}
-          overlay={(view) => (
+          overlay={(projection) => (
             <>
               <OutcomesStrip summary={summary} units={units} open={outcomesOpen} onOpenChange={setOutcomesOpen} />
               {editorOn && (
                 <>
-                  <MapEditControls geometry={geometry} view={view} />
+                  <MapEditControls geometry={geometry} projection={projection} />
                   <TrackSettings />
                 </>
               )}

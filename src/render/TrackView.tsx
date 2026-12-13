@@ -4,19 +4,21 @@
  *
  * @module render/TrackView
  */
-import { useRef, type PointerEvent as ReactPointerEvent, type ReactNode } from 'react'
+import { useMemo, useRef, type PointerEvent as ReactPointerEvent, type ReactNode } from 'react'
 import type { TrackGeometry } from '@core/geometry'
 import type { RacingLine } from '@core/line'
 import type { SolverResult } from '@core/solver'
-import { elementAtPoint, screenToWorld } from './hit-test'
+import type { Projection } from './contract'
+import { elementAtPoint } from './hit-test'
 import { KerbLayer } from './KerbLayer'
 import { RacingLineLayer } from './RacingLineLayer'
 import { ScaleBar } from './ScaleBar'
 import { SelectionLayer } from './SelectionLayer'
 import { TrackSurfaceLayer } from './TrackSurfaceLayer'
 import type { DisplayUnits } from './units'
+import { topDownProjection } from './projection'
 import { usePanZoom } from './use-pan-zoom'
-import { svgTransform, type ViewTransform } from './view-transform'
+import { svgTransform } from './view-transform'
 
 /** Props for the track view. */
 export interface TrackViewProps {
@@ -32,8 +34,8 @@ export interface TrackViewProps {
   readonly units: DisplayUnits
   /** Called with an element index when the user taps it, or -1 when they tap off the track. */
   readonly onSelect: (index: number) => void
-  /** Extra controls drawn over the map, given the current view so they can follow the track. */
-  readonly overlay?: (view: ViewTransform) => ReactNode
+  /** Extra controls drawn over the map, given the view's projection so they can follow the track (VIZ-9). */
+  readonly overlay?: (projection: Projection) => ReactNode
 }
 
 /** A pointer that moves less than this between down and up counts as a tap, in pixels. */
@@ -85,8 +87,12 @@ export function TrackView({ geometry, line, run, selectedIndex, units, onSelect,
   // Step 1: pan and zoom, fitted to the track until the user takes over.
   const svgRef = useRef<SVGSVGElement>(null)
   const { view, fit, handlers } = usePanZoom(svgRef, geometry.bounds)
-  // Step 2: a tap selects the element under the finger.
-  const tap = useTapDetection(handlers, (x, y) => onSelect(elementAtPoint(geometry, screenToWorld(view, x, y))))
+  // Step 2: every screen-to-world conversion goes through one projection (VIZ-9); a tap selects the element under the finger.
+  const projection = useMemo(() => topDownProjection(view), [view])
+  const tap = useTapDetection(handlers, (x, y) => {
+    const world = projection.toWorld({ x, y })
+    onSelect(world ? elementAtPoint(geometry, world) : -1)
+  })
   const px = view.scale
   return (
     <div className="track-view">
@@ -102,7 +108,7 @@ export function TrackView({ geometry, line, run, selectedIndex, units, onSelect,
         ⤢
       </button>
       <ScaleBar pxPerMeter={px} units={units} />
-      {overlay?.(view)}
+      {overlay?.(projection)}
     </div>
   )
 }
