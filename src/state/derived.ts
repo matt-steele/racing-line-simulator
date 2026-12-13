@@ -7,7 +7,7 @@
 import { useMemo } from 'react'
 import { arcIntegratorGeometry, type TrackGeometry } from '@core/geometry'
 import { widestArcLine, type RacingLine } from '@core/line'
-import { applyInputEdits, defaultInputs, ghostRun, prepareGhost, quasiSteadySolver, type GhostRun, type InputPlan, type SolverResult } from '@core/solver'
+import { applyInputEdits, defaultInputs, ghostRun, ghostTime, prepareGhost, quasiSteadySolver, type GhostRun, type InputPlan, type SolverResult } from '@core/solver'
 import { getVehiclePreset } from '@core/vehicle'
 import { useScenarioStore } from './scenario-store'
 
@@ -104,7 +104,7 @@ export interface DriverRun {
  * @returns The runs and the ribbons.
  */
 export function useDriverRun(geometry: TrackGeometry, line: RacingLine, inPlay: boolean): DriverRun {
-  // Step 1: per line, and only when needed: the ghost setup, the default ribbons and their ghost.
+  // Step 1: per line, and only when needed: the ghost setup, the default ribbons and their ghost's time.
   const fastest = useSolvedRun(geometry, line)
   const edits = useScenarioStore((s) => s.inputEdits)
   const edited = Object.keys(edits).length > 0
@@ -114,13 +114,13 @@ export function useDriverRun(geometry: TrackGeometry, line: RacingLine, inPlay: 
     const setup = prepareGhost(line, geometry, getVehiclePreset('kart'))
     const defaultPlan = defaultInputs(setup, fastest)
     const startSpeed = fastest.samples[0]?.speed ?? 0
-    return { setup, defaultPlan, startSpeed, optimal: ghostRun(setup, defaultPlan, startSpeed) }
+    return { setup, defaultPlan, startSpeed, optimalTimeS: ghostTime(setup, defaultPlan, startSpeed) }
   }, [geometry, line, fastest, needed])
-  // Step 2: per change of inputs: the ghost with the user's ribbons (the optimal ghost when nothing changed).
+  // Step 2: per change of inputs: the ghost with the user's ribbons.
   return useMemo(() => {
     if (!base) return { fastest, inputs: null }
     const plan = applyInputEdits(base.defaultPlan, edits)
-    const ghost = edited ? ghostRun(base.setup, plan, base.startSpeed) : base.optimal
-    return { fastest, inputs: { ghost, gapS: ghost.totalTimeS - base.optimal.totalTimeS, plan, defaultPlan: base.defaultPlan, edited } }
+    const ghost = ghostRun(base.setup, plan, base.startSpeed)
+    return { fastest, inputs: { ghost, gapS: ghost.totalTimeS - base.optimalTimeS, plan, defaultPlan: base.defaultPlan, edited } }
   }, [base, edits, edited, fastest])
 }

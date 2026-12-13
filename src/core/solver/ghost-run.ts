@@ -10,7 +10,7 @@ import type { RacingLine } from '@core/line'
 import type { VehicleParams } from '@core/vehicle'
 import { GRAVITY } from './constants'
 import type { GhostRun, InputPlan, SolverSample } from './contract'
-import { emptyTrace, record, step, type GhostEnv, type GhostTrace } from './ghost-step'
+import { drive, emptyTrace, record, step, type GhostEnv, type GhostTrace } from './ghost-step'
 import { ghostTrack, type GhostTrack } from './ghost-track'
 import { pedalLevels, type PedalLevels, type SampleRange } from './pedal-levels'
 
@@ -99,4 +99,18 @@ export function ghostRun(setup: GhostSetup, plan: InputPlan, startSpeed: number)
   let maxDeviationM = 0
   for (const n of trace.n) maxDeviationM = Math.max(maxDeviationM, Math.abs(n))
   return { samples, totalTimeS: s.t, lengthM: g.s[count - 1]!, deviationM: trace.n, maxDeviationM, offTrack: trace.offTrack }
+}
+
+/**
+ * The ghost's lap time alone, without recording the run: cheaper, for comparing a plan's time.
+ *
+ * @param setup - The prepared line and car.
+ * @param plan - The driver's ribbons.
+ * @param startSpeed - Speed at the start of the line, m/s.
+ * @returns The time to the end of the line, seconds.
+ */
+export function ghostTime(setup: GhostSetup, plan: InputPlan, startSpeed: number): number {
+  // One drive over the whole line, keeping only where the car ends up.
+  const to = setup.track.s.length - 1
+  return drive(ghostEnv(setup, plan), { from: 0, to }, { n: 0, psi: 0, v: startSpeed, t: 0 }).end.t
 }

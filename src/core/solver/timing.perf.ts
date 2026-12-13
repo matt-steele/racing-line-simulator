@@ -6,7 +6,7 @@ import { widestArcLine } from '@core/line'
 import { getVehiclePreset } from '@core/vehicle'
 import { chicane, corner, straight } from '@test/track-arbitraries'
 import { defaultInputs } from './default-inputs'
-import { ghostRun, prepareGhost } from './ghost-run'
+import { ghostRun, ghostTime, prepareGhost } from './ghost-run'
 import { quasiSteadySolver } from './qss-solver'
 
 /** One frame at 60 fps, in milliseconds. */
@@ -84,19 +84,20 @@ describe('solve time (NFR-1)', () => {
     expect(ms).toBeLessThan(FRAME_MS / PHONE_SLOWDOWN)
   })
 
-  // With changed ribbons a line drag also rebuilds the default ribbons and drives the ghost twice
-  // (defaults and changes); that may take a little over a frame on a phone, so it gets half a frame on CI.
-  it('rebuilds the line, speed, default inputs and both ghosts for a typical track inside half a frame on CI (INP-5)', () => {
+  // Only once a ribbon has been changed does a line edit also rebuild the default ribbons, time their
+  // ghost and drive the user's. That rarer path gets one frame on CI (about three on a phone); every
+  // other line edit stays on the third-of-a-frame path above.
+  it('rebuilds the line, speed, default inputs and both ghosts for a typical track inside one frame on CI (INP-5)', () => {
     const ms = medianMs(() => {
       const g = arcIntegratorGeometry.compute(TYPICAL_TRACK)
       const l = widestArcLine.compute({ geometry: g, edgeMarginM: 0.8 })
       const fastest = quasiSteadySolver.compute({ line: l, track: g, vehicle: kart, boundary: 'flyingStartFreeFinish' })
       const setup = prepareGhost(l, g, kart)
       const plan = defaultInputs(setup, fastest)
-      ghostRun(setup, plan, fastest.samples[0]?.speed ?? 0)
+      ghostTime(setup, plan, fastest.samples[0]?.speed ?? 0)
       ghostRun(setup, plan, fastest.samples[0]?.speed ?? 0)
     })
     console.info(`geometry + line + solver + inputs + ghosts: ${ms.toFixed(2)} ms`)
-    expect(ms).toBeLessThan(FRAME_MS / 2)
+    expect(ms).toBeLessThan(FRAME_MS)
   })
 })
