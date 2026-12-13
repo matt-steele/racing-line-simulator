@@ -14,16 +14,20 @@ import { createJSONStorage, persist } from 'zustand/middleware'
 export interface UiState {
   /** True while track editor mode is on; false shows the track full screen. */
   readonly editorOn: boolean
+  /** True while the outcomes strip shows every number; false shows the total time only (SCORE-1). */
+  readonly outcomesOpen: boolean
 }
 
 /** The layout actions. */
 export interface UiActions {
   /** Turns track editor mode on or off. */
   setEditorOn(on: boolean): void
+  /** Opens or collapses the outcomes strip. */
+  setOutcomesOpen(open: boolean): void
 }
 
-/** Starting layout: editor mode on, so a new user can build a track straight away. */
-export const INITIAL_UI: UiState = { editorOn: true }
+/** Starting layout: editor mode on, so a new user can build a track straight away, and the outcomes strip open. */
+export const INITIAL_UI: UiState = { editorOn: true, outcomesOpen: true }
 
 /** Key used in local storage. */
 const STORAGE_KEY = 'rls-ui'
@@ -40,7 +44,7 @@ const STORAGE_VERSION = 1
 function migrate(saved: unknown): UiState {
   // The old layout's closest match to editor mode is whether its pane was open.
   const old = saved as { paneOpen?: unknown } | null
-  return { editorOn: typeof old?.paneOpen === 'boolean' ? old.paneOpen : INITIAL_UI.editorOn }
+  return { ...INITIAL_UI, editorOn: typeof old?.paneOpen === 'boolean' ? old.paneOpen : INITIAL_UI.editorOn }
 }
 
 /** The layout store hook. */
@@ -49,6 +53,7 @@ export const useUiStore = create<UiState & UiActions>()(
     (set) => ({
       ...INITIAL_UI,
       setEditorOn: (editorOn) => set({ editorOn }),
+      setOutcomesOpen: (outcomesOpen) => set({ outcomesOpen }),
     }),
     {
       name: STORAGE_KEY,
@@ -56,7 +61,7 @@ export const useUiStore = create<UiState & UiActions>()(
       migrate,
       storage: createJSONStorage(() => localStorage),
       // Only the data is saved, never the actions.
-      partialize: (s): UiState => ({ editorOn: s.editorOn }),
+      partialize: (s): UiState => ({ editorOn: s.editorOn, outcomesOpen: s.outcomesOpen }),
     },
   ),
 )

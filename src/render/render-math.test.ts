@@ -12,11 +12,19 @@ const bounds = { minX: 0, minY: -10, maxX: 100, maxY: 10 }
 
 describe('view transform', () => {
   it('fits the track centred in the viewport', () => {
-    const v = fitView(bounds, { width: 548, height: 400 }, 24)
+    const v = fitView(bounds, { width: 548, height: 400 }, 24, 0)
     expect(v.scale).toBeCloseTo(5, 9)
     // The track's centre (50, 0) lands in the middle of the viewport.
     expect(50 * v.scale + v.tx).toBeCloseTo(274, 9)
     expect(-0 * v.scale + v.ty).toBeCloseTo(200, 9)
+  })
+
+  it('keeps the top free for the outcomes strip (SCORE-1)', () => {
+    const tall = { minX: 0, minY: -100, maxX: 20, maxY: 100 }
+    const v = fitView(tall, { width: 400, height: 400 }, 20, 48)
+    // The track's top edge sits below the inset and padding; its bottom edge above the padding.
+    expect(-100 * v.scale + v.ty).toBeGreaterThanOrEqual(48 + 20 - 1e-9)
+    expect(100 * v.scale + v.ty).toBeLessThanOrEqual(400 - 20 + 1e-9)
   })
 
   it('zooms about a fixed screen point', () => {

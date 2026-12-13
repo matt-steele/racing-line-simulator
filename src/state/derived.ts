@@ -1,12 +1,13 @@
 /**
- * Hooks that derive geometry and the default line from the store, through the
- * physics contracts only (NFR-12).
+ * Hooks that derive geometry, the default line and its solved run from the store,
+ * through the physics contracts only (NFR-12).
  *
  * @module state/derived
  */
 import { useMemo } from 'react'
 import { arcIntegratorGeometry, type TrackGeometry } from '@core/geometry'
 import { widestArcLine, type RacingLine } from '@core/line'
+import { quasiSteadySolver, type SolverResult } from '@core/solver'
 import { getVehiclePreset } from '@core/vehicle'
 import { useScenarioStore } from './scenario-store'
 
@@ -36,4 +37,15 @@ export function useDefaultLine(geometry: TrackGeometry): RacingLine {
     const edgeMarginM = getVehiclePreset('kart').widthM / 2 + EDGE_GAP_M
     return widestArcLine.compute({ geometry, edgeMarginM })
   }, [geometry])
+}
+
+/**
+ * The fastest run along a line for the kart (SIM-1), recomputed only when the line changes.
+ *
+ * @param line - Line from {@link useDefaultLine}.
+ * @returns Speed, time and every other channel along the line.
+ */
+export function useSolvedRun(line: RacingLine): SolverResult {
+  // A kart is the only car until M6; the solver is pure, so memoising on the line is safe.
+  return useMemo(() => quasiSteadySolver.compute({ line, vehicle: getVehiclePreset('kart') }), [line])
 }

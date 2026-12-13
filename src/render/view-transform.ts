@@ -40,23 +40,28 @@ function clampScale(scale: number): number {
   return Math.min(SCALE_LIMITS.max, Math.max(SCALE_LIMITS.min, scale))
 }
 
+/** Space kept free along the top of the map when fitting, in pixels: the outcomes strip's height plus a little air. */
+export const TOP_INSET_PX = 48
+
 /**
  * The view that fits the whole track in the viewport with some padding.
  *
  * @param bounds - Track bounds in metres.
  * @param size - Viewport size in pixels.
  * @param paddingPx - Space to leave around the track, in pixels; wide enough for the on-map + and X buttons.
+ * @param topInsetPx - Extra space kept free along the top, in pixels, for the outcomes strip and the gear (SCORE-1).
  * @returns A centred view.
  */
-export function fitView(bounds: Bounds, size: ViewportSize, paddingPx = 52): ViewTransform {
-  // Step 1: the largest scale that fits both width and height.
+export function fitView(bounds: Bounds, size: ViewportSize, paddingPx = 52, topInsetPx = TOP_INSET_PX): ViewTransform {
+  // Step 1: the largest scale that fits both width and the height left below the top inset.
   const w = Math.max(1, bounds.maxX - bounds.minX)
   const h = Math.max(1, bounds.maxY - bounds.minY)
-  const scale = clampScale(Math.min((size.width - 2 * paddingPx) / w, (size.height - 2 * paddingPx) / h))
-  // Step 2: centre the track's middle in the viewport.
+  const inset = Math.min(topInsetPx, Math.max(0, size.height - 2 * paddingPx - 1) / 2)
+  const scale = clampScale(Math.min((size.width - 2 * paddingPx) / w, (size.height - inset - 2 * paddingPx) / h))
+  // Step 2: centre the track's middle in the viewport below the inset.
   const cx = (bounds.minX + bounds.maxX) / 2
   const cy = (bounds.minY + bounds.maxY) / 2
-  return { scale, tx: size.width / 2 - cx * scale, ty: size.height / 2 + cy * scale }
+  return { scale, tx: size.width / 2 - cx * scale, ty: (size.height + inset) / 2 + cy * scale }
 }
 
 /**

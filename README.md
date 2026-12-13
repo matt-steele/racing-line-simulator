@@ -21,7 +21,7 @@ The code is split by category (NFR-11). Each category has one entry point (`inde
 | `src/core/vehicle` | `@core/vehicle` | Car types and baselines loaded from `presets/vehicles.json` (CAR) | `VehicleParams` |
 | `src/core/line` | `@core/line` | Racing line through the track (LINE) | `LineGenerator` |
 | `src/core/solver` | `@core/solver` | Speed, time, G, pedals and steering along a line: point mass on a friction circle, quasi-steady-state sweeps, samples every 0.1 m (SIM) | `SpeedSolver` |
-| `src/core/scoring` | `@core/scoring` | Run versus optimal (SCORE, from M4) | `Scorer` |
+| `src/core/scoring` | `@core/scoring` | Run summary for the outcomes strip (SCORE-1); run versus optimal from M4 | `RunSummary`, `Scorer` |
 | `src/render` | `@render` | SVG drawing layers for the track view (VIZ) | `LayerProps<Data>` |
 | `src/ui` | `@ui` | Editor controls and panels | `ControlProps<Value>` |
 | `src/state` | `@state` | The single serializable scenario store (track, selection, units) and hooks that derive geometry and the line | `ScenarioState` |

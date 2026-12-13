@@ -74,7 +74,29 @@ export function formatLength(metres: number, units: DisplayUnits, decimals?: num
  * @returns The formatted text.
  */
 export function formatSpeed(metresPerSecond: number, units: DisplayUnits): string {
-  // km/h for metric, mph for imperial, whole numbers.
-  const value = metresPerSecond * (units === 'imperial' ? MPH_PER_MPS : KMH_PER_MPS)
-  return `${value.toFixed(0)} ${units === 'imperial' ? 'mph' : 'km/h'}`
+  // A whole number in km/h or mph, then the unit.
+  return `${toDisplaySpeed(metresPerSecond, units).toFixed(0)} ${speedUnit(units)}`
+}
+
+/**
+ * Converts a speed to display units.
+ *
+ * @param metresPerSecond - Speed in m/s.
+ * @param units - Display units.
+ * @returns The speed in km/h (metric) or mph (imperial).
+ */
+export function toDisplaySpeed(metresPerSecond: number, units: DisplayUnits): number {
+  // One multiplier per unit system.
+  return metresPerSecond * (units === 'imperial' ? MPH_PER_MPS : KMH_PER_MPS)
+}
+
+/**
+ * Speed unit label for display.
+ *
+ * @param units - Display units.
+ * @returns "km/h" or "mph".
+ */
+export function speedUnit(units: DisplayUnits): string {
+  // Metric drivers think in km/h, imperial in mph.
+  return units === 'imperial' ? 'mph' : 'km/h'
 }
