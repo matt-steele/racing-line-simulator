@@ -1,10 +1,10 @@
 /**
- * The car panel (CAR-1, CAR-2): pick Kart, Coupe or Open-wheel, then tune aero, power, grip and
- * mass. Opened from the header menu; a bottom sheet on a phone, like the saves panel.
+ * The car panel (CAR-1 to CAR-3): pick Kart, Coupe or Open-wheel and its engine and driven wheels,
+ * then tune aero, power, grip and mass. Opened from the header menu; a bottom sheet on a phone, like the saves panel.
  *
  * @module ui/CarPanel
  */
-import { buildVehicle, getVehiclePreset, TUNE_KEYS, TUNE_RANGE, tuneValue, VEHICLE_TYPES, type TuneKey, type VehicleParams, type VehicleType } from '@core/vehicle'
+import { buildVehicle, DRIVE_OPTIONS, DRIVELINE_LABELS, drivelineOf, getVehiclePreset, POWER_OPTIONS, TUNE_KEYS, TUNE_RANGE, tuneValue, VEHICLE_TYPES, type DriveLayout, type PowerSource, type TuneKey, type VehicleParams, type VehicleType } from '@core/vehicle'
 import { useScenarioStore, useUiStore, type UnitSystem } from '@state'
 import { SegmentedControl } from './SegmentedControl'
 import { SliderControl } from './SliderControl'
@@ -44,7 +44,7 @@ function realValue(key: TuneKey, car: VehicleParams, units: UnitSystem): string 
 /**
  * The car panel.
  *
- * @returns A card with the car type, four sliders and a reset button.
+ * @returns A card with the car type, its driveline, four sliders and a reset button.
  */
 export function CarPanel() {
   // Step 1: the car as chosen and as built, and the store actions.
@@ -53,6 +53,9 @@ export function CarPanel() {
   const setCarType = useScenarioStore((s) => s.setCarType)
   const tuneCar = useScenarioStore((s) => s.tuneCar)
   const resetTune = useScenarioStore((s) => s.resetTune)
+  const setDriveline = useScenarioStore((s) => s.setDriveline)
+  const line = drivelineOf(choice.type, choice.driveline)
+  const named = <V extends PowerSource | DriveLayout>(list: readonly V[]) => list.map((value) => ({ value, label: DRIVELINE_LABELS[value] }))
   const close = () => useUiStore.getState().setCarOpen(false)
   const car = buildVehicle(choice)
   const options = VEHICLE_TYPES.map((t) => ({ value: t, label: getVehiclePreset(t).label }))
@@ -64,6 +67,10 @@ export function CarPanel() {
         <button type="button" className="save-icon" aria-label="Close car" onClick={close}>✕</button>
       </header>
       <SegmentedControl<VehicleType> label="Type" value={choice.type} onChange={setCarType} options={options} />
+      <div className="car-driveline">
+        <SegmentedControl<PowerSource> label="Engine" value={line.power} onChange={(power) => setDriveline({ power })} options={named(POWER_OPTIONS[choice.type])} />
+        {DRIVE_OPTIONS[choice.type].length > 0 && <SegmentedControl<DriveLayout> label="Drive" value={line.drive} onChange={(drive) => setDriveline({ drive })} options={named(DRIVE_OPTIONS[choice.type])} />}
+      </div>
       {TUNE_KEYS.map((key) => (
         <SliderControl key={key} label={NAMES[key]} value={tuneValue(choice, key)} onChange={(v) => tuneCar(key, v)} min={TUNE_RANGE[key].min} max={TUNE_RANGE[key].max} step={TUNE_RANGE[key].step} unit={`% · ${realValue(key, car, units)}`} />
       ))}

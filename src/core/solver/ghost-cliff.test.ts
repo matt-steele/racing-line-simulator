@@ -4,7 +4,7 @@
 import { describe, expect, it } from 'vitest'
 import { arcIntegratorGeometry, type TrackSpec } from '@core/geometry'
 import { widestArcLine } from '@core/line'
-import { getVehiclePreset } from '@core/vehicle'
+import { buildVehicle, DEFAULT_CAR } from '@core/vehicle'
 import { corner, straight } from '@test/track-arbitraries'
 import { defaultInputs } from './default-inputs'
 import { driverCap } from './driver-cap'
@@ -31,8 +31,8 @@ const hairpin = (tightness: number, turnDeg: number): TrackSpec => ({
  * @returns Each lap's time and slowest speed.
  */
 function sweep(spec: TrackSpec): { timeS: number; slowest: number }[] {
-  // Same steps as the app.
-  const car = getVehiclePreset('kart')
+  // Same steps and the same default kart as the app.
+  const car = buildVehicle(DEFAULT_CAR)
   const geometry = arcIntegratorGeometry.compute(spec)
   const line = widestArcLine.compute({ geometry, edgeMarginM: car.widthM / 2 + 0.1 })
   const fastest = quasiSteadySolver.compute({ line, track: geometry, vehicle: car, boundary: 'flyingStartFreeFinish' })

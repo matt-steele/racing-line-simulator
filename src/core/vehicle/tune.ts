@@ -6,6 +6,7 @@
  */
 import type { VehicleParams, VehicleType } from './contract'
 import { VEHICLE_TYPES } from './contract'
+import { parseDriveline, withDriveline, type Driveline } from './driveline'
 import { getVehiclePreset } from './presets'
 
 /** The sliders the user can move (CAR-2). */
@@ -26,6 +27,8 @@ export interface CarChoice {
   readonly type: VehicleType
   /** The slider settings (CAR-2). */
   readonly tune: CarTune
+  /** The power source and driven wheels (CAR-3); missing means the type's default. */
+  readonly driveline?: Driveline
 }
 
 /** The car a new scenario starts with: a kart at its baseline. */
@@ -92,7 +95,7 @@ export function tuneValue(car: CarChoice, key: TuneKey): number {
 }
 
 /**
- * Builds the car to simulate: the type's baseline with every slider applied (CAR-1, CAR-2).
+ * Builds the car to simulate: the type's baseline with every slider and the driveline applied (CAR-1 to CAR-3).
  *
  * @param car - The car choice.
  * @returns Parameters in SI units for the solver and the ghost.
@@ -104,7 +107,9 @@ export function buildVehicle(car: CarChoice): VehicleParams {
   // Step 2: aero sets downforce on the no-to-high scale; drag rises and falls with it. Unset, it is the baseline exactly.
   const downforceClA = car.tune.aero === undefined ? base.downforceClA : scale('aero') * highDownforce(base)
   const dragCdA = Math.max(MIN_DRAG_SHARE * base.dragCdA, base.dragCdA + DRAG_PER_DOWNFORCE * (downforceClA - base.downforceClA))
-  return { ...base, powerW: base.powerW * scale('power'), gripMu: base.gripMu * scale('grip') * scale('mass') ** -LOAD_SENSITIVITY, massKg: base.massKg * scale('mass'), downforceClA, dragCdA }
+  const tuned = { ...base, powerW: base.powerW * scale('power'), gripMu: base.gripMu * scale('grip') * scale('mass') ** -LOAD_SENSITIVITY, massKg: base.massKg * scale('mass'), downforceClA, dragCdA }
+  // Step 3: the driveline sets how power builds, how much grip can push, and adjusts mass and power.
+  return withDriveline(tuned, car.type, car.driveline)
 }
 
 /**
@@ -124,5 +129,6 @@ export function parseCarChoice(raw: unknown): CarChoice | null {
     const v = saved[key]
     if (typeof v === 'number' && Number.isFinite(v)) tune[key] = Math.min(TUNE_RANGE[key].max, Math.max(TUNE_RANGE[key].min, v))
   }
-  return { type: r.type as VehicleType, tune }
+  const driveline = parseDriveline((r as { driveline?: unknown }).driveline)
+  return { type: r.type as VehicleType, tune, ...(driveline ? { driveline } : {}) }
 }

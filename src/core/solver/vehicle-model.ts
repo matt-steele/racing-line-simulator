@@ -27,11 +27,27 @@ export function dragAccel(car: VehicleParams, v: MetersPerSecond): number {
  *
  * @param car - The car.
  * @param v - Speed, m/s.
- * @returns P / (m v), m/s².
+ * @returns P / (m v) times the power curve's share at v, m/s².
  */
 export function powerAccel(car: VehicleParams, v: MetersPerSecond): number {
   // Power is force times speed, so force = P / v. A floor on v keeps it finite at standstill.
-  return car.powerW / (car.massKg * Math.max(v, MIN_POWER_SPEED))
+  // The driveline's power curve gives the share of peak power on tap at this speed (CAR-3).
+  const curve = car.powerCurve
+  const share = curve && curve.fullAtMps > 0 ? curve.lowShare + (1 - curve.lowShare) * Math.min(1, v / curve.fullAtMps) : 1
+  return (share * car.powerW) / (car.massKg * Math.max(v, MIN_POWER_SPEED))
+}
+
+/**
+ * The part of the tyres' drive limit the driven wheels can use (CAR-3): all of it with every wheel
+ * driven, less when only one axle pushes.
+ *
+ * @param car - The car.
+ * @param tyreLimit - The tyres' drive limit from the grip model, m/s².
+ * @returns m/s².
+ */
+export function tractionAccel(car: VehicleParams, tyreLimit: number): number {
+  // A missing share means every wheel is driven.
+  return (car.driveShare ?? 1) * tyreLimit
 }
 
 /**
