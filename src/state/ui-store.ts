@@ -26,6 +26,8 @@ export interface UiState {
   readonly selectedRibbon: RibbonSelection | null
   /** Where the user tapped the line with the Inputs tool, while the Brake / Throttle chooser is open, or null. Not kept on reload. */
   readonly inputSpot: InputSpot | null
+  /** The info marker whose card is open, by id, or null (SCORE-1). Not kept on reload. */
+  readonly selectedInfo: string | null
   /** The line point whose card is open, by id, or null (LINE-3). Not kept on reload. */
   readonly selectedPoint: string | null
   /** Where the user tapped the track with the Line tool, while the Entry / Apex / Exit chooser is open, or null (Matt, Dec 13). Not kept on reload. */
@@ -89,6 +91,8 @@ export interface UiActions {
   setSelectedRibbon(selection: RibbonSelection | null): void
   /** Opens the Brake / Throttle chooser at a tap, or closes it with null. */
   setInputSpot(spot: InputSpot | null): void
+  /** Opens an info marker's card, or closes it with null; opening it closes a ribbon's card. */
+  setSelectedInfo(id: string | null): void
   /** Opens a line point's card, or closes it with null; closes the Entry / Apex / Exit chooser. */
   setSelectedPoint(id: string | null): void
   /** Opens the Entry / Apex / Exit chooser at a tap, or closes it with null; opening it closes any point's card. */
@@ -96,7 +100,7 @@ export interface UiActions {
 }
 
 /** Starting layout: editor mode on, so a new user can build a track straight away, and the outcomes strip open. */
-export const INITIAL_UI: UiState = { editorOn: true, outcomesOpen: true, carOpen: false, tool: 'line', cardOffset: { x: 0, y: 0 }, selectedRibbon: null, inputSpot: null, selectedPoint: null, lineSpot: null }
+export const INITIAL_UI: UiState = { editorOn: true, outcomesOpen: true, carOpen: false, tool: 'line', cardOffset: { x: 0, y: 0 }, selectedRibbon: null, inputSpot: null, selectedInfo: null, selectedPoint: null, lineSpot: null }
 
 /** Key used in local storage. */
 const STORAGE_KEY = 'rls-ui'
@@ -142,9 +146,10 @@ export const useUiStore = create<UiState & UiActions>()(
       setEditorOn: (editorOn) => set({ editorOn }),
       setOutcomesOpen: (outcomesOpen) => set({ outcomesOpen }),
       setCarOpen: (carOpen) => set({ carOpen }),
-      setTool: (tool) => set({ tool, selectedRibbon: null, inputSpot: null, selectedPoint: null, lineSpot: null }),
+      setTool: (tool) => set({ tool, selectedRibbon: null, inputSpot: null, selectedInfo: null, selectedPoint: null, lineSpot: null }),
       setCardOffset: (cardOffset) => set({ cardOffset }),
-      setSelectedRibbon: (selectedRibbon) => set({ selectedRibbon }),
+      setSelectedRibbon: (selectedRibbon) => set(selectedRibbon ? { selectedRibbon, selectedInfo: null } : { selectedRibbon }),
+      setSelectedInfo: (selectedInfo) => set(selectedInfo ? { selectedInfo, selectedRibbon: null } : { selectedInfo }),
       setInputSpot: (inputSpot) => set({ inputSpot }),
       setSelectedPoint: (selectedPoint) => set({ selectedPoint, lineSpot: null }),
       setLineSpot: (lineSpot) => set(lineSpot ? { lineSpot, selectedPoint: null } : { lineSpot }),
