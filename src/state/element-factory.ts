@@ -4,7 +4,7 @@
  *
  * @module state/element-factory
  */
-import { DEFAULT_TIGHTNESS, type TrackElementKind, type TrackElementSpec } from '@core/geometry'
+import { CHICANE_RESTRICTION, DEFAULT_TIGHTNESS, type TrackElementKind, type TrackElementSpec } from '@core/geometry'
 
 /**
  * Makes a new element of a kind.
@@ -29,7 +29,7 @@ export function createElement(kind: TrackElementKind, id: string, widthM: number
       apexType: 'single',
     }
   }
-  if (kind === 'chicane') return { id, kind, widthM, direction: 'left-right', restriction: 'medium' }
+  if (kind === 'chicane') return { id, kind, widthM, direction: 'left-right', restriction: CHICANE_RESTRICTION.medium }
   return { id, kind, widthM }
 }
 

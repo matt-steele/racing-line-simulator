@@ -2,7 +2,7 @@
 import { describe, expect, it } from 'vitest'
 import { chicane, corner, straight } from '@test/track-arbitraries'
 import { arcIntegratorGeometry } from './builder'
-import { defaultCornerRadius, defaultLengthM, HAIRPIN_INSIDE_RADIUS_M, MIN_STRAIGHT_LENGTH_M } from './defaults'
+import { CHICANE_RESTRICTION, defaultCornerRadius, defaultLengthM, HAIRPIN_INSIDE_RADIUS_M, MIN_STRAIGHT_LENGTH_M } from './defaults'
 import { lengthRangeM, minimumLengthM } from './limits'
 import { startBefore, TRACK_ORIGIN } from './prepend'
 import { describeGeometryContract } from './geometry-contract.suite'
@@ -80,8 +80,8 @@ describe('corner attributes visibly change the geometry (TRK-4)', () => {
 
 describe('chicanes (TRK-5)', () => {
   /** Sideways offset and forward distance of a chicane with default length, in track widths (8 m). */
-  const measure = (restriction: 'open' | 'medium' | 'tight') => {
-    const g = build({ elements: [straight('s'), chicane('c', { restriction })] })
+  const measure = (name: keyof typeof CHICANE_RESTRICTION) => {
+    const g = build({ elements: [straight('s'), chicane('c', { restriction: CHICANE_RESTRICTION[name] })] })
     const startX = g.elements[1]!.start.x
     return { offset: Math.abs(endOf(g).y) / 8, forward: (endOf(g).x - startX) / 8, g }
   }

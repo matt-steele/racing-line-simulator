@@ -1,13 +1,20 @@
 // Tests for the corner sliders' wording and snapping (TRK-4).
 import { describe, expect, it, vi } from 'vitest'
 import { fireEvent, render, screen } from '@testing-library/react'
-import { changeLabel } from './describe'
+import { changeLabel, restrictionLabel } from './describe'
 import { snapToMiddle } from './slider-math'
 import { SpectrumSlider } from './SpectrumSlider'
 
 const words = { down: 'Decreasing', middle: 'Constant', up: 'Increasing' }
 
 describe('slider wording', () => {
+  it('names the chicane restriction from open to tight, medium in the middle (TRK-5)', () => {
+    expect(restrictionLabel(0)).toBe('Open')
+    expect(restrictionLabel(0.5)).toBe('Medium')
+    expect(restrictionLabel(0.75)).toBe('Fairly tight')
+    expect(restrictionLabel(1)).toBe('Tight')
+  })
+
   it('names a change slider by side and size', () => {
     expect(changeLabel(0, words)).toBe('Constant')
     expect(changeLabel(-0.3, words)).toBe('Slightly decreasing')

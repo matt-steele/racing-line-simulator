@@ -18,8 +18,11 @@ export type ApexType = 'single' | 'multi'
 /** Order of the two corners in a chicane (TRK-5). */
 export type ChicaneDirection = 'left-right' | 'right-left'
 
-/** How tight a chicane is (TRK-5). Tighter means more lateral offset in less distance. */
-export type ChicaneRestriction = 'open' | 'medium' | 'tight'
+/**
+ * How tight a chicane is, on a smooth slider (TRK-5): 0 is open, 0.5 medium and 1 tight.
+ * Tighter means more sideways offset in less distance.
+ */
+export type ChicaneRestriction = number
 
 /** Fields shared by every element. */
 interface ElementSpecBase {
@@ -77,7 +80,7 @@ export interface ChicaneSpec extends ElementSpecBase, SettableLength {
   readonly kind: 'chicane'
   /** Order of the two corners. */
   readonly direction: ChicaneDirection
-  /** How tight it is. */
+  /** How tight it is, 0 open to 1 tight (0.5 medium). */
   readonly restriction: ChicaneRestriction
 }
 

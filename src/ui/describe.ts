@@ -29,3 +29,16 @@ export function changeLabel(change: number, words: { down: string; middle: strin
   const word = change < 0 ? words.down : words.up
   return size < 0.5 ? `Slightly ${word.toLowerCase()}` : word
 }
+
+/**
+ * Plain-words name for a point on the chicane restriction slider (TRK-5).
+ *
+ * @param restriction - 0 open to 1 tight; 0.5 is medium.
+ * @returns For example "Open", "Fairly tight" or "Medium".
+ */
+export function restrictionLabel(restriction: number): string {
+  // Five even bands across the slider, with Medium in the middle.
+  const names = ['Open', 'Fairly open', 'Medium', 'Fairly tight', 'Tight'] as const
+  const band = Math.min(names.length - 1, Math.max(0, Math.floor(restriction * names.length)))
+  return names[band]!
+}
