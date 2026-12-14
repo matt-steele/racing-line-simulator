@@ -75,6 +75,13 @@ describe('car save format (PREF-2, TRK-9)', () => {
   })
 })
 
+describe('closed circuits (TRK-12)', () => {
+  it('keeps a closed track closed through a save', () => {
+    const closed = { ...SAMPLE, track: { ...SAMPLE.track, closed: true } }
+    expect(decodeScenario(JSON.parse(JSON.stringify(encodeScenario(closed))))?.track.closed).toBe(true)
+  })
+})
+
 describe('background image (TRK-13)', () => {
   const background = { assetId: 'img-1', centreX: 1, centreY: 2, rotationRad: 0.5, widthM: 80, aspect: 0.5, opacity: 0.7, locked: false, hidden: true }
 

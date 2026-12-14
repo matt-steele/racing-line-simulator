@@ -6,8 +6,8 @@
  *
  * @module ui/map-anchors
  */
-import { trackAt, type TrackGeometry } from '@core/geometry'
-import { screenDirection, trackToScreen, type Projection } from '@render'
+import { trackAt, type LoopGap, type TrackGeometry } from '@core/geometry'
+import { formatLength, screenDirection, trackToScreen, type DisplayUnits, type Projection } from '@render'
 import type { Vec2 } from '@core/units'
 
 /** Gap between the track's open end and the centre of the + button, in pixels. */
@@ -106,4 +106,38 @@ export function seamAnchor(geometry: TrackGeometry, projection: Projection, inde
   // Step 3: push out past the edge by a fixed number of pixels, in the on-screen outward direction.
   const outward = screenDirection(projection, join, { x: -Math.sin(join.heading) * side, y: Math.cos(join.heading) * side })
   return { x: edge.x + outward.x * SEAM_GAP_PX, y: edge.y + outward.y * SEAM_GAP_PX }
+}
+
+/** Gap between the track's right edge at the start line and the button's centre, pixels. */
+const LOOP_GAP_PX = 34
+
+/** Closest the button's centre comes to the map's edge, pixels. */
+export const LOOP_EDGE_PX = 56
+
+/**
+ * Where the loop button sits: just off the right edge of the track at the start line, clear of the + buttons at the ends.
+ *
+ * @param geometry - The track.
+ * @param projection - The view's projection.
+ * @returns The button's centre, pixels.
+ */
+export function loopAnchor(geometry: TrackGeometry, projection: Projection): Vec2 {
+  // Step out from the start's right edge along the projected right normal.
+  const pose = trackAt(geometry, 0)
+  const right = { x: Math.sin(pose.heading), y: -Math.cos(pose.heading) }
+  const edge = projection.toScreen({ x: pose.x + right.x * pose.halfWidthM, y: pose.y + right.y * pose.halfWidthM })
+  const dir = screenDirection(projection, pose, right)
+  return { x: edge.x + dir.x * LOOP_GAP_PX, y: edge.y + dir.y * LOOP_GAP_PX }
+}
+
+/**
+ * How far apart the ends are, for the broken-loop note.
+ *
+ * @param gap - The gap between the ends.
+ * @param units - Display units.
+ * @returns For example "3.2 m, 7° apart".
+ */
+export function gapText(gap: LoopGap, units: DisplayUnits): string {
+  // Distance in the chosen units, heading in whole degrees.
+  return `${formatLength(gap.distanceM, units)}, ${Math.round(Math.abs((gap.headingRad * 180) / Math.PI))}° apart`
 }

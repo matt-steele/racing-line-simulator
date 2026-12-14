@@ -10,6 +10,7 @@ import type { TrackElementKind, TrackGeometry } from '@core/geometry'
 import type { Projection } from '@render'
 import { MIN_ELEMENTS, useScenarioStore } from '@state'
 import { KIND_LABELS } from './describe'
+import { LoopControl } from './LoopControl'
 import { addAnchor, deleteAnchor, seamAnchor, startAddAnchor } from './map-anchors'
 
 /** Gap kept between a map button's centre and the edge of the map, in pixels. */
@@ -140,11 +141,12 @@ function AddButtons({ geometry, projection }: MapEditControlsProps) {
   const seams = geometry.elements.slice(1).map((_, i) => ({ index: i + 1, at: seamAnchor(geometry, projection, i + 1) }))
   return (
     <>
-      <AddButton at={startAddAnchor(geometry, projection)} label="Add before start" testId="add-start" onChoose={prependElement} />
+      {/* A closed circuit has no open ends to build from (TRK-12). */}
+      {!geometry.closed && <AddButton at={startAddAnchor(geometry, projection)} label="Add before start" testId="add-start" onChoose={prependElement} />}
       {seams.map(({ index, at }) =>
         at ? <AddButton key={index} at={at} seam label={`Insert between elements ${index} and ${index + 1}`} testId={`add-seam-${index}`} onChoose={(kind) => insertElement(kind, index)} /> : null,
       )}
-      <AddButton at={addAnchor(geometry, projection)} label="Add element" testId="add-end" onChoose={addElement} />
+      {!geometry.closed && <AddButton at={addAnchor(geometry, projection)} label="Add element" testId="add-end" onChoose={addElement} />}
     </>
   )
 }
@@ -168,6 +170,7 @@ export function MapEditControls({ geometry, projection }: MapEditControlsProps) 
   return (
     <>
       <AddButtons geometry={geometry} projection={projection} />
+      <LoopControl geometry={geometry} projection={projection} />
       {at && selectedId && (
         <button type="button" className="map-delete" style={clampedPosition(at)} aria-label={`Delete element ${index + 1}`} onClick={() => removeElement(selectedId)}>
           <span aria-hidden="true">✕</span>

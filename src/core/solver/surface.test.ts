@@ -55,7 +55,7 @@ describe('track conditions (SIM-6)', () => {
 })
 
 describe('start and finish mode (SIM-8)', () => {
-  it('offers flying start, free finish as the one v1 mode', () => {
-    expect(BOUNDARY_MODES).toEqual(['flyingStartFreeFinish'])
+  it('offers flying start, free finish, and a closed lap for circuits (TRK-12)', () => {
+    expect(BOUNDARY_MODES).toEqual(['flyingStartFreeFinish', 'closedLap'])
   })
 })

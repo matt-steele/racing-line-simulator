@@ -14,13 +14,14 @@ import type { VehicleParams } from '@core/vehicle'
  *
  * - `flyingStartFreeFinish`: the car arrives at the start at its straight-line top
  *   speed, or slower if it must already brake for the first bend, and may keep
- *   accelerating at the finish. The only mode in v1; a closed-lap mode can be
- *   added in v2 without changing callers.
+ *   accelerating at the finish. Used for point-to-point tracks.
+ * - `closedLap`: for a circuit (TRK-12). The car crosses the start line at the speed it
+ *   finishes the lap with, so the speed at the finish equals the speed at the start.
  */
-export type BoundaryMode = 'flyingStartFreeFinish'
+export type BoundaryMode = 'flyingStartFreeFinish' | 'closedLap'
 
 /** Every boundary mode the solver supports. */
-export const BOUNDARY_MODES: readonly BoundaryMode[] = ['flyingStartFreeFinish']
+export const BOUNDARY_MODES: readonly BoundaryMode[] = ['flyingStartFreeFinish', 'closedLap']
 
 /** Input to a speed solver. */
 export interface SolverInput {

@@ -1711,6 +1711,33 @@ button:disabled {
   }
 }
 
+/* Close or open the loop, beside the start line (TRK-12). */
+.map-loop {
+  position: absolute;
+  z-index: 4;
+  min-height: 2.5rem;
+  padding: 0 0.9rem;
+  border: 2px dashed var(--accent);
+  border-radius: 999px;
+  background: rgb(15 23 42 / 0.9);
+  color: var(--accent);
+  font-size: 0.85rem;
+  font-weight: 600;
+  white-space: nowrap;
+  transform: translate(-50%, -50%);
+  backdrop-filter: blur(6px);
+  cursor: pointer;
+}
+
+.map-loop[aria-pressed='true'] {
+  border-style: solid;
+}
+
+.map-loop-broken {
+  border-color: #fbbf24;
+  color: #fbbf24;
+}
+
 /* ---------- Background image (TRK-13) ---------- */
 
 .background-frame {

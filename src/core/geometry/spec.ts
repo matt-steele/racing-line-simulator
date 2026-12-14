@@ -106,4 +106,10 @@ export interface TrackSpec {
    * Leave out for no rotation.
    */
   readonly rotationRad?: number
+  /**
+   * True when the user has closed the track into a circuit (TRK-12). The geometry closes it
+   * only while the last element ends within the loop tolerance (`LOOP_TOLERANCE`) of the first one's start;
+   * otherwise it stays open until the ends line up again. Leave out for an open track.
+   */
+  readonly closed?: boolean
 }
