@@ -8,6 +8,7 @@
  * @module storage/key-value-storage
  */
 import type { ScenarioStorage, WorkingCopy } from './contract'
+import { createAssetStore } from './asset-store'
 import { decodeCar, encodeCar } from './car-format'
 import { decodeScenario, encodeScenario } from './format'
 import { createNamedStore, writeJson, type KeyValueBackend } from './named-store'
@@ -35,11 +36,12 @@ export function createKeyValueStorage(backend: KeyValueBackend, options: KeyValu
   // Step 1: key names and the clock.
   const prefix = options.prefix ?? 'rls-saves'
   const now = options.now ?? Date.now
-  // Step 2: scenarios and cars are two named stores under their own keys, plus the working copy.
+  // Step 2: scenarios and cars are two named stores under their own keys, plus images and the working copy.
   return {
     id: options.id,
     ...createNamedStore(backend, prefix, now, { encode: encodeScenario, decode: decodeScenario }),
     cars: createNamedStore(backend, `${prefix}-cars`, now, { encode: encodeCar, decode: decodeCar }),
+    assets: createAssetStore(backend, `${prefix}-assets`),
     saveWorking: async (copy: WorkingCopy) => writeJson(backend, `${prefix}-working`, { openId: copy.openId, file: encodeScenario(copy.data) }),
     loadWorking: async () => loadWorking(backend, `${prefix}-working`),
   }

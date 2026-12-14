@@ -47,7 +47,8 @@ export function encodeScenario(data: ScenarioData): SaveFile {
   const added = data.addedPoints && data.addedPoints.length > 0 ? { addedPoints: data.addedPoints } : {}
   const plan = data.inputEdits && Object.keys(data.inputEdits).length > 0 ? { inputEdits: data.inputEdits } : {}
   const car = data.car && (data.car.type !== 'kart' || Object.keys(data.car.tune).length > 0 || data.car.driveline) ? { car: data.car } : {}
-  return { ...file, ...edits, ...added, ...plan, ...car }
+  const background = data.background ? { background: data.background } : {}
+  return { ...file, ...edits, ...added, ...plan, ...car, ...background }
 }
 
 /**
@@ -106,6 +107,25 @@ function inputEditsOf(raw: unknown): Pick<ScenarioData, 'inputEdits'> {
 }
 
 /**
+ * The background image of a save, checked field by field (TRK-13).
+ *
+ * @param raw - Whatever the save holds under `background`.
+ * @returns The background, or nothing when there is none or it is damaged.
+ */
+function backgroundOf(raw: unknown): Pick<ScenarioData, 'background'> {
+  // Step 1: it needs an asset id and finite numbers, with a positive size.
+  const b = raw as Record<string, unknown> | null
+  if (!b || typeof b !== 'object' || typeof b.assetId !== 'string') return {}
+  const numbers = ['centreX', 'centreY', 'rotationRad', 'widthM', 'aspect', 'opacity'].map((k) => b[k])
+  if (!numbers.every((v) => typeof v === 'number' && Number.isFinite(v))) return {}
+  const [centreX, centreY, rotationRad, widthM, aspect, opacity] = numbers as number[]
+  if (widthM! <= 0 || aspect! <= 0) return {}
+  // Step 2: opacity is held to 0 to 1; missing flags read as unlocked and shown.
+  const background = { assetId: b.assetId, centreX: centreX!, centreY: centreY!, rotationRad: rotationRad!, widthM: widthM!, aspect: aspect!, opacity: Math.min(1, Math.max(0, opacity!)), locked: b.locked === true, hidden: b.hidden === true }
+  return { background }
+}
+
+/**
  * Runs the upgrade steps from a save's version up to the current one.
  *
  * @param raw - The parsed save, at its own version.
@@ -143,5 +163,5 @@ export function decodeScenario(raw: unknown): ScenarioData | null {
   const lineEdits = edits && typeof edits === 'object' ? { lineEdits: edits as ScenarioData['lineEdits'] } : {}
   const addedPoints = Array.isArray(current.addedPoints) ? { addedPoints: current.addedPoints.filter(isAddedPoint) } : {}
   const car = parseCarChoice(current.car)
-  return { track: current.track, ...lineEdits, ...addedPoints, ...inputEditsOf(current.inputEdits), ...(car ? { car } : {}) }
+  return { track: current.track, ...lineEdits, ...addedPoints, ...inputEditsOf(current.inputEdits), ...(car ? { car } : {}), ...backgroundOf(current.background) }
 }

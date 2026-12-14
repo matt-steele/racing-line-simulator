@@ -95,6 +95,27 @@ export function describeStorageContract(name: string, make: (now: () => number) 
       expect(await storage.cars.list()).toEqual([])
     })
 
+    it('keeps a background image reference with the scenario (TRK-13)', async () => {
+      const storage = fresh()
+      const background = { assetId: 'img-1', centreX: 4, centreY: -3, rotationRad: 0.2, widthM: 150, aspect: 0.75, opacity: 0.6, locked: true, hidden: false }
+      const saved = await storage.save('Traced', { ...SAMPLE, background })
+      expect((await storage.load(saved.id))?.data.background).toEqual(background)
+    })
+
+    it('stores images once by content, loads them by id, and prunes unused ones (TRK-13)', async () => {
+      const storage = fresh()
+      const a = await storage.assets.put('data:image/jpeg;base64,AAAA')
+      const again = await storage.assets.put('data:image/jpeg;base64,AAAA')
+      const b = await storage.assets.put('data:image/jpeg;base64,BBBB')
+      expect(again).toBe(a)
+      expect(b).not.toBe(a)
+      expect(await storage.assets.load(a)).toBe('data:image/jpeg;base64,AAAA')
+      expect(await storage.assets.load('img-missing')).toBeNull()
+      await storage.assets.prune(new Set([b]))
+      expect(await storage.assets.load(a)).toBeNull()
+      expect(await storage.assets.load(b)).toBe('data:image/jpeg;base64,BBBB')
+    })
+
     it('names a blank save Untitled', async () => {
       const storage = fresh()
       expect((await storage.save('   ', SAMPLE)).name).toBe('Untitled')

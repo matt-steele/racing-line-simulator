@@ -17,7 +17,7 @@ import { withCarType } from './car-edits'
 import { createElement, switchKind, type KindMemory } from './element-factory'
 import { EMPTY_HISTORY, record, redo, undo, type History } from './history'
 import { nextIdFor, type OpenSave } from './scenario-io'
-import type { ScenarioData } from '@storage'
+import type { SavedBackground, ScenarioData } from '@storage'
 
 /** Display units (PREF-1). The simulation is always SI. */
 export type UnitSystem = 'metric' | 'imperial'
@@ -45,6 +45,8 @@ export interface ScenarioState {
   readonly inputEdits: Readonly<Record<string, RibbonEdit>>
   /** The car and its slider settings (CAR-1, CAR-2). */
   readonly car: CarChoice
+  /** The photo or plan behind the track, or null for none (TRK-13). */
+  readonly background: SavedBackground | null
   /** The named save this scenario came from or was last saved as, or null (PREF-2). */
   readonly openSave: OpenSave | null
   /** Undo and redo stacks of {@link UndoSnapshot}s (LINE-5). */
@@ -52,7 +54,7 @@ export interface ScenarioState {
 }
 
 /** The part of the state that undo and redo restore: everything the user edits. */
-export type UndoSnapshot = Pick<ScenarioState, 'track' | 'kindMemory' | 'nextId' | 'lineEdits' | 'addedPoints' | 'inputEdits' | 'car' | 'openSave'>
+export type UndoSnapshot = Pick<ScenarioState, 'track' | 'kindMemory' | 'nextId' | 'lineEdits' | 'addedPoints' | 'inputEdits' | 'car' | 'background' | 'openSave'>
 
 /** The store's actions. */
 export interface ScenarioActions {
@@ -106,6 +108,10 @@ export interface ScenarioActions {
   loadCar(car: CarChoice): void
   /** Turns the whole track to a rotation, radians, about a world pivot that stays put (TRK-18). One drag is one undo step. */
   rotateTrack(rotationRad: number, pivot: { x: number; y: number }): void
+  /** Puts an image behind the track, replacing any other, or removes it with null (TRK-13). Undoable. */
+  setBackground(background: SavedBackground | null): void
+  /** Changes the background's place, size, opacity, lock or visibility (TRK-13). Edits with the same key in quick succession (one drag) make one undo step. */
+  editBackground(patch: Partial<Omit<SavedBackground, 'assetId' | 'aspect'>>, key?: string): void
   /** Opens a saved scenario in place of the current one (PREF-2). Undoable, so a mistaken load costs nothing. */
   loadScenario(data: ScenarioData, openSave: OpenSave | null): void
   /** Puts back the autosaved scenario at startup (PREF-2), with no undo step. */
@@ -131,6 +137,7 @@ export const INITIAL_STATE: ScenarioState = {
   addedPoints: [],
   inputEdits: {},
   car: DEFAULT_CAR,
+  background: null,
   openSave: null,
   history: EMPTY_HISTORY,
 }
@@ -141,7 +148,7 @@ export const INITIAL_STATE: ScenarioState = {
  * @param state - Any scenario state.
  * @returns Its track, type memory, id counter, line edits and open save.
  */
-const snapshotOf = (state: ScenarioState): UndoSnapshot => ({ track: state.track, kindMemory: state.kindMemory, nextId: state.nextId, lineEdits: state.lineEdits, addedPoints: state.addedPoints, inputEdits: state.inputEdits, car: state.car, openSave: state.openSave })
+const snapshotOf = (state: ScenarioState): UndoSnapshot => ({ track: state.track, kindMemory: state.kindMemory, nextId: state.nextId, lineEdits: state.lineEdits, addedPoints: state.addedPoints, inputEdits: state.inputEdits, car: state.car, background: state.background, openSave: state.openSave })
 
 /**
  * The state fields a loaded scenario replaces (PREF-2).
@@ -150,7 +157,7 @@ const snapshotOf = (state: ScenarioState): UndoSnapshot => ({ track: state.track
  * @param openSave - The named save it came from, or null for the autosaved working copy with no name.
  * @returns The patch: the track and line edits, a fresh id counter and type memory, and no selection.
  */
-const loaded = (data: ScenarioData, openSave: OpenSave | null): Partial<ScenarioState> => ({ track: data.track, lineEdits: data.lineEdits ?? {}, addedPoints: data.addedPoints ?? [], inputEdits: data.inputEdits ?? {}, car: data.car ?? DEFAULT_CAR, nextId: nextIdFor(data.track), kindMemory: {}, selectedId: null, openSave })
+const loaded = (data: ScenarioData, openSave: OpenSave | null): Partial<ScenarioState> => ({ track: data.track, lineEdits: data.lineEdits ?? {}, addedPoints: data.addedPoints ?? [], inputEdits: data.inputEdits ?? {}, car: data.car ?? DEFAULT_CAR, background: data.background ?? null, nextId: nextIdFor(data.track), kindMemory: {}, selectedId: null, openSave })
 
 /**
  * Applies an edit and records the state before it as an undo step (NFR-5).
@@ -323,6 +330,8 @@ export const useScenarioStore = create<ScenarioState & ScenarioActions>()((set, 
   resetTune: () => set((state) => (Object.keys(state.car.tune).length > 0 ? commit(state, { car: { ...state.car, tune: {} } }) : state)),
   loadCar: (car) => set((state) => commit(state, { car })),
   rotateTrack: (rotationRad, pivot) => set((state) => commit(state, { track: rotated(state.track, rotationRad, pivot) }, 'rotate')),
+  setBackground: (background) => set((state) => commit(state, { background })),
+  editBackground: (patch, key) => set((state) => (state.background ? commit(state, { background: { ...state.background, ...patch } }, key ? `background:${key}` : null) : state)),
   loadScenario: (data, openSave) => set((state) => commit(state, loaded(data, openSave))),
   restoreScenario: (data, openSave) => set({ ...loaded(data, openSave), history: EMPTY_HISTORY }),
   setOpenSave: (openSave) => set({ openSave }),

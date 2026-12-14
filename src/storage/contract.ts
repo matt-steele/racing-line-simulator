@@ -60,6 +60,32 @@ export interface SavedRibbonEdit {
 }
 
 /**
+ * A photo or plan shown behind the track, as saved (TRK-13). Only a reference to the
+ * pixels is saved here; the image itself sits in the storage's {@link AssetStore}.
+ * It has its own place in the world, so turning the track never turns the photo (TRK-18).
+ */
+export interface SavedBackground {
+  /** Id of the image in the asset store. */
+  readonly assetId: string
+  /** World x of the image's centre, metres. */
+  readonly centreX: number
+  /** World y of the image's centre, metres. */
+  readonly centreY: number
+  /** Turn of the image, radians, counter-clockwise; independent of the track's rotation. */
+  readonly rotationRad: number
+  /** Width of the image on the ground, metres; its height follows the image's own shape. */
+  readonly widthM: number
+  /** Height over width of the image, so it can be drawn before its pixels have loaded. */
+  readonly aspect: number
+  /** How solid the image is drawn, 0 (invisible) to 1 (solid). */
+  readonly opacity: number
+  /** True when moving, turning and scaling are all locked. */
+  readonly locked: boolean
+  /** True while the image is hidden; it keeps its place for when it is shown again. */
+  readonly hidden: boolean
+}
+
+/**
  * Everything a saved scenario holds: the track and the user's work on it.
  * Fields added later are optional, so older saves still load (TRK-9).
  */
@@ -74,6 +100,8 @@ export interface ScenarioData {
   readonly inputEdits?: Readonly<Record<string, SavedRibbonEdit>>
   /** The car type and its slider settings; missing means a kart at its baseline (CAR-1, CAR-2). */
   readonly car?: CarChoice
+  /** The image behind the track; missing means none (TRK-13). */
+  readonly background?: SavedBackground
 }
 
 /** One entry in the list of saves: enough to show it without loading it. */
@@ -120,6 +148,19 @@ export interface WorkingCopy {
   readonly openId: string | null
 }
 
+/**
+ * Images kept beside the saves, such as background photos (TRK-13). Scenarios hold only an
+ * asset id, so one photo used by many saves is stored once and saves stay small.
+ */
+export interface AssetStore {
+  /** Stores an image given as a data URL and returns its id. The id comes from the content, so the same image always gets the same id. */
+  put(dataUrl: string): Promise<string>
+  /** The image's data URL, or null if there is none. */
+  load(assetId: string): Promise<string | null>
+  /** Deletes every stored image whose id is not in the set. */
+  prune(keep: ReadonlySet<string>): Promise<void>
+}
+
 /** Thrown when storage refuses a write, for example when the device is out of space. */
 export class StorageError extends Error {
   /**
@@ -139,6 +180,8 @@ export interface ScenarioStorage extends NamedStore<ScenarioData> {
   readonly id: string
   /** The named car saves, kept apart from the scenarios. */
   readonly cars: NamedStore<CarChoice>
+  /** Images the scenarios refer to, such as background photos (TRK-13). */
+  readonly assets: AssetStore
   /** Keeps the scenario being worked on, replacing the last one (PREF-2 autosave). Not listed as a named save. */
   saveWorking(copy: WorkingCopy): Promise<void>
   /** The scenario being worked on when the app last ran, or null if there is none or it cannot be read. */
