@@ -5,6 +5,7 @@
  */
 import { useId } from 'react'
 import type { ControlProps } from './contract'
+import { TypedValue } from './TypedValue'
 
 /** Extra props for the slider. */
 export interface SliderExtra {
@@ -22,6 +23,8 @@ export interface SliderExtra {
   readonly detail?: string
   /** Marks under the slider, at values in the units it shows; `on` highlights one. */
   readonly ticks?: readonly SliderTick[]
+  /** True lets the user tap the readout and type any value in the range, finer than the slider's steps (Matt, Dec 14). */
+  readonly typeable?: boolean
 }
 
 /** A mark under the slider. */
@@ -48,10 +51,11 @@ export interface SliderTick {
  * @param props.decimals - Decimal places in the readout.
  * @param props.detail - Extra words after the readout.
  * @param props.ticks - Marks under the slider.
+ * @param props.typeable - True makes the readout tappable to type a value.
  * @param props.disabled - Disables the slider.
  * @returns The labelled range input with its readout.
  */
-export function SliderControl({ value, onChange, label, min, max, step, unit, decimals = 0, detail, ticks, disabled }: ControlProps<number> & SliderExtra) {
+export function SliderControl({ value, onChange, label, min, max, step, unit, decimals = 0, detail, ticks, typeable, disabled }: ControlProps<number> & SliderExtra) {
   // Show the value next to the label so it is readable while a thumb covers the track.
   const id = useId()
   const shown = Math.min(max, Math.max(min, value))
@@ -60,9 +64,13 @@ export function SliderControl({ value, onChange, label, min, max, step, unit, de
       <label htmlFor={id} className="control-label control-label-row">
         <span>{label}</span>
         <span className="control-readout">
-          <output htmlFor={id} className="control-value">
-            {shown.toFixed(decimals)} {unit}
-          </output>
+          {typeable ? (
+            <TypedValue value={shown} unit={unit} min={min} max={max} label={label} onCommit={onChange} />
+          ) : (
+            <output htmlFor={id} className="control-value">
+              {shown.toFixed(decimals)} {unit}
+            </output>
+          )}
           {detail && <span className="control-detail"> · {detail}</span>}
         </span>
       </label>

@@ -66,7 +66,7 @@ export function CornerFields({ spec, units, onPatch, widthField }: CornerFieldsP
     <>
       <SegmentedControl label="Direction" value={spec.direction} onChange={(direction) => onPatch({ direction })} options={[{ value: 'left', label: 'Left' }, { value: 'right', label: 'Right' }]} />
       <SegmentedControl label="Apex" value={spec.apexType} onChange={(apexType) => onPatch({ apexType })} options={[{ value: 'single', label: 'Single' }, { value: 'multi', label: 'Double' }]} />
-      <SliderControl label="Degrees" value={spec.turnDeg} onChange={(turnDeg) => onPatch({ turnDeg })} min={0} max={MAX_TURN_DEG} step={5} unit="°" />
+      <SliderControl label="Degrees" value={spec.turnDeg} onChange={(turnDeg) => onPatch({ turnDeg })} min={0} max={MAX_TURN_DEG} step={1} unit="°" typeable />
       <SpectrumSlider
         label="Radius"
         value={spec.tightness}
