@@ -2003,3 +2003,45 @@ button:disabled {
   font: inherit;
   text-align: right;
 }
+
+/* Shown instead of a blank page when the app fails while drawing (Matt, Dec 14). */
+.crash-screen {
+  display: flex;
+  flex-direction: column;
+  gap: 0.75rem;
+  max-width: 32rem;
+  margin: 3rem auto;
+  padding: 1.25rem;
+  border-radius: var(--radius);
+  background: var(--panel);
+}
+
+.crash-screen h1 {
+  margin: 0;
+  font-size: 1.25rem;
+}
+
+.crash-error {
+  overflow-x: auto;
+  padding: 0.75rem;
+  border-radius: 8px;
+  background: var(--panel-raised);
+  color: var(--danger);
+  white-space: pre-wrap;
+}
+
+.crash-actions {
+  display: flex;
+  flex-direction: column;
+  gap: 0.5rem;
+}
+
+.crash-screen button {
+  min-height: var(--tap);
+  padding: 0 1rem;
+  border: 1px solid var(--line-soft);
+  border-radius: 10px;
+  background: var(--panel-raised);
+  color: var(--text);
+  font: inherit;
+}
