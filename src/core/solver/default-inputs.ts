@@ -2,11 +2,14 @@
  * The default brake and throttle ribbons for a line: the optimal spots, read from the fastest
  * run and then tuned on the ghost so it follows the planned line (INP-5).
  *
- * Each braking stretch of the fastest run becomes a brake ribbon with the lightest start and
- * trail pressures that still keep the ghost on the line, and a throttle ribbon from 0 at
- * the slowest point to 100 where the fastest run is flat out again, started no earlier than
- * the ghost can take. Where the fastest run only lifts, a throttle ribbon dips to the highest
- * throttle that still holds the line and builds back to full.
+ * The corners are read from the whole lap's speed, never from the track's elements, so a real
+ * circuit built from many short pieces gets one ribbon pair per corner a driver would brake or
+ * lift for (Matt, Dec 14). Each corner's main braking stretch becomes a brake ribbon with the
+ * lightest start and trail pressures that still keep the ghost on the line, and a throttle ribbon
+ * from 0 after braking to 100 where the fastest run is flat out again, started no earlier than
+ * the ghost can take. Where the fastest run only lifts, or a brake tunes to no pressure, a
+ * throttle ribbon dips to the highest throttle that still holds the line and builds back to full;
+ * a lift that need not dip at all is dropped.
  *
  * @module core/solver/default-inputs
  */
@@ -14,20 +17,22 @@ import type { InputPlan, InputRibbon, SolverResult, SolverSample } from './contr
 import type { PedalLevels } from './pedal-levels'
 import { ghostEnv, type GhostSetup } from './ghost-run'
 import { drive, type GhostState } from './ghost-step'
-import { featuresFrom, featuresOf, type Feature } from './input-features'
-import { cornersFromLine } from './line-corners'
+import { featuresOf, type Feature } from './input-features'
 import { pruneInputs, PRUNED_TOLERANCE_M } from './prune-inputs'
 
 /** How far the ghost may stray from the line with default inputs, metres. */
 export const ON_LINE_TOLERANCE_M = 0.1
 
 /**
- * Speed swings that make a corner, as shares of the speed, coarsest first: a dip of 12% is a real
- * corner; finer readings are tried only when the ghost cannot hold the line with the coarser one.
+ * Speed swings that make a corner, as shares of the speed, coarsest first: the lap's speed must
+ * fall by a tenth from a peak and rise by a tenth again. Read over the whole lap, so a corner
+ * built from several short elements is one corner, and a kink the car takes with a dab is none.
+ * The finer reading splits a run of corners the car barely speeds up between, and is used only
+ * when the coarse one is too slow; the wobbles below it never make a corner.
  */
-const CORNER_SWINGS = [0.12, 0.06, 0] as const
+const CORNER_SWINGS = [0.1, 0.05] as const
 
-/** The defaults may lose at most this share of the fastest run's time, so they are close to optimal. */
+/** The defaults may lose at most this share of the fastest run's time before the finer reading is tried. */
 const SLOWEST_DEFAULT = 0.03
 
 /** The throttle's start and end are tuned in steps of this many samples (2 m on the solver grid). */
@@ -51,6 +56,11 @@ interface Tuning {
   readonly start: GhostState
   /** Pedal arrays every tuning drive reuses. */
   readonly scratch: PedalLevels
+  /**
+   * The driver's speed limit at each sample, as the app drives untouched ribbons: the fastest run's
+   * speed, except through this feature, whose ribbons are followed exactly up to the next feature.
+   */
+  readonly cap: Float64Array
 }
 
 /** The car part-way into a tuning drive: every probe drives the same pedals up to here, so it is driven once. */
@@ -93,7 +103,7 @@ function indexAt(s: Float64Array, at: number): number {
 function checkpoint(tuning: Tuning, plan: InputPlan, at: number): Checkpoint {
   // Never before the tuning start.
   const from = Math.max(tuning.startIndex, indexAt(tuning.setup.track.s, at))
-  const { end, maxDev } = drive(ghostEnv(tuning.setup, plan, { from: tuning.startIndex, to: from }, tuning.scratch), { from: tuning.startIndex, to: from }, tuning.start)
+  const { end, maxDev } = drive({ ...ghostEnv(tuning.setup, plan, { from: tuning.startIndex, to: from }, tuning.scratch), cap: tuning.cap }, { from: tuning.startIndex, to: from }, tuning.start)
   return { from, car: end, dev: maxDev }
 }
 
@@ -111,7 +121,7 @@ function holdsLine(tuning: Tuning, plan: InputPlan, feature: Feature, from?: Che
   const limit = Math.abs(tuning.start.n) + ON_LINE_TOLERANCE_M
   const at = from ?? { from: tuning.startIndex, car: tuning.start, dev: 0 }
   if (at.dev > limit) return false
-  const env = ghostEnv(tuning.setup, plan, { from: at.from, to: feature.checkTo }, tuning.scratch)
+  const env = { ...ghostEnv(tuning.setup, plan, { from: at.from, to: feature.checkTo }, tuning.scratch), cap: tuning.cap }
   return drive(env, { from: at.from, to: feature.checkTo, limit }, at.car).maxDev <= limit
 }
 
@@ -158,9 +168,10 @@ const withRibbon = (plan: InputPlan, ribbon: InputRibbon): InputPlan => {
  * @param tuning - The setup, samples and starting car.
  * @param plan - The plan so far.
  * @param feature - The feature to tune.
- * @returns The plan with this feature tuned.
+ * @returns The plan with this feature tuned, and the feature as it ended up: a braking zone that
+ *   needs no brake becomes a lift.
  */
-function tuneFeature(tuning: Tuning, plan: InputPlan, feature: Feature): InputPlan {
+function tuneFeature(tuning: Tuning, plan: InputPlan, feature: Feature): { plan: InputPlan; feature: Feature } {
   // Step 1: a brake ribbon gets the lightest pressures that hold the line.
   let next = plan
   const s = (i: number) => tuning.samples[i]!.s
@@ -178,9 +189,35 @@ function tuneFeature(tuning: Tuning, plan: InputPlan, feature: Feature): InputPl
     const endPct = PCT_STEP * bisect(PCT_STEPS_UP, (p) => holdsLine(tuning, withRibbon(next, { ...base, endPct: PCT_STEP * p }), feature, at))
     const startPct = PCT_STEP * bisect({ ...PCT_STEPS_UP, lo: endPct / PCT_STEP }, (p) => holdsLine(tuning, withRibbon(next, { ...base, startPct: PCT_STEP * p, endPct }), feature, at))
     next = withRibbon(next, { ...base, startPct, endPct })
+    // A brake tuned to no pressure only lifts the throttle: try it as a lift, which reads as what it is.
+    if (startPct === 0) {
+      const lift = asLift(tuning, next, { ...feature, brake: { ...base, startPct, endPct } })
+      if (lift) return lift
+    }
   }
   // Step 2: then the throttle ribbon.
-  return tuneThrottle(tuning, next, feature)
+  return { plan: tuneThrottle(tuning, next, feature), feature }
+}
+
+/**
+ * A braking zone tuned to no brake pressure, turned into a lift: the brake ribbon goes, and the
+ * throttle ribbon comes off where it started, dips as little as the line allows and builds back to full.
+ *
+ * @param tuning - The setup, samples and starting car.
+ * @param plan - The plan with the zone's empty brake ribbon.
+ * @param feature - The zone, with that brake ribbon.
+ * @returns The plan and feature as a lift, or null when the ghost cannot hold the line with it.
+ */
+function asLift(tuning: Tuning, plan: InputPlan, feature: Feature): { plan: InputPlan; feature: Feature } | null {
+  // The throttle ribbon takes over the brake's start; its untuned end is where the car is flat out.
+  const brake = feature.brake!
+  const t = feature.throttle
+  const ribbon: InputRibbon = { ...t.ribbon, startS: brake.startS, endS: tuning.samples[t.toIndex]!.s, startPct: 0, endPct: 100 }
+  const lift: Feature = { from: feature.from, next: feature.next, checkTo: feature.checkTo, throttle: { ribbon, fromIndex: feature.from, toIndex: t.toIndex } }
+  const without = { brakes: plan.brakes.filter((r) => r.id !== brake.id), throttles: plan.throttles }
+  const tuned = tuneThrottle(tuning, withRibbon(without, ribbon), lift)
+  const final = tuned.throttles.find((r) => r.id === ribbon.id)!
+  return holdsLine(tuning, tuned, lift) ? { plan: tuned, feature: { ...lift, throttle: { ...lift.throttle, ribbon: final } } } : null
 }
 
 /**
@@ -229,69 +266,72 @@ function tuneThrottle(tuning: Tuning, plan: InputPlan, feature: Feature): InputP
 }
 
 /**
+ * The most speed the driver allows where the ribbons are untouched: the fastest run's speed (see driverCap).
+ *
+ * @param samples - The fastest run's samples.
+ * @param n - Samples on the grid.
+ * @returns The limit at each sample, m/s.
+ */
+const speedLimit = (samples: readonly SolverSample[], n: number): Float64Array => Float64Array.from({ length: n }, (_, i) => samples[i]?.speed ?? Infinity)
+
+/**
  * Tunes every feature's ribbons in driving order, carrying the car from one feature's flat-out point to the next.
  *
  * @param setup - The prepared line and car.
  * @param samples - The fastest run's samples.
  * @param features - The features, with untuned ribbons.
- * @returns The tuned plan.
+ * @returns The tuned plan, and the features as they ended up.
  */
-function tuneAll(setup: GhostSetup, samples: readonly SolverSample[], features: readonly Feature[]): InputPlan {
+function tuneAll(setup: GhostSetup, samples: readonly SolverSample[], features: readonly Feature[]): { plan: InputPlan; features: Feature[] } {
   // Start from the untuned ribbons, then tune one feature at a time.
   let plan: InputPlan = { brakes: features.flatMap((f) => (f.brake ? [f.brake] : [])), throttles: features.map((f) => f.throttle.ribbon) }
   let car: GhostState = { n: 0, psi: 0, v: samples[0]?.speed ?? 0, t: 0 }
   const n = setup.track.s.length
   const scratch: PedalLevels = { brake: new Float64Array(n), throttle: new Float64Array(n) }
+  const limit = speedLimit(samples, n)
   let at = 0
-  for (const feature of features) {
-    plan = tuneFeature({ setup, samples, startIndex: at, start: car, scratch }, plan, feature)
+  const tuned: Feature[] = []
+  features.forEach((given, k) => {
+    const cap = Float64Array.from(limit).fill(Infinity, given.from, features[k + 1]?.from ?? n)
+    const step = tuneFeature({ setup, samples, startIndex: at, start: car, scratch, cap }, plan, given)
+    plan = step.plan
+    const feature = step.feature
+    // A lift tuned to full throttle does nothing: it goes.
+    const idle = !feature.brake && feature.throttle.ribbon.startPct >= 100
+    if (idle) plan = { ...plan, throttles: plan.throttles.filter((r) => r.id !== feature.throttle.ribbon.id) }
+    else tuned.push(feature)
     const exit = Math.max(at, Math.min(feature.throttle.toIndex, feature.next))
-    car = drive(ghostEnv(setup, plan, { from: at, to: exit }, scratch), { from: at, to: exit }, car).end
+    car = drive({ ...ghostEnv(setup, plan, { from: at, to: exit }, scratch), cap: limit }, { from: at, to: exit }, car).end
     at = exit
-  }
-  return plan
-}
-
-/**
- * How a plan drives: how far the ghost strays from the line, and how much slower than the fastest run it is.
- *
- * @param setup - The prepared line and car.
- * @param plan - The tuned ribbons.
- * @param fastest - The fastest run.
- * @returns The largest distance from the line (metres) and the time lost, as a share of the fastest time.
- */
-function lapOf(setup: GhostSetup, plan: InputPlan, fastest: SolverResult): { stray: number; slower: number } {
-  // One drive over the whole line.
-  const lap = drive(ghostEnv(setup, plan), { from: 0, to: setup.track.s.length - 1 }, { n: 0, psi: 0, v: fastest.samples[0]?.speed ?? 0, t: 0 })
-  return { stray: lap.maxDev, slower: lap.end.t / fastest.totalTimeS - 1 }
+  })
+  return { plan, features: tuned }
 }
 
 /**
  * The default ribbons for a line: one brake and one throttle ribbon per corner, as a driver would use them.
- * Corners are read first from the line's own corners (turn-in, apex, track-out). If the ghost cannot
- * hold the line with those, they are read from the fastest run's speed dips, big dips first and
- * finer ones only as needed.
+ * The corners come from the fastest run's speed over the whole lap, not from the track's elements,
+ * so a circuit built from many short pieces gets a ribbon pair wherever the car really slows, and
+ * nothing for the kinks and wobbles between.
  *
  * @param setup - The prepared line and car.
  * @param fastest - The fastest run along the same line.
  * @returns Ribbons at the optimal spots, tuned so the ghost follows the line.
  */
 export function defaultInputs(setup: GhostSetup, fastest: SolverResult): InputPlan {
-  // Step 1: try the coarsest reading of the corners first; keep the first the ghost drives on the line at close to the fastest time.
+  // Step 1: the lap's corners, each tuned in driving order: the coarse reading unless it is too slow or strays, then the better of the two.
   const samples = fastest.samples
   const startSpeed = samples[0]?.speed ?? 0
-  // If none is close enough, keep the best: on the line first, then the quickest.
-  const readings = [() => featuresFrom(samples, cornersFromLine(samples, setup.complexes)), ...CORNER_SWINGS.map((swing) => () => featuresOf(samples, swing))]
+  // A reading that strays from the line scores far worse than one that is only slow.
+  const limit = speedLimit(samples, setup.track.s.length)
   let best: { plan: InputPlan; features: Feature[]; score: number } | null = null
-  for (const read of readings) {
-    const features = read()
-    const plan = tuneAll(setup, samples, features)
-    const lap = lapOf(setup, plan, fastest)
-    const score = (lap.stray > PRUNED_TOLERANCE_M ? 1000 + lap.stray : 0) + lap.slower
-    if (!best || score < best.score) best = { plan, features, score }
+  for (const swing of CORNER_SWINGS) {
+    const tuned = tuneAll(setup, samples, featuresOf(samples, swing))
+    const lap = drive({ ...ghostEnv(setup, tuned.plan), cap: limit }, { from: 0, to: setup.track.s.length - 1 }, { n: 0, psi: 0, v: startSpeed, t: 0 })
+    const score = (lap.maxDev > PRUNED_TOLERANCE_M ? 1000 + lap.maxDev : 0) + lap.end.t / fastest.totalTimeS - 1
+    if (!best || score < best.score) best = { ...tuned, score }
     if (score <= SLOWEST_DEFAULT) break
   }
   // Step 2: drop any light dabs the ghost can do without.
   const pairs = best!.features.map((f) => ({ ...(f.brake ? { brakeId: f.brake.id } : {}), throttleId: f.throttle.ribbon.id }))
-  return pruneInputs(setup, { plan: best!.plan, pairs }, startSpeed)
+  return pruneInputs(setup, { plan: best!.plan, pairs }, startSpeed, limit)
 }

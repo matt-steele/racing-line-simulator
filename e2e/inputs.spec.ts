@@ -92,14 +92,14 @@ test('a tap on the line offers Brake or Throttle, and Remove takes a pair away (
   // Open the chooser at the first spot where a pedal has room, so the test does not depend on where the default ribbons fall.
   const chooser = page.getByRole('group', { name: 'Add a marker here' })
   const openFor = async (kind: 'Brake' | 'Throttle') => {
-    for (let f = 0; f < 0.6; f += 0.01) {
+    for (let f = 0; f < 0.99; f += 0.01) {
       const spot = await spotAt(f).catch(() => null)
       if (!spot) continue
       await page.mouse.click(spot.x, spot.y)
       if ((await chooser.count()) && (await chooser.getByRole('button', { name: kind }).isEnabled())) return
       if (await chooser.count()) await chooser.getByRole('button', { name: 'Cancel' }).click()
     }
-    throw new Error(`no room for ${kind} on the first stretch`)
+    throw new Error(`no room for ${kind} on the line`)
   }
   await openFor('Throttle')
   // Step 2: the chooser adds a throttle pair, a light lift, and opens its card.
