@@ -7,7 +7,7 @@ import type { MetersPerSecond } from '@core/units'
 import type { VehicleParams } from '@core/vehicle'
 import type { BoundaryMode } from './contract'
 import type { SampleLimits } from './limits'
-import { dragAccel, powerAccel, topSpeed, tractionAccel } from './vehicle-model'
+import { powerAccel, topSpeed, tractionAccel } from './vehicle-model'
 import { backwardLap, forwardLap } from './closed-lap'
 
 /** Everything a sweep needs: the car, the per-sample limits, the grid size and spacing. */
@@ -55,7 +55,7 @@ export function forwardSweep(ctx: SweepContext, ceiling: Float64Array, startSpee
   for (let i = 0; i < v.length - 1; i++) {
     const vi = v[i]!
     const drive = Math.min(powerAccel(car, vi), tractionAccel(car, limits.drive(i, vi)))
-    const accel = drive - dragAccel(car, vi) + limits.gravityAlong(i)
+    const accel = drive - limits.resist(i, vi) + limits.gravityAlong(i)
     const next = Math.sqrt(Math.max(0, vi * vi + 2 * accel * stepM))
     v[i + 1] = Math.min(next, ceiling[i + 1]!)
   }
@@ -73,14 +73,14 @@ export function forwardSweep(ctx: SweepContext, ceiling: Float64Array, startSpee
  */
 export function backwardSweep(ctx: SweepContext, limit: Float64Array): Float64Array {
   // Step 1: the finish is free, so the last sample only has its cornering limit.
-  const { car, limits, stepM } = ctx
+  const { limits, stepM } = ctx
   const last = limit.length - 1
   const v = new Float64Array(limit.length)
   v[last] = limit[last]!
   // Step 2: walking backwards, v² can be higher by 2 a_brake Δs, with a_brake from the later speed.
   for (let i = last; i > 0; i--) {
     const vi = v[i]!
-    const decel = limits.brake(i, vi) + dragAccel(car, vi) - limits.gravityAlong(i)
+    const decel = limits.brake(i, vi) + limits.resist(i, vi) - limits.gravityAlong(i)
     const before = Math.sqrt(Math.max(0, vi * vi + 2 * decel * stepM))
     v[i - 1] = Math.min(before, limit[i - 1]!)
   }

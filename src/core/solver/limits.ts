@@ -15,7 +15,7 @@ import type { MetersPerSecond } from '@core/units'
 import type { VehicleParams } from '@core/vehicle'
 import { GRAVITY } from './constants'
 import type { SolverGrid } from './resample'
-import { dragAccel } from './vehicle-model'
+import { resistAccel } from './vehicle-model'
 
 /** Most rounds of the cornering-limit search. It usually settles in a few. */
 const MAX_LIMIT_ROUNDS = 100
@@ -56,6 +56,15 @@ export interface SampleLimits {
    */
   brake(i: number, v: MetersPerSecond): number
   /**
+   * What slows the car at a sample and speed apart from brakes and gravity: drag, rolling resistance
+   * and the scrub of the cornering there.
+   *
+   * @param i - Sample index.
+   * @param v - Speed, m/s.
+   * @returns m/s², positive.
+   */
+  resist(i: number, v: MetersPerSecond): number
+  /**
    * Gravity's pull along the track at a sample: negative uphill.
    *
    * @param i - Sample index.
@@ -83,10 +92,22 @@ export function sampleLimits(car: VehicleParams, grid: SolverGrid, grip: GripMod
     const lateralAccel = v * v * k * Math.cos(bank) - GRAVITY * Math.sin(bank)
     return { car, speed: v, loadAccel, gripFactor: grid.gripFactor[i]!, lateralAccel }
   }
+  // Only the sideways demand, without building the tyres' whole state: the sweeps call this every step,
+  // so each sample's turn and lean are worked out once.
+  const n = grid.curvature.length
+  const turn = new Float64Array(n)
+  const lean = new Float64Array(n)
+  for (let i = 0; i < n; i++) {
+    const bank = grid.crossSlope[i]!
+    turn[i] = grid.curvature[i]! * Math.cos(bank)
+    lean[i] = GRAVITY * Math.sin(bank)
+  }
+  const resist = (i: number, v: number) => resistAccel(car, v, v * v * turn[i]! - lean[i]!)
   return {
-    cornering: (i, cap) => corneringSpeed(grid, grip, (j, v) => ({ grip: state(j, v), drag: dragAccel(car, v) }), { i, cap }),
+    cornering: (i, cap) => corneringSpeed(grid, grip, (j, v) => ({ grip: state(j, v), drag: resist(j, v) }), { i, cap }),
     drive: (i, v) => grip.driveLimit(state(i, v)),
     brake: (i, v) => grip.brakeLimit(state(i, v)),
+    resist,
     gravityAlong: (i) => -GRAVITY * Math.sin(grid.slope[i]!),
   }
 }

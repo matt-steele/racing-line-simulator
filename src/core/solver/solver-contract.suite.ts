@@ -14,7 +14,7 @@ import { chicane, corner, mirrorTrack, straight, trackArb } from '@test/track-ar
 import { GRAVITY, MAX_SAMPLE_STEP_M } from './constants'
 import { frictionCircleGrip } from '@core/grip'
 import type { SolverInput, SolverResult, SpeedSolver } from './contract'
-import { dragAccel } from './vehicle-model'
+import { resistAccel } from './vehicle-model'
 
 /** Kart half width plus a 0.1 m gap, as the app uses. */
 const MARGIN_M = 0.8
@@ -45,8 +45,8 @@ function expectWellFormed(result: SolverResult, lengthM: number, car: VehiclePar
     expect(p.throttle >= 0 && p.throttle <= 1 && p.brake >= 0 && p.brake <= 1).toBe(true)
     expect(p.throttle > 0 && p.brake > 0).toBe(false)
     // The tyres never give more than the friction circle allows (1% for the finite step).
-    // Drag slows the car on top of the tyres, so it is added back to get the tyres' share.
-    const tyreLong = p.longG * GRAVITY + dragAccel(car, p.speed)
+    // Drag, rolling and scrub slow the car on top of the tyres, so they are added back to get the tyres' share.
+    const tyreLong = p.longG * GRAVITY + resistAccel(car, p.speed, p.latG * GRAVITY)
     const used = Math.hypot(p.latG * GRAVITY, tyreLong)
     expect(used).toBeLessThanOrEqual(flatGrip(car, p.speed) * 1.01 + 1e-9)
     if (i === 0) continue

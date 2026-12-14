@@ -35,4 +35,6 @@ export const FIELD_RULES: Readonly<Record<NumericField, FieldRule>> = {
   widthM: { fileKey: 'width', unit: 'm', min: 0.8, max: 2.5, toSi: 1 },
   wheelbaseM: { fileKey: 'wheelbase', unit: 'm', min: 0.7, max: 4, toSi: 1 },
   steeringRatio: { fileKey: 'steeringRatio', unit: 'ratio', min: 0.5, max: 25, toSi: 1 },
+  rollingResistance: { fileKey: 'rolling', unit: 'ratio', min: 0, max: 0.1, toSi: 1 },
+  corneringDrag: { fileKey: 'corneringDrag', unit: 'ratio', min: 0, max: 0.3, toSi: 1 },
 }

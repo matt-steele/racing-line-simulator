@@ -317,7 +317,8 @@ function tuneAll(setup: GhostSetup, samples: readonly SolverSample[], features: 
     plan = step.plan
     const feature = step.feature
     // A lift tuned to full throttle does nothing: it goes.
-    const idle = !feature.brake && feature.throttle.ribbon.startPct >= 100
+    const lift = plan.throttles.find((r) => r.id === feature.throttle.ribbon.id)
+    const idle = !feature.brake && lift !== undefined && lift.startPct >= 100
     if (idle) plan = { ...plan, throttles: plan.throttles.filter((r) => r.id !== feature.throttle.ribbon.id) }
     else tuned.push(feature)
     const exit = Math.max(at, Math.min(feature.throttle.toIndex, feature.next))

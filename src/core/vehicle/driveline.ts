@@ -47,7 +47,10 @@ const POWER: Readonly<Record<PowerSource, Effect>> = {
   ice: { lowShare: 0.7, fullAt: 0.7 },
   ev: { mass: 1.15, lowShare: 1, fullAt: 0 },
   fourStroke: { powerW: 13 * W_PER_HP, gripMu: 0.9, lowShare: 0.8, fullAt: 0.6 },
-  twoCycle: { powerW: 25 * W_PER_HP, gripMu: 1.7, mass: 0.97, lowShare: 0.5, fullAt: 0.8 },
+  // Grip calibrated so a KA100-like kart (23 hp, with rolling resistance and cornering scrub) runs Matt's Perris layout in
+  // about 42.4 s, near the 42 to 43 s a real one does (Matt, Dec 14). The sim drives a perfect line on a perfect
+  // friction circle, so its grip sits below the peaks a data logger shows.
+  twoCycle: { powerW: 25 * W_PER_HP, gripMu: 1.45, mass: 0.97, lowShare: 0.5, fullAt: 0.8 },
   electric: { mass: 1.1, lowShare: 1, fullAt: 0 },
 }
 

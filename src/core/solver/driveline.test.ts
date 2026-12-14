@@ -78,7 +78,8 @@ describe('kart engines (CAR-3)', () => {
     const four = buildVehicle({ type: 'kart', tune: {} })
     const two = buildVehicle({ type: 'kart', tune: {}, driveline: { power: 'twoCycle' } })
     expect([hp(four), four.gripMu]).toEqual([expect.closeTo(13, 6), expect.closeTo(0.9, 9)])
-    expect([hp(two), two.gripMu]).toEqual([expect.closeTo(25, 6), expect.closeTo(1.7, 9)])
+    // The 2-stroke's grip is calibrated to a KA100's lap of Perris (Matt, Dec 14).
+    expect([hp(two), two.gripMu]).toEqual([expect.closeTo(25, 6), expect.closeTo(1.45, 9)])
     expect(hp(buildVehicle({ type: 'kart', tune: { power: 120 }, driveline: { power: 'twoCycle' } }))).toBeCloseTo(30, 6)
   })
 

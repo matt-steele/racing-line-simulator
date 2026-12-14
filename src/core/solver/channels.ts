@@ -8,7 +8,7 @@ import { GRAVITY } from './constants'
 import type { SolverSample } from './contract'
 import type { SolverGrid } from './resample'
 import type { SweepContext } from './sweeps'
-import { dragAccel, powerAccel } from './vehicle-model'
+import { powerAccel } from './vehicle-model'
 
 /**
  * Clamps a value into 0 to 1.
@@ -61,7 +61,7 @@ function longAccelAt(speed: Float64Array, i: number, stepM: number): number {
 /**
  * Throttle and brake that produce a given acceleration at a sample.
  *
- * The tyres must supply the acceleration plus whatever drag and any uphill take away.
+ * The tyres must supply the acceleration plus whatever drag, rolling, scrub and any uphill take away.
  * A push is a share of engine power; a pull is a share of the tyres' brake limit.
  *
  * @param ctx - The sweep context (car and limits).
@@ -72,7 +72,7 @@ function longAccelAt(speed: Float64Array, i: number, stepM: number): number {
  */
 function pedalsFor(ctx: SweepContext, i: number, speed: number, accel: number): { throttle: number; brake: number } {
   // Net push needed from the tyres once drag and gravity are accounted for.
-  const push = accel + dragAccel(ctx.car, speed) - ctx.limits.gravityAlong(i)
+  const push = accel + ctx.limits.resist(i, speed) - ctx.limits.gravityAlong(i)
   if (push >= 0) return { throttle: unit(push / powerAccel(ctx.car, speed)), brake: 0 }
   // Braking: share of the brake limit; if cornering uses all the grip, any braking is full braking.
   const grip = ctx.limits.brake(i, speed)

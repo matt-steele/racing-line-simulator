@@ -38,6 +38,13 @@ export interface VehicleParams {
   readonly wheelbaseM: Meters
   /** Steering wheel angle per road wheel angle, dimensionless. */
   readonly steeringRatio: number
+  /** Rolling resistance coefficient: the tyres' drag as a share of the car's weight. Missing means none. */
+  readonly rollingResistance?: number
+  /**
+   * Cornering drag: the speed a turning car scrubs, as a share of its sideways acceleration. A tyre
+   * turning at a slip angle drags; a kart's solid rear axle also scrubs its inside wheel. Missing means none.
+   */
+  readonly corneringDrag?: number
   /** Share of the tyres' grip the driven wheels can use to push the car, 0 to 1 (CAR-3). Missing means all of it. */
   readonly driveShare?: number
   /** How power builds with speed (CAR-3). Missing means full power at any speed. */

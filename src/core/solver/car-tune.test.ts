@@ -60,8 +60,11 @@ describe.each(VEHICLE_TYPES)('car type %s (CAR-1, CAR-2)', (type) => {
     slider(type, 'mass', (lo, hi) => expect(run(hi).totalTimeS).toBeGreaterThanOrEqual(run(lo).totalTimeS - 1e-9))
   })
 
-  it('never takes a slow corner slower with more downforce', () => {
-    slider(type, 'aero', (lo, hi) => expect(bendSpeed(hi)).toBeGreaterThanOrEqual(bendSpeed(lo) - 1e-9))
+  it('never takes a slow corner slower with more downforce, given the power to hold its speed there', () => {
+    // A weak engine can fail to hold the cornering speed against scrub and rolling resistance (Dec 14), and
+    // then the extra drag of downforce really does cost speed; at full power it never does.
+    const strong = (car: CarChoice): CarChoice => ({ ...car, tune: { ...car.tune, power: TUNE_RANGE.power.max } })
+    slider(type, 'aero', (lo, hi) => expect(bendSpeed(strong(hi))).toBeGreaterThanOrEqual(bendSpeed(strong(lo)) - 1e-9))
   })
 
   it('adds drag with downforce and keeps drag above zero with none', () => {

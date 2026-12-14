@@ -6,7 +6,7 @@
  * @module core/solver/closed-lap
  */
 import type { SweepContext } from './sweeps'
-import { dragAccel, powerAccel, tractionAccel } from './vehicle-model'
+import { powerAccel, tractionAccel } from './vehicle-model'
 
 /**
  * Index of the smallest value among the lap's own samples (the closing sample repeats the first).
@@ -30,7 +30,7 @@ function slowestIndex(v: Float64Array): number {
  */
 export function backwardLap(ctx: SweepContext, limit: Float64Array): Float64Array {
   // Step 1: start at the slowest point, which no braking can make slower still.
-  const { car, limits, stepM } = ctx
+  const { limits, stepM } = ctx
   const period = limit.length - 1
   const v = Float64Array.from(limit)
   const start = slowestIndex(limit)
@@ -39,7 +39,7 @@ export function backwardLap(ctx: SweepContext, limit: Float64Array): Float64Arra
     const after = (start - k + period) % period
     const before = (after - 1 + period) % period
     const va = v[after]!
-    const decel = limits.brake(after, va) + dragAccel(car, va) - limits.gravityAlong(after)
+    const decel = limits.brake(after, va) + limits.resist(after, va) - limits.gravityAlong(after)
     v[before] = Math.min(Math.sqrt(Math.max(0, va * va + 2 * decel * stepM)), limit[before]!)
   }
   v[period] = v[0]!
@@ -66,7 +66,7 @@ export function forwardLap(ctx: SweepContext, ceiling: Float64Array): Float64Arr
     const next = (i + 1) % period
     const vi = v[i]!
     const drive = Math.min(powerAccel(car, vi), tractionAccel(car, limits.drive(i, vi)))
-    const accel = drive - dragAccel(car, vi) + limits.gravityAlong(i)
+    const accel = drive - limits.resist(i, vi) + limits.gravityAlong(i)
     v[next] = Math.min(Math.sqrt(Math.max(0, vi * vi + 2 * accel * stepM)), ceiling[next]!)
   }
   v[period] = v[0]!
