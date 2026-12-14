@@ -18,6 +18,8 @@ export interface UiState {
   readonly outcomesOpen: boolean
   /** True while the Vehicle editor is open (CAR-1, CAR-2). Not kept on reload. */
   readonly carOpen: boolean
+  /** True while the Settings panel is open (PREF-1). Not kept on reload. */
+  readonly settingsOpen: boolean
   /** The map tool with track editor mode off: line points or the driver's inputs (PREF-5). */
   readonly tool: MapTool
   /** How far the user dragged the marker and point cards from their usual place, pixels (LINE-3, INP-1). */
@@ -83,8 +85,10 @@ export interface UiActions {
   setEditorOn(on: boolean): void
   /** Opens or collapses the outcomes strip. */
   setOutcomesOpen(open: boolean): void
-  /** Opens or closes the Vehicle editor. */
+  /** Opens or closes the Vehicle editor; opening it closes Settings, as both use the same sheet. */
   setCarOpen(open: boolean): void
+  /** Opens or closes the Settings panel; opening it closes the Vehicle editor. */
+  setSettingsOpen(open: boolean): void
   /** Switches the map tool. */
   setTool(tool: MapTool): void
   /** Moves the marker and point cards. */
@@ -104,7 +108,7 @@ export interface UiActions {
 }
 
 /** Starting layout: editor mode on, so a new user can build a track straight away, and the outcomes strip open. */
-export const INITIAL_UI: UiState = { editorOn: true, outcomesOpen: true, carOpen: false, tool: 'line', cardOffset: { x: 0, y: 0 }, selectedRibbon: null, inputSpot: null, playheadT: 0, playing: false, selectedPoint: null, lineSpot: null }
+export const INITIAL_UI: UiState = { editorOn: true, outcomesOpen: true, carOpen: false, settingsOpen: false, tool: 'line', cardOffset: { x: 0, y: 0 }, selectedRibbon: null, inputSpot: null, playheadT: 0, playing: false, selectedPoint: null, lineSpot: null }
 
 /** Key used in local storage. */
 const STORAGE_KEY = 'rls-ui'
@@ -149,7 +153,8 @@ export const useUiStore = create<UiState & UiActions>()(
       ...INITIAL_UI,
       setEditorOn: (editorOn) => set({ editorOn }),
       setOutcomesOpen: (outcomesOpen) => set({ outcomesOpen }),
-      setCarOpen: (carOpen) => set({ carOpen }),
+      setCarOpen: (carOpen) => set(carOpen ? { carOpen, settingsOpen: false } : { carOpen }),
+      setSettingsOpen: (settingsOpen) => set(settingsOpen ? { settingsOpen, carOpen: false } : { settingsOpen }),
       setTool: (tool) => set({ tool, selectedRibbon: null, inputSpot: null, selectedPoint: null, lineSpot: null }),
       setCardOffset: (cardOffset) => set({ cardOffset }),
       setSelectedRibbon: (selectedRibbon) => set({ selectedRibbon }),

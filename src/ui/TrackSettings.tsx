@@ -1,7 +1,8 @@
 /**
- * The gear button on the track map. In track editor mode it opens the track-wide
- * settings: width presets, track width and units (TRK-2, PREF-1). With editor mode
- * off it stays on the map with the units switch only (PREF-5).
+ * The background image button on the track map, in track editor mode only (TRK-13). It opens
+ * the background image's settings and, while an image shows, sits above a lock button that
+ * fixes its place, turn and scale. Units moved to Settings and width presets onto the Width
+ * slider (PREF-1, TRK-2; Matt, Dec 13).
  *
  * @module ui/TrackSettings
  */
@@ -9,15 +10,11 @@ import { useState } from 'react'
 import type { Bounds } from '@core/geometry'
 import { useScenarioStore } from '@state'
 import { BackgroundSettings } from './BackgroundSettings'
-import { GlobalWidthField } from './GlobalWidthField'
-import { UnitsToggle } from './UnitsToggle'
 
 /** Props for {@link TrackSettings}. */
 export interface TrackSettingsProps {
-  /** True shows only the units switch, for when track editor mode is off. */
-  readonly unitsOnly?: boolean
-  /** The track's bounds, so a new background image starts under the track (TRK-13). Needed unless units only. */
-  readonly bounds?: Bounds
+  /** The track's bounds, so a new background image starts under the track (TRK-13). */
+  readonly bounds: Bounds
 }
 
 /**
@@ -38,29 +35,25 @@ function BackgroundLock() {
 }
 
 /**
- * The gear button and its settings card.
+ * The background image button and its card.
  *
  * @param props - See {@link TrackSettingsProps}.
- * @param props.unitsOnly - True shows only the units switch.
  * @param props.bounds - The track's bounds.
- * @returns The button, and the card while it is open.
+ * @returns The button, the lock, and the card while it is open.
  */
-export function TrackSettings({ unitsOnly = false, bounds }: TrackSettingsProps) {
-  // The card stays open until the gear is tapped again or focus leaves it.
+export function TrackSettings({ bounds }: TrackSettingsProps) {
+  // The card stays open until the button is tapped again or focus leaves it.
   const [open, setOpen] = useState(false)
   return (
     <div className="track-settings" onBlur={(e) => !e.currentTarget.contains(e.relatedTarget) && setOpen(false)}>
-      <button type="button" className="map-button" aria-label={unitsOnly ? 'Units' : 'Track settings'} aria-expanded={open} aria-controls="track-settings-card" onClick={() => setOpen(!open)}>
-        <span aria-hidden="true">⚙</span>
+      <button type="button" className="map-button" aria-label="Background image" aria-expanded={open} aria-controls="track-settings-card" onClick={() => setOpen(!open)}>
+        <span aria-hidden="true">🖼</span>
       </button>
-      {!unitsOnly && <BackgroundLock />}
+      <BackgroundLock />
       {open && (
         // tabIndex lets taps on the card's background keep focus inside it.
-        <section id="track-settings-card" className="track-settings-card" aria-label={unitsOnly ? 'Units' : 'Track settings'} tabIndex={-1}>
-          {/* Units first, so they stay in view above the longer preset list on a phone. */}
-          <UnitsToggle />
-          {!unitsOnly && <GlobalWidthField />}
-          {!unitsOnly && bounds && <BackgroundSettings bounds={bounds} />}
+        <section id="track-settings-card" className="track-settings-card" aria-label="Background image settings" tabIndex={-1}>
+          <BackgroundSettings bounds={bounds} />
         </section>
       )}
     </div>

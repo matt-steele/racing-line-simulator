@@ -102,6 +102,109 @@ button {
   border-top: 1px solid var(--line-soft);
 }
 
+/* ---------- Mode bar (PREF-5): editing is an amber session with one way out ---------- */
+
+.app-header-editing {
+  background: linear-gradient(90deg, #2a2208, #231d0a);
+  border-bottom-color: #6b5410;
+}
+
+.mode-label {
+  display: flex;
+  align-items: center;
+  gap: 0.45rem;
+  color: var(--apex);
+  white-space: nowrap;
+}
+
+.app-header .mode-label {
+  flex: none;
+}
+
+.mode-hint {
+  flex: 1;
+  min-width: 0;
+  margin: 0;
+  overflow: hidden;
+  font-size: 0.85rem;
+  color: var(--muted);
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+
+.mode-button {
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  gap: 0.45rem;
+  min-height: var(--tap);
+  padding: 0 1rem;
+  border: 1px solid var(--line-soft);
+  border-radius: 999px;
+  background: transparent;
+  font-weight: 700;
+  cursor: pointer;
+}
+
+.mode-done {
+  border-color: var(--accent);
+  background: var(--accent);
+  color: #04222a;
+}
+
+.mode-done:hover {
+  background: var(--accent-strong);
+}
+
+.mode-edit:hover {
+  border-color: var(--accent);
+  color: var(--accent);
+}
+
+/* The map wears an amber edge while editing, so the mode shows even with the header out of view. */
+.app-main-editing {
+  position: relative;
+}
+
+.app-main-editing::after {
+  content: '';
+  position: absolute;
+  z-index: 4;
+  inset: 0;
+  border: 3px solid rgb(251 191 36 / 0.45);
+  border-top: none;
+  pointer-events: none;
+}
+
+@media (max-width: 599px) {
+  .mode-hint,
+  .mode-long {
+    display: none;
+  }
+
+  /* Without the hint, the label takes the free space so the buttons stay right. */
+  .app-header .mode-label {
+    flex: 1;
+  }
+
+  .mode-button {
+    padding: 0 0.85rem;
+  }
+
+  /* No room for the name beside Edit track on a phone; the logo stays and screen readers still hear it. */
+  .app-title {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip: rect(0 0 0 0);
+  }
+
+  .app-header:not(.app-header-editing) .mode-edit {
+    margin-left: auto;
+  }
+}
+
 /* ---------- Header menu (PREF-5) ---------- */
 
 .app-menu {
@@ -170,13 +273,6 @@ button {
 
 .app-menu-list .preset-item small {
   color: var(--muted);
-}
-
-.app-menu-list .build {
-  margin: 0.3rem 0 0;
-  padding: 0.4rem 0.7rem 0.2rem;
-  border-top: 1px solid var(--line-soft);
-  text-align: left;
 }
 
 .switch {
@@ -535,6 +631,7 @@ button {
   color: var(--accent);
 }
 
+/* The background image button (TRK-13), top right of the map in track editor mode, with its lock under it. */
 .track-settings {
   position: absolute;
   z-index: 5;
@@ -558,15 +655,6 @@ button {
   background: rgb(22 33 58 / 0.96);
   box-shadow: 0 12px 30px rgb(0 0 0 / 0.45);
   outline: none;
-}
-
-.track-settings-card .chip-row {
-  gap: 0.3rem;
-}
-
-.track-settings-card .chip {
-  padding: 0 0.65rem;
-  font-size: 0.8rem;
 }
 
 /* On-map editing (PREF-6): each anchor is the button's centre. */
@@ -840,6 +928,17 @@ button:disabled {
   justify-content: space-between;
 }
 
+/* The readout and any words after it, such as a preset's name. */
+.control-readout {
+  text-transform: none;
+  letter-spacing: normal;
+}
+
+.control-detail {
+  color: var(--accent);
+  font-weight: 600;
+}
+
 .control-value {
   color: var(--text);
   text-transform: none;
@@ -925,6 +1024,43 @@ button:disabled {
   height: 24px;
   border: 3px solid var(--panel);
   border-radius: 50%;
+  background: var(--accent);
+}
+
+/* Marks under a slider, centred under the thumb, which travels half its width in from each end. */
+.slider-ticks {
+  position: relative;
+  height: 1.3rem;
+  margin: -0.55rem 14px 0.35rem;
+}
+
+.slider-tick {
+  position: absolute;
+  top: 0;
+  padding-top: 7px;
+  transform: translateX(-50%);
+  font-size: 0.7rem;
+  font-weight: 600;
+  color: var(--muted);
+  font-variant-numeric: tabular-nums;
+}
+
+.slider-tick::before {
+  content: '';
+  position: absolute;
+  top: 0;
+  left: 50%;
+  width: 2px;
+  height: 5px;
+  margin-left: -1px;
+  background: #41506f;
+}
+
+.slider-tick-on {
+  color: var(--accent);
+}
+
+.slider-tick-on::before {
   background: var(--accent);
 }
 
@@ -1534,6 +1670,19 @@ button:disabled {
   font: inherit;
   font-size: 1.2rem;
   cursor: pointer;
+}
+
+/* Settings (PREF-1): the same sheet as the Vehicle editor. */
+.settings-note {
+  margin-top: -0.4rem;
+  color: var(--muted);
+}
+
+.settings-panel .build {
+  padding-top: 0.6rem;
+  border-top: 1px solid var(--line-soft);
+  font-family: ui-monospace, monospace;
+  color: var(--muted);
 }
 
 /* Car panel (CAR-1, CAR-2): shares the saves panel's sheet; the footer pairs the note with Reset. */

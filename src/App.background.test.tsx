@@ -24,9 +24,9 @@ beforeEach(async () => {
   stop()
 })
 
-/** Opens the gear and picks an image. */
+/** Opens the background image button and picks an image. */
 async function addImage() {
-  fireEvent.click(screen.getByRole('button', { name: 'Track settings' }))
+  fireEvent.click(screen.getByRole('button', { name: 'Background image' }))
   fireEvent.change(screen.getByTestId('background-file'), { target: { files: [new File(['x'], 'track.png', { type: 'image/png' })] } })
   await waitFor(() => expect(useScenarioStore.getState().background).not.toBeNull())
 }

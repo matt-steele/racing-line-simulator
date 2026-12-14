@@ -1,6 +1,6 @@
 /**
- * The header menu in the upper-right corner: turns track editor mode on and
- * off, opens the Vehicle editor (PREF-5, CAR-1), and lists the built-in presets (TRK-6).
+ * The header menu in the upper-right corner: opens the Vehicle editor and Settings
+ * (CAR-1, PREF-1) and lists the built-in presets (TRK-6). The mode switch lives in the header itself (PREF-5).
  *
  * @module ui/AppMenu
  */
@@ -11,14 +11,13 @@ import { PresetItems } from './PresetItems'
 /**
  * The header menu.
  *
- * @returns A menu button that drops down the Track editor switch, the Vehicle editor, the presets and the build stamp.
+ * @returns A menu button that drops down the Vehicle editor, Settings and the presets.
  */
 export function AppMenu() {
   // Step 1: the list is open only while the user is choosing.
   const [open, setOpen] = useState(false)
-  const editorOn = useUiStore((s) => s.editorOn)
-  const setEditorOn = useUiStore((s) => s.setEditorOn)
   const setCarOpen = useUiStore((s) => s.setCarOpen)
+  const setSettingsOpen = useUiStore((s) => s.setSettingsOpen)
   // Step 2: close when focus leaves the menu, for example a tap elsewhere.
   return (
     <div className="app-menu" onBlur={(e) => !e.currentTarget.contains(e.relatedTarget) && setOpen(false)}>
@@ -28,19 +27,16 @@ export function AppMenu() {
       {open && (
         <ul className="app-menu-list" role="menu">
           <li role="none">
-            <button type="button" role="menuitemcheckbox" aria-checked={editorOn} onClick={() => setEditorOn(!editorOn)}>
-              Track editor <span className={editorOn ? 'switch switch-on' : 'switch'} aria-hidden="true" />
-            </button>
-          </li>
-          <li role="none">
             <button type="button" role="menuitem" onClick={() => { setOpen(false); setCarOpen(true) }}>
               Vehicle editor <span aria-hidden="true">🏎</span>
             </button>
           </li>
-          <PresetItems onOpened={() => setOpen(false)} />
-          <li role="none" className="build">
-            {__BUILD_BRANCH__} @ {__BUILD_COMMIT__}
+          <li role="none">
+            <button type="button" role="menuitem" onClick={() => { setOpen(false); setSettingsOpen(true) }}>
+              Settings <span aria-hidden="true">⚙</span>
+            </button>
           </li>
+          <PresetItems onOpened={() => setOpen(false)} />
         </ul>
       )}
     </div>

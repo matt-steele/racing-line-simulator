@@ -20,10 +20,12 @@ beforeEach(() => {
 
 describe('App', () => {
   const count = () => useScenarioStore.getState().track.elements.length
+  const widthSlider = () => document.querySelector('.width-field input[type="range"]') as HTMLInputElement
 
-  it('renders the title, track and selected element', () => {
+  it('opens in track editing, says so in the header, and offers the way out (PREF-5)', () => {
     render(<App />)
-    expect(screen.getByRole('heading', { name: 'Racing Line Simulator' })).toBeInTheDocument()
+    expect(screen.getByRole('heading', { name: 'Editing track' })).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: 'Done editing, drive it' })).toBeInTheDocument()
     expect(screen.getByTestId('track-surface')).toBeInTheDocument()
     expect(screen.getByRole('region', { name: 'Edit element 2' })).toBeInTheDocument()
   })
@@ -39,24 +41,45 @@ describe('App', () => {
 
   it('switches every length readout to feet', () => {
     render(<App />)
-    // The element's own width shows in its attributes; units live behind the map's gear (TRK-2).
+    // The element's own width shows in its attributes; units live in Settings, from the header menu (PREF-1).
     const readout = () => screen.getByText('Width', { exact: true }).parentElement!.querySelector('output')!
     expect(readout()).toHaveTextContent('8.0 m')
-    fireEvent.click(screen.getByRole('button', { name: 'Track settings' }))
-    fireEvent.click(screen.getByRole('radio', { name: 'ft · mph' }))
+    fireEvent.click(screen.getByRole('button', { name: 'Menu' }))
+    fireEvent.click(screen.getByRole('menuitem', { name: /Settings/ }))
+    fireEvent.click(within(screen.getByRole('dialog', { name: 'Settings' })).getByRole('radio', { name: 'ft · mph' }))
     expect(readout()).toHaveTextContent('26 ft')
     expect(screen.queryAllByText(/\d m$/)).toHaveLength(0)
   })
 
-  it('sets every element at once from a width preset behind the gear (TRK-2)', () => {
+  it('marks the width presets on the Width slider and names the one it sits on (TRK-2)', () => {
     render(<App />)
-    fireEvent.click(screen.getByRole('button', { name: 'Track settings' }))
-    const card = screen.getByRole('region', { name: 'Track settings' })
-    // One flat list, each title saying auto or kart.
-    expect(card.querySelectorAll('.chip')).toHaveLength(5)
-    expect(card).toHaveTextContent('FIA Grade 1 (auto)')
-    fireEvent.click(screen.getByRole('button', { name: /Indoor circuit \(kart\)/ }))
+    const field = widthSlider().closest('.width-field') as HTMLElement
+    expect([...field.querySelectorAll('.slider-tick')].map((t) => t.textContent)).toEqual(['12', '10', '8', '6.5', '5'])
+    expect(field).toHaveTextContent('CIK Grade 1 (kart)')
+    expect(field.querySelector('.slider-tick-on')).toHaveTextContent('8')
+  })
+
+  it('sets the whole track from the Width slider while every element shares one width (TRK-2)', () => {
+    render(<App />)
+    expect(screen.getByRole('radio', { name: 'Whole track' })).toHaveAttribute('aria-checked', 'true')
+    fireEvent.change(widthSlider(), { target: { value: '5' } })
     expect(useScenarioStore.getState().track.elements.map((e) => e.widthM)).toEqual([5, 5, 5])
+    expect(widthSlider().closest('.width-field')).toHaveTextContent('Indoor circuit (kart)')
+  })
+
+  it('sets one element from the Width slider with Apply to on this corner (TRK-2)', () => {
+    render(<App />)
+    fireEvent.click(screen.getByRole('radio', { name: 'This corner' }))
+    fireEvent.change(widthSlider(), { target: { value: '10' } })
+    expect(useScenarioStore.getState().track.elements.map((e) => e.widthM)).toEqual([8, 10, 8])
+  })
+
+  it('snaps an imperial drag onto a nearby preset (TRK-2)', () => {
+    act(() => useScenarioStore.getState().setUnits('imperial'))
+    render(<App />)
+    // 12 m is 39.4 ft, between the 1 ft steps; 39 ft lands on it exactly.
+    fireEvent.change(widthSlider(), { target: { value: '39' } })
+    expect(useScenarioStore.getState().track.elements.map((e) => e.widthM)).toEqual([12, 12, 12])
   })
 
   it('lists corner attributes in the fixed order (PREF-7)', () => {
@@ -90,29 +113,38 @@ describe('App', () => {
     expect(screen.queryByRole('button', { name: /Delete element/ })).not.toBeInTheDocument()
   })
 
-  it('turns track editor mode off for a full-screen track, and back on (PREF-5)', () => {
+  it('leaves track editing with Done and comes back with Edit track (PREF-5)', () => {
     render(<App />)
     expect(screen.getByRole('complementary', { name: 'Track editor' })).toBeInTheDocument()
-    fireEvent.click(screen.getByRole('button', { name: 'Menu' }))
-    fireEvent.click(screen.getByRole('menuitemcheckbox', { name: 'Track editor' }))
-    // Off: no pane, no track settings and no selection on the map.
+    fireEvent.click(screen.getByRole('button', { name: 'Done editing, drive it' }))
+    // Off: no pane and no selection on the map; the header shows the app's name again.
     expect(useUiStore.getState().editorOn).toBe(false)
     expect(screen.queryByRole('complementary', { name: 'Track editor' })).not.toBeInTheDocument()
-    expect(screen.queryByRole('button', { name: 'Track settings' })).not.toBeInTheDocument()
     expect(screen.queryByTestId('selected-element')).not.toBeInTheDocument()
-    fireEvent.click(screen.getByRole('menuitemcheckbox', { name: 'Track editor' }))
-    expect(screen.getByRole('button', { name: 'Track settings' })).toBeInTheDocument()
+    expect(screen.getByRole('heading', { name: 'Racing Line Simulator' })).toBeInTheDocument()
+    fireEvent.click(screen.getByRole('button', { name: 'Edit track' }))
+    expect(screen.getByRole('complementary', { name: 'Track editor' })).toBeInTheDocument()
   })
 
-  it('keeps a units-only gear with track editor mode off (PREF-1, PREF-5)', () => {
+  it('switches units from Settings in the header menu in either mode, with no gear on the map (PREF-1)', () => {
     act(() => useUiStore.getState().setEditorOn(false))
     render(<App />)
-    fireEvent.click(screen.getByRole('button', { name: 'Units' }))
-    const card = screen.getByRole('region', { name: 'Units' })
-    // Units only: no width slider or presets.
-    expect(card.querySelector('input[type="range"]')).toBeNull()
-    fireEvent.click(within(card).getByRole('radio', { name: /ft · mph/ }))
+    expect(screen.queryByRole('button', { name: /Units|Track settings|Background image/ })).not.toBeInTheDocument()
+    fireEvent.click(screen.getByRole('button', { name: 'Menu' }))
+    fireEvent.click(screen.getByRole('menuitem', { name: /Settings/ }))
+    const sheet = screen.getByRole('dialog', { name: 'Settings' })
+    fireEvent.click(within(sheet).getByRole('radio', { name: /ft · mph/ }))
     expect(useScenarioStore.getState().units).toBe('imperial')
+    fireEvent.click(within(sheet).getByRole('button', { name: 'Close settings' }))
+    expect(screen.queryByRole('dialog', { name: 'Settings' })).not.toBeInTheDocument()
+  })
+
+  it('shows one sheet at a time: opening Settings closes the Vehicle editor (PREF-1, CAR-1)', () => {
+    act(() => useUiStore.getState().setCarOpen(true))
+    act(() => useUiStore.getState().setSettingsOpen(true))
+    expect(useUiStore.getState().carOpen).toBe(false)
+    act(() => useUiStore.getState().setCarOpen(true))
+    expect(useUiStore.getState().settingsOpen).toBe(false)
   })
 
   it('changes the selected element\'s type from the attributes pane, with no move buttons (TRK-1)', () => {

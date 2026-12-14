@@ -53,8 +53,9 @@ test.beforeEach(async ({ page }) => {
   await page.goto('/')
 })
 
-test('shows the starting track and its widest-arc line', async ({ page }) => {
-  await expect(page.getByRole('heading', { name: 'Racing Line Simulator' })).toBeVisible()
+test('shows the starting track and its widest-arc line, in track editing (PREF-5)', async ({ page }) => {
+  await expect(page.getByRole('heading', { name: 'Editing track' })).toBeVisible()
+  await expect(page.getByRole('button', { name: 'Done editing, drive it' })).toBeVisible()
   await expect(page.getByTestId('track-surface')).toBeVisible()
   await expect(page.getByRole('region', { name: 'Edit element 2' })).toBeVisible()
   await expect(lineHandle(page, 'c0-apex-0')).toBeAttached()
@@ -87,17 +88,16 @@ test('adds, retypes and deletes elements on the map, keeping at least two (TRK-1
   await expect(page.getByRole('button', { name: /Delete element/ })).toHaveCount(0)
 })
 
-test('the header menu turns track editor mode off for a full-screen track (PREF-5)', async ({ page }) => {
+test('Done in the header leaves track editing for a full-screen track (PREF-5)', async ({ page }) => {
   await page.waitForTimeout(300)
   const area = async () => {
     const box = (await page.getByTestId('track-svg').boundingBox())!
     return box.width * box.height
   }
   const before = await area()
-  await page.getByRole('button', { name: 'Menu' }).click()
-  await page.getByRole('menuitemcheckbox', { name: 'Track editor' }).click()
+  await page.getByRole('button', { name: 'Done editing, drive it' }).click()
   await expect(page.getByRole('complementary', { name: 'Track editor' })).toHaveCount(0)
-  await expect(page.getByRole('button', { name: 'Track settings' })).toHaveCount(0)
+  await expect(page.getByRole('button', { name: 'Edit track' })).toBeVisible()
   await expect.poll(area).toBeGreaterThan(before * 1.2)
   // The mode survives a reload.
   await page.reload()
@@ -121,10 +121,11 @@ test('corner attributes redraw the track (TRK-4)', async ({ page }) => {
 })
 
 test('switches between metric and imperial (PREF-1)', async ({ page }) => {
-  const widthReadout = page.locator('label', { hasText: 'Track width' }).locator('output')
-  await page.getByRole('button', { name: 'Track settings' }).click()
+  const widthReadout = page.locator('label', { hasText: 'Width' }).first().locator('output')
   await expect(widthReadout).toHaveText('8.0 m')
-  await page.getByRole('radio', { name: 'ft · mph' }).click()
+  await page.getByRole('button', { name: 'Menu' }).click()
+  await page.getByRole('menuitem', { name: /Settings/ }).click()
+  await page.getByRole('dialog', { name: 'Settings' }).getByRole('radio', { name: 'ft · mph' }).click()
   await expect(widthReadout).toHaveText('26 ft')
   await expect(page.getByTestId('scale-label')).toContainText('ft')
 })
@@ -152,10 +153,6 @@ test('outcomes strip shows the time and collapses on tap', async ({ page }) => {
   const strip = page.getByTestId('outcomes')
   await expect(strip).toBeVisible()
   await expect(page.getByTestId('outcome-time')).toHaveText(/^\d+\.\d\d$/)
-  // It never overlaps the gear in the top-right corner.
-  const box = (await strip.boundingBox())!
-  const gear = await page.getByRole('button', { name: /track settings/i }).boundingBox()
-  if (gear) expect(box.x + box.width).toBeLessThanOrEqual(gear.x)
   await strip.click()
   await expect(page.getByTestId('outcome-avg')).toHaveCount(0)
   await expect(strip).toHaveAttribute('aria-expanded', 'false')
