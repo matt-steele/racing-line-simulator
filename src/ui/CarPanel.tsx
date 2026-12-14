@@ -8,6 +8,7 @@ import { buildVehicle, DRIVE_OPTIONS, DRIVELINE_LABELS, drivelineOf, getVehicleP
 import { useScenarioStore, useUiStore } from '@state'
 import { CarSaves } from './CarSaves'
 import { carValue } from './car-values'
+import { ResetInputsButton } from './ResetInputsButton'
 import { SegmentedControl } from './SegmentedControl'
 import { SliderControl } from './SliderControl'
 
@@ -17,7 +18,7 @@ const NAMES: Readonly<Record<TuneKey, string>> = { aero: 'Downforce', power: 'Po
 /**
  * The car panel.
  *
- * @returns A card with the car type, its driveline, four sliders, a reset button and the car saves.
+ * @returns A card with the car type, its driveline, four sliders, a reset button, a reset-inputs button and the car saves.
  */
 export function CarPanel() {
   // Step 1: the car as chosen and as built, and the store actions.
@@ -53,6 +54,7 @@ export function CarPanel() {
           Reset sliders
         </button>
       </div>
+      <ResetInputsButton />
       <CarSaves />
     </section>
   )
