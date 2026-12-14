@@ -159,6 +159,19 @@ button {
   font-weight: 400;
 }
 
+/* Presets (TRK-6): each one shows its name with its description underneath. */
+.app-menu-list .preset-item button {
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 0.1rem;
+  max-width: 300px;
+  padding: 0.4rem 0.7rem 0.4rem 1.4rem;
+}
+
+.app-menu-list .preset-item small {
+  color: var(--muted);
+}
+
 .app-menu-list .build {
   margin: 0.3rem 0 0;
   padding: 0.4rem 0.7rem 0.2rem;
@@ -1157,6 +1170,32 @@ button:disabled {
 
 .saves-inline .editor-title {
   margin: 0;
+}
+
+/* Export and import buttons under a saves section (TRK-19): outlined, so Save stays the main action. */
+.file-buttons {
+  display: flex;
+  flex-direction: column;
+  gap: 0.35rem;
+}
+
+.file-buttons-row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+}
+
+.file-button {
+  flex: 1 1 auto;
+  min-height: var(--tap);
+  padding: 0 0.8rem;
+  border: 1px solid var(--line-soft);
+  border-radius: 10px;
+  background: transparent;
+  color: inherit;
+  font: inherit;
+  font-weight: 600;
+  cursor: pointer;
 }
 
 /* Vehicle editor sheet (CAR-1): a bottom sheet on a phone, a card at the top right on wider screens. */

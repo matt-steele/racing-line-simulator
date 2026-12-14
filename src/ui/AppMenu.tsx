@@ -1,16 +1,17 @@
 /**
  * The header menu in the upper-right corner: turns track editor mode on and
- * off, and opens the Vehicle editor (PREF-5, CAR-1).
+ * off, opens the Vehicle editor (PREF-5, CAR-1), and lists the built-in presets (TRK-6).
  *
  * @module ui/AppMenu
  */
 import { useState } from 'react'
 import { useUiStore } from '@state'
+import { PresetItems } from './PresetItems'
 
 /**
  * The header menu.
  *
- * @returns A menu button that drops down the Track editor switch, the Vehicle editor and the build stamp.
+ * @returns A menu button that drops down the Track editor switch, the Vehicle editor, the presets and the build stamp.
  */
 export function AppMenu() {
   // Step 1: the list is open only while the user is choosing.
@@ -36,6 +37,7 @@ export function AppMenu() {
               Vehicle editor <span aria-hidden="true">🏎</span>
             </button>
           </li>
+          <PresetItems onOpened={() => setOpen(false)} />
           <li role="none" className="build">
             {__BUILD_BRANCH__} @ {__BUILD_COMMIT__}
           </li>
