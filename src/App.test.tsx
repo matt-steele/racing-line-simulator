@@ -42,7 +42,7 @@ describe('App', () => {
   it('switches every length readout to feet', () => {
     render(<App />)
     // The element's own width shows in its attributes; units live in Settings, from the header menu (PREF-1).
-    const readout = () => screen.getByText('Width', { exact: true }).parentElement!.querySelector('output')!
+    const readout = () => screen.getByText('Width', { exact: true }).parentElement!.querySelector('.control-value')!
     expect(readout()).toHaveTextContent('8.0 m')
     fireEvent.click(screen.getByRole('button', { name: 'Menu' }))
     fireEvent.click(screen.getByRole('menuitem', { name: /Settings/ }))

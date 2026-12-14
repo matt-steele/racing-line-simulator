@@ -17,14 +17,16 @@ export interface SliderExtra {
   readonly step: number
   /** Unit text shown after the value, for example "m" or "°". */
   readonly unit: string
-  /** Decimal places in the readout. */
+  /** Decimal places in the readout; left out, a typeable readout shows up to two (dropping trailing zeros) and a plain one none. */
   readonly decimals?: number
   /** Extra words after the readout, for example the name of a preset the value matches. */
   readonly detail?: string
   /** Marks under the slider, at values in the units it shows; `on` highlights one. */
   readonly ticks?: readonly SliderTick[]
-  /** True lets the user tap the readout and type any value in the range, finer than the slider's steps (Matt, Dec 14). */
+  /** False keeps the readout as plain text; by default the user can tap it and type any value in the range, finer than the slider's steps (Matt, Dec 14). */
   readonly typeable?: boolean
+  /** Called with a typed value instead of onChange, for a slider that rounds or snaps what it is dragged to. */
+  readonly onType?: (value: number) => void
 }
 
 /** A mark under the slider. */
@@ -51,11 +53,12 @@ export interface SliderTick {
  * @param props.decimals - Decimal places in the readout.
  * @param props.detail - Extra words after the readout.
  * @param props.ticks - Marks under the slider.
- * @param props.typeable - True makes the readout tappable to type a value.
+ * @param props.typeable - False keeps the readout as plain text.
+ * @param props.onType - Called with a typed value instead of onChange.
  * @param props.disabled - Disables the slider.
  * @returns The labelled range input with its readout.
  */
-export function SliderControl({ value, onChange, label, min, max, step, unit, decimals = 0, detail, ticks, typeable, disabled }: ControlProps<number> & SliderExtra) {
+export function SliderControl({ value, onChange, label, min, max, step, unit, decimals, detail, ticks, typeable = true, onType, disabled }: ControlProps<number> & SliderExtra) {
   // Show the value next to the label so it is readable while a thumb covers the track.
   const id = useId()
   const shown = Math.min(max, Math.max(min, value))
@@ -65,10 +68,10 @@ export function SliderControl({ value, onChange, label, min, max, step, unit, de
         <span>{label}</span>
         <span className="control-readout">
           {typeable ? (
-            <TypedValue value={shown} unit={unit} min={min} max={max} label={label} onCommit={onChange} />
+            <TypedValue value={shown} unit={unit} min={min} max={max} label={label} decimals={decimals} onCommit={onType ?? onChange} />
           ) : (
             <output htmlFor={id} className="control-value">
-              {shown.toFixed(decimals)} {unit}
+              {shown.toFixed(decimals ?? 0)} {unit}
             </output>
           )}
           {detail && <span className="control-detail"> · {detail}</span>}

@@ -55,17 +55,16 @@ export function WidthField({ spec, units, onPatch }: DimensionFieldProps) {
   const imperial = units === 'imperial'
   const preset = presetAt(spec.widthM)
   const ticks = WIDTH_PRESETS.map((p) => ({ value: toDisplayLength(p.widthM, units), label: String(Number(toDisplayLength(p.widthM, units).toFixed(imperial ? 0 : 1))), on: p === preset }))
-  const onChange = (v: number) => {
-    const widthM = snapWidth(v, units)
-    if (scope === 'all') setAllWidths(widthM)
-    else onPatch({ widthM })
-  }
+  // Dragging snaps to a nearby preset; a typed width is kept exactly as typed.
+  const setWidth = (widthM: number) => (scope === 'all' ? setAllWidths(widthM) : onPatch({ widthM }))
+  const onChange = (v: number) => setWidth(snapWidth(v, units))
   return (
     <div className="width-field">
       <SliderControl
         label="Width"
         value={toDisplayLength(spec.widthM, units)}
         onChange={onChange}
+        onType={(v) => setWidth(fromDisplayLength(v, units))}
         min={toDisplayLength(WIDTH_LIMITS.min, units)}
         max={toDisplayLength(WIDTH_LIMITS.max, units)}
         step={imperial ? 1 : 0.5}
@@ -117,6 +116,7 @@ export function LengthField({ spec, units, onPatch }: LengthFieldProps) {
         min={Math.floor(toDisplayLength(range.min, units))}
         max={Math.ceil(toDisplayLength(range.max, units))}
         step={1}
+        decimals={0}
         unit={lengthUnit(units)}
       />
       <button type="button" className="text-button" disabled={auto} onClick={() => onPatch({ lengthM: undefined })}>

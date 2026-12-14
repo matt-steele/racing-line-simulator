@@ -19,9 +19,14 @@ export interface TypedValueProps {
   readonly max: number
   /** What the value is, for the field's accessible name. */
   readonly label: string
+  /** Fixed decimal places for the readout; left out, it shows up to two and drops trailing zeros. */
+  readonly decimals?: number
   /** Called with the typed value, held within the range. */
   readonly onCommit: (value: number) => void
 }
+
+/** A typed value without its label, for a slider to pass in when its readout can be typed. */
+export type TypedEntry = Omit<TypedValueProps, 'label'>
 
 /**
  * The tappable readout: a button showing the value, which turns into a text field while typing.
@@ -32,10 +37,11 @@ export interface TypedValueProps {
  * @param props.min - Smallest value.
  * @param props.max - Largest value.
  * @param props.label - What the value is.
+ * @param props.decimals - Fixed decimal places for the readout.
  * @param props.onCommit - Called with the typed value.
  * @returns The readout button, or the field while editing.
  */
-export function TypedValue({ value, unit, min, max, label, onCommit }: TypedValueProps) {
+export function TypedValue({ value, unit, min, max, label, decimals, onCommit }: TypedValueProps) {
   // Step 1: the text being typed, or null when not editing.
   const [text, setText] = useState<string | null>(null)
   // Step 2: Enter or leaving the field keeps a valid number; Escape or anything else puts the old value back.
@@ -49,9 +55,10 @@ export function TypedValue({ value, unit, min, max, label, onCommit }: TypedValu
     if (e.key === 'Escape') finish(false)
   }
   if (text === null) {
+    const shown = decimals === undefined ? formatTyped(value) : value.toFixed(decimals)
     return (
-      <button type="button" className="control-value typed-value" aria-label={`${label}: ${formatTyped(value)} ${unit}. Tap to type a value`} onClick={() => setText(formatTyped(value))}>
-        {formatTyped(value)} {unit}
+      <button type="button" className="control-value typed-value" aria-label={`${label}: ${shown} ${unit}. Tap to type a value`} onClick={() => setText(formatTyped(value))}>
+        {shown} {unit}
       </button>
     )
   }
