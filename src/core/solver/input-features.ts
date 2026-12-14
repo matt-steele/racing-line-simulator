@@ -1,15 +1,16 @@
 /**
  * The corners of the fastest run, and the brake and throttle ribbons a driver would use for each (INP-5).
  *
- * The corners are read from the whole lap's speed, never from the track's elements: a real circuit
- * built from many short pieces has one corner wherever the speed really dips, however many elements
- * make it up. A corner is a dip in the fastest run's speed: the speed falls from a peak to a low point (the
- * apex) and rises again, each by at least a set swing. Smaller wobbles, where the line's curvature
- * flickers through a long corner or a kink, are not corners; the driver just holds the throttle there. Each
- * corner gets the classic inputs (Beckman, The Physics of Racing, parts 4 and 23): one brake ribbon
- * from where the fastest run starts braking toward the apex, trailing off as the car turns in, then
- * one throttle ribbon squeezing on from the end of braking to full at the exit. A corner taken
- * without braking gets a lift instead: a throttle ribbon that dips and builds back to full.
+ * The corners are read from the whole lap, never from the track's elements: a real circuit built
+ * from many short pieces has a corner wherever the car really has to slow, however many elements
+ * make it up (Matt, Dec 14). The lap splits into sectors at its flat-out stretches: the straights
+ * and near-straights where the fastest run is on full throttle for a good while. Inside a sector,
+ * every heavy stop (one that sheds a good share of the speed) is a corner with its own brake ribbon,
+ * braking in a straight line down to the corner's speed (Beckman, The Physics of Racing, parts 5
+ * and 18). The lighter dabs and lifts that follow a slow corner, or fill a medium-speed sector,
+ * are not stops of their own: the driver holds a partial throttle through them, and squeezes on
+ * to full as early as the line allows before the next straight (parts 17 and 18). A sector with no
+ * heavy stop gets a lift: a throttle ribbon that comes off to a partial throttle and builds back to full.
  *
  * @module core/solver/input-features
  */
@@ -21,27 +22,21 @@ export const BRAKING = 0.02
 export const LIFTING = 0.98
 /** After the last feature the tuning drive runs this far past the flat-out point, so the car can settle, metres. */
 const SETTLE_M = 10
-/** Braking ends once this share of the corner's speed loss is shed; the rest is trail and coasting. */
-const BRAKE_SHED = 0.85
-/** The throttle is full by the time the car has won back this share of the speed it lost. */
-const THROTTLE_REGAIN = 0.5
+/** The brake ribbon runs until this share of the stop's speed loss is shed; the last dab of trail is the tuning's to drop. */
+const BRAKE_SHED = 0.95
 /**
- * Braking pauses shorter than this stay one braking stretch, metres: the fastest run brakes in
- * dabs wherever the line's curvature wobbles from one short element to the next, and a driver
- * brakes once for the lot.
+ * Braking pauses shorter than this stay one stop, metres: the fastest run brakes in dabs wherever
+ * the line's curvature wobbles from one short element to the next, and a driver brakes once for the lot.
  */
 export const MERGE_GAP_M = 10
-/**
- * A low point this soon after another, seconds apart in the fastest run, no faster than it, and
- * reached with a smaller stop, is the same corner tightening: a driver brakes once into a hairpin or
- * a tight complex whose line wobbles between two low points, and trails off through both. A bigger
- * second stop is a corner of its own, with its own brake.
- */
-const SAME_CORNER_S = 2.5
-/** How much faster than the first low point a second may be and still tighten the same corner, as a share. */
-const SAME_CORNER_RISE = 0.05
-/** The smallest speed swing that can make a corner, m/s, whatever the share of speed asked for. */
-const MIN_SWING_MS = 0.5
+/** A flat-out stretch at least this long ends a sector: the car is on a straight between corners, metres. */
+const SECTOR_GAP_M = 15
+/** A stop that sheds at least this share of the speed it starts at is heavy: a corner with its own brake. */
+const HEAVY_SHARE = 0.15
+/** ... and at least this much speed, m/s, so a dab at a crawl is never a corner. */
+const HEAVY_MIN_MS = 2.5
+/** Once back on full throttle this far, the next lighter stop is a lift of its own, metres. */
+const FULL_AGAIN_M = 8
 
 /** A place where the driver must slow: a braking zone, or a lift with no braking. */
 export interface Feature {
@@ -61,12 +56,18 @@ export interface Feature {
 export interface Corner {
   /** Where the driver first brakes or lifts for it. */
   readonly from: number
-  /** Last braking sample, for a braking corner. */
+  /** Where the brake ribbon ends, for a braking corner: once most of the speed is shed. */
   readonly brakeTo?: number
-  /** The slowest point. */
-  readonly apex: number
-  /** Where the fastest run is flat out again. */
+  /** Where the throttle is full again: the start of the next straight, or just before the next corner's brake. */
   readonly full: number
+}
+
+/** A stretch of samples, both ends included. */
+interface Span {
+  /** First sample. */
+  readonly from: number
+  /** Last sample. */
+  readonly to: number
 }
 
 /**
@@ -87,172 +88,172 @@ function checkEnd(samples: readonly SolverSample[], next: { readonly full: numbe
 }
 
 /**
- * Where the fastest run is flat out for good before a limit: after its last lift or dab.
+ * True where the fastest run is flat out: full throttle, no brake.
  *
- * @param samples - The samples.
- * @param from - Earliest index.
- * @param limit - Last index allowed.
- * @returns The first index from which it stays flat out up to the limit, or the limit.
+ * @param p - A sample.
+ * @returns Whether it is flat out.
  */
-export function flatForGood(samples: readonly SolverSample[], from: number, limit: number): number {
-  // Walk back from the limit while it is flat out.
-  let i = limit
-  while (i > from && samples[i - 1]!.throttle >= LIFTING && samples[i - 1]!.brake === 0) i--
-  return Math.max(from, i)
-}
+const flatOut = (p: SolverSample): boolean => p.throttle >= LIFTING && p.brake <= BRAKING
 
 /**
- * The speed's peaks and low points, ignoring swings smaller than a share of the speed.
+ * The lap's sectors: the stretches between flat-out runs of at least {@link SECTOR_GAP_M}, each from
+ * the first sample off full throttle to the first sample of the next long flat-out run.
  *
  * @param samples - The fastest run's samples.
- * @param swing - The smallest swing that counts, as a share of the speed (0.1 is 10%).
- * @returns Indices of the low points (apexes), each with the peak before it.
+ * @returns The sectors in driving order; a sector still going at the finish ends at the last sample.
  */
-export function speedDips(samples: readonly SolverSample[], swing: number): { peak: number; apex: number }[] {
-  // Zigzag: follow the speed down from a peak until it climbs back by the swing, then up again.
-  const big = (v: number) => Math.max(MIN_SWING_MS, swing * v)
-  const out: { peak: number; apex: number }[] = []
-  let hi = 0
-  let lo = -1
-  samples.forEach((p, i) => {
-    if (lo < 0) {
-      if (p.speed > samples[hi]!.speed) hi = i
-      else if (samples[hi]!.speed - p.speed >= big(samples[hi]!.speed)) lo = i
-    } else if (p.speed < samples[lo]!.speed) lo = i
-    else if (p.speed - samples[lo]!.speed >= big(samples[lo]!.speed)) {
-      out.push({ peak: hi, apex: lo })
-      hi = i
-      lo = -1
+export function sectorsOf(samples: readonly SolverSample[]): Span[] {
+  // Walk the lap, opening a sector off full throttle and closing it once a long flat-out run begins.
+  const last = samples.length - 1
+  const out: Span[] = []
+  let open = -1
+  let flatFrom = -1
+  for (let i = 0; i <= last; i++) {
+    const p = samples[i]!
+    if (!flatOut(p)) {
+      if (open < 0) open = i
+      flatFrom = -1
+      continue
     }
-  })
-  if (lo >= 0) out.push({ peak: hi, apex: lo })
-  return out
-}
-
-/**
- * Joins a dip to the one before when the corner only tightens: its low point is less than
- * {@link SAME_CORNER_S} later, no faster ({@link SAME_CORNER_RISE}), and it sheds less speed from its
- * peak than the one before did. The corner keeps the first peak and the lower low point.
- *
- * @param samples - The fastest run's samples.
- * @param dips - The dips in driving order, from {@link speedDips}.
- * @returns The corners' dips.
- */
-export function joinClose(samples: readonly SolverSample[], dips: readonly { peak: number; apex: number }[]): { peak: number; apex: number }[] {
-  // Each dip either starts a new corner or folds into the one before.
-  const out: { peak: number; apex: number }[] = []
-  for (const d of dips) {
-    const prev = out[out.length - 1]
-    const v = (i: number) => samples[i]!.speed
-    const tightens = prev && v(d.apex) <= v(prev.apex) * (1 + SAME_CORNER_RISE) && v(d.peak) - v(d.apex) <= v(prev.peak) - v(prev.apex)
-    if (prev && tightens && samples[d.apex]!.t - samples[prev.apex]!.t < SAME_CORNER_S) {
-      out[out.length - 1] = { peak: prev.peak, apex: v(d.apex) < v(prev.apex) ? d.apex : prev.apex }
-    } else out.push(d)
+    if (flatFrom < 0) flatFrom = i
+    if (open >= 0 && p.s - samples[flatFrom]!.s >= SECTOR_GAP_M) {
+      out.push({ from: open, to: flatFrom })
+      open = -1
+    }
   }
+  if (open >= 0) out.push({ from: open, to: flatFrom >= 0 ? flatFrom : last })
   return out
 }
 
 /**
- * The first sample in a range whose speed passes a level, or the range's end.
+ * The stops in a stretch: braking, bridging pauses shorter than {@link MERGE_GAP_M}.
  *
  * @param samples - The samples.
- * @param range - The indices to search.
- * @param range.from - First index.
- * @param range.to - Last index.
- * @param passes - The test, given the speed and the sample.
- * @returns The index, or the range's end when none passes.
+ * @param range - The stretch.
+ * @returns Each stop's first and last braking sample, in driving order.
  */
-export function firstWhere(samples: readonly SolverSample[], range: { from: number; to: number }, passes: (v: number, p: SolverSample) => boolean): number {
-  // Walk from one end to the other.
-  const to = Math.min(range.to, samples.length - 1)
-  for (let i = range.from; i <= to; i++) if (passes(samples[i]!.speed, samples[i]!)) return i
-  return range.to
-}
-
-/**
- * The braking stretch in a range that sheds the most speed, bridging pauses shorter than {@link MERGE_GAP_M}.
- * A dip can hold more than one stretch where the line tightens again; the driver's brake goes where
- * the big stop is, and the throttle covers the rest.
- *
- * @param samples - The samples.
- * @param from - First index.
- * @param to - Last index.
- * @returns Its first and last braking samples, or null when nothing in the range brakes.
- */
-function mainBraking(samples: readonly SolverSample[], from: number, to: number): { from: number; to: number } | null {
-  // Walk the stretches in turn, keeping the one with the biggest drop in speed; a later one wins a tie.
-  let best: { from: number; to: number } | null = null
-  let bestDrop = -1
-  for (let i = from; i <= to; i++) {
+function stopsIn(samples: readonly SolverSample[], range: Span): Span[] {
+  // Open a stop at the first braking sample; it runs on while the next braking comes soon enough.
+  const out: Span[] = []
+  for (let i = range.from; i <= range.to; i++) {
     if (samples[i]!.brake <= BRAKING) continue
     let end = i
-    for (let j = i; j <= to; j++) {
+    for (let j = i; j <= range.to; j++) {
       if (samples[j]!.brake > BRAKING) end = j
       else if (samples[j]!.s - samples[end]!.s >= MERGE_GAP_M) break
     }
-    const drop = samples[i]!.speed - samples[end]!.speed
-    if (drop >= bestDrop) [best, bestDrop] = [{ from: i, to: end }, drop]
+    out.push({ from: i, to: end })
     i = end
   }
-  return best
+  return out
 }
 
 /**
- * One corner's inputs from its dip. Braking runs from the start of the braking stretch that sheds
- * the most speed on the way to the apex until most of that speed is shed ({@link BRAKE_SHED}); the
- * last bit of slowing is left to the trail and to coasting. The throttle builds to full by the time
- * the car has won back part of the speed it lost ({@link THROTTLE_REGAIN}), or by the point it stays
- * flat out until the next corner if that is later: the dabs and lifts of the wobbles on the way out
- * are the throttle's to cover.
+ * True when a stop is heavy: it sheds at least {@link HEAVY_SHARE} of its entry speed, and {@link HEAVY_MIN_MS}.
  *
- * @param samples - The fastest run's samples.
- * @param dip - The peaks around the corner and its apex.
- * @param dip.peak - The peak before.
- * @param dip.apex - The apex.
- * @param dip.after - The peak after, or the last sample.
- * @returns The corner, or null when the fastest run neither brakes nor lifts for it.
+ * @param samples - The samples.
+ * @param stop - The stop.
+ * @returns Whether the driver brakes for it as a corner of its own.
  */
-function cornerOf(samples: readonly SolverSample[], dip: { peak: number; apex: number; after: number }): Corner | null {
-  // Step 1: where the throttle first lifts after the peak, and where it is flat out again.
-  const v = (i: number) => samples[i]!.speed
-  const apexV = v(dip.apex)
-  const lift = firstWhere(samples, { from: dip.peak, to: dip.apex + 1 }, (_, p) => p.brake > BRAKING || p.throttle < LIFTING)
-  if (lift > dip.apex) return null
-  const regain = apexV + THROTTLE_REGAIN * (v(dip.after) - apexV)
-  const full = Math.max(firstWhere(samples, { from: dip.apex, to: dip.after }, (x) => x >= regain), flatForGood(samples, dip.apex, dip.after))
-  const zone = mainBraking(samples, lift, dip.apex)
-  if (!zone) return { from: lift, apex: dip.apex, full }
-  // Step 2: where most of that stretch's speed is shed; a stretch running into the apex counts the coasting to it.
-  const lowest = Math.min(v(zone.to), ...samples.slice(zone.to, dip.apex + 1).map((p) => p.speed))
-  const shed = v(zone.from) - BRAKE_SHED * (v(zone.from) - (mainBraking(samples, zone.to + 1, dip.apex) ? v(zone.to) : lowest))
-  return { from: zone.from, brakeTo: Math.max(zone.from, firstWhere(samples, { from: zone.from, to: zone.to }, (x) => x <= shed)), apex: dip.apex, full }
+function heavy(samples: readonly SolverSample[], stop: Span): boolean {
+  // Compare the speed lost with the speed it started at.
+  const v0 = samples[stop.from]!.speed
+  const lost = v0 - samples[stop.to]!.speed
+  return lost >= HEAVY_MIN_MS && lost >= HEAVY_SHARE * v0
 }
 
 /**
- * The corners of the fastest run, in driving order, with untuned, safe ribbons: full brake pressure
- * through the braking, and the throttle back only where the fastest run is flat out.
+ * Where a stop has shed most of its speed ({@link BRAKE_SHED}): the brake ribbon ends there, and the
+ * trail and coasting do the rest.
  *
- * @param samples - The fastest run's samples.
- * @param swing - The smallest speed swing that makes a corner, as a share of the speed.
- * @returns One feature per corner.
+ * @param samples - The samples.
+ * @param stop - The stop.
+ * @returns The sample.
  */
-export function featuresOf(samples: readonly SolverSample[], swing: number): Feature[] {
-  // The corners, each kept clear of the next one's peak.
-  const last = samples.length - 1
-  const dips = joinClose(samples, speedDips(samples, swing))
-  return featuresFrom(samples, dips.flatMap((d, k) => cornerOf(samples, { ...d, after: Math.max(d.apex, (dips[k + 1]?.peak ?? last + 1) - 1) }) ?? []))
+function shedAt(samples: readonly SolverSample[], stop: Span): number {
+  // The first sample at or below the shed speed.
+  const v0 = samples[stop.from]!.speed
+  const target = v0 - BRAKE_SHED * (v0 - samples[stop.to]!.speed)
+  for (let i = stop.from; i <= stop.to; i++) if (samples[i]!.speed <= target) return Math.max(stop.from, i)
+  return stop.to
 }
 
 /**
- * Features from corners, in driving order, with untuned, safe ribbons: full brake pressure through
- * the braking, and the throttle back only where the corner is flat out.
+ * How far the fastest run has been flat out just before a sample, metres.
+ *
+ * @param samples - The samples.
+ * @param at - The sample.
+ * @param from - The earliest sample to look back to.
+ * @returns The length of the flat-out run ending just before it.
+ */
+function flatBefore(samples: readonly SolverSample[], at: number, from: number): number {
+  // Walk back while flat out.
+  let i = at
+  while (i > from && flatOut(samples[i - 1]!)) i--
+  return samples[at]!.s - samples[i]!.s
+}
+
+/**
+ * Where the throttle first comes off on the way into a stop: the start of the stretch off full throttle that holds it.
+ *
+ * @param samples - The samples.
+ * @param at - The stop's first sample.
+ * @param from - The earliest sample allowed.
+ * @returns The sample.
+ */
+function liftStart(samples: readonly SolverSample[], at: number, from: number): number {
+  // Walk back while off full throttle.
+  let i = at
+  while (i > from && !flatOut(samples[i - 1]!)) i--
+  return i
+}
+
+/**
+ * The corners of one sector. Every heavy stop is a braking corner. The lighter stops and lifts are
+ * the throttle's: right after a corner the driver holds a partial throttle through them, but once
+ * back on full throttle for a while ({@link FULL_AGAIN_M}) the next ones are a lift of their own, a
+ * medium-speed scrub. Each corner's throttle runs on to the next corner or the straight after the sector.
  *
  * @param samples - The fastest run's samples.
- * @param corners - The corners, in driving order.
- * @returns A brake ribbon (if it brakes) and a throttle ribbon for each.
+ * @param sector - The sector.
+ * @returns Its corners, in driving order; none when the fastest run is flat out throughout.
  */
-export function featuresFrom(samples: readonly SolverSample[], corners: readonly Corner[]): Feature[] {
+function sectorCorners(samples: readonly SolverSample[], sector: Span): Corner[] {
+  // Step 1: where each corner starts: a heavy stop, or a lighter stop after a while on full throttle (or the sector's start).
+  const starts: { from: number; brakeTo?: number }[] = []
+  for (const stop of stopsIn(samples, sector)) {
+    const prev = starts[starts.length - 1]
+    if (heavy(samples, stop)) starts.push({ from: stop.from, brakeTo: shedAt(samples, stop) })
+    else if (!prev) starts.push({ from: sector.from })
+    else if (flatBefore(samples, stop.from, prev.from) >= FULL_AGAIN_M) starts.push({ from: liftStart(samples, stop.from, prev.from) })
+  }
+  // Step 2: a sector of lifts alone is one lift from its start.
+  if (starts.length === 0) return sector.to > sector.from ? [{ from: sector.from, full: sector.to }] : []
+  // Step 3: each corner's throttle is full by the next corner, or by the straight after the sector.
+  return starts.map((c, k) => ({ ...c, full: Math.max(c.brakeTo ?? c.from, (starts[k + 1]?.from ?? sector.to + 1) - 1) }))
+}
+
+/**
+ * The corners of the whole lap, in driving order: every sector's corners.
+ *
+ * @param samples - The fastest run's samples.
+ * @returns The corners.
+ */
+export function lapCorners(samples: readonly SolverSample[]): Corner[] {
+  // Each sector stands alone: a long flat-out run lies between any two.
+  return sectorsOf(samples).flatMap((sector) => sectorCorners(samples, sector))
+}
+
+/**
+ * The lap's features with untuned, safe ribbons: full brake pressure through each braking zone,
+ * and the throttle back only where the corner is flat out.
+ *
+ * @param samples - The fastest run's samples.
+ * @returns A brake ribbon (if it brakes) and a throttle ribbon for each corner.
+ */
+export function lapFeatures(samples: readonly SolverSample[]): Feature[] {
   // Ids count each kind separately; a lift corner has no brake ribbon.
+  const corners = lapCorners(samples)
   const last = samples.length - 1
   let nb = 0
   return corners.map((c, k) => {

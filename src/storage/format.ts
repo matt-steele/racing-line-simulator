@@ -8,6 +8,7 @@
  *
  * @module storage/format
  */
+import { DEFAULT_INPUTS_VERSION } from '@core/solver'
 import { parseCarChoice } from '@core/vehicle'
 import type { ScenarioData } from './contract'
 
@@ -23,6 +24,8 @@ export interface SaveFile extends ScenarioData {
   readonly format: typeof SAVE_FORMAT
   /** Format version the save was written in. */
   readonly version: number
+  /** Which default ribbons the saved ribbon changes were made on ({@link DEFAULT_INPUTS_VERSION}); written with them. */
+  readonly inputDefaults?: number
 }
 
 /**
@@ -45,7 +48,7 @@ export function encodeScenario(data: ScenarioData): SaveFile {
   const file: SaveFile = { format: SAVE_FORMAT, version: SAVE_FORMAT_VERSION, track: data.track }
   const edits = data.lineEdits && Object.keys(data.lineEdits).length > 0 ? { lineEdits: data.lineEdits } : {}
   const added = data.addedPoints && data.addedPoints.length > 0 ? { addedPoints: data.addedPoints } : {}
-  const plan = data.inputEdits && Object.keys(data.inputEdits).length > 0 ? { inputEdits: data.inputEdits } : {}
+  const plan = data.inputEdits && Object.keys(data.inputEdits).length > 0 ? { inputEdits: data.inputEdits, inputDefaults: DEFAULT_INPUTS_VERSION } : {}
   const car = data.car && (data.car.type !== 'kart' || Object.keys(data.car.tune).length > 0 || data.car.driveline) ? { car: data.car } : {}
   const background = data.background ? { background: data.background } : {}
   return { ...file, ...edits, ...added, ...plan, ...car, ...background }
@@ -94,14 +97,16 @@ function isRibbonEdit(e: unknown): boolean {
 }
 
 /**
- * The well-formed ribbon changes of a save (see {@link isRibbonEdit}).
+ * The well-formed ribbon changes of a save (see {@link isRibbonEdit}). Changes made on older
+ * default ribbons are dropped: their ribbon ids now name other ribbons, often at other corners.
  *
  * @param raw - Whatever the save holds under `inputEdits`.
+ * @param madeOn - Whatever the save holds under `inputDefaults`.
  * @returns The changes to use, or nothing when there are none.
  */
-function inputEditsOf(raw: unknown): Pick<ScenarioData, 'inputEdits'> {
-  // Damaged entries are dropped rather than failing the whole save.
-  if (!raw || typeof raw !== 'object') return {}
+function inputEditsOf(raw: unknown, madeOn: unknown): Pick<ScenarioData, 'inputEdits'> {
+  // Damaged entries are dropped rather than failing the whole save; so are changes to other defaults.
+  if (!raw || typeof raw !== 'object' || madeOn !== DEFAULT_INPUTS_VERSION) return {}
   const ok = Object.entries(raw).filter(([, e]) => isRibbonEdit(e))
   return ok.length > 0 ? { inputEdits: Object.fromEntries(ok) } : {}
 }
@@ -163,5 +168,5 @@ export function decodeScenario(raw: unknown): ScenarioData | null {
   const lineEdits = edits && typeof edits === 'object' ? { lineEdits: edits as ScenarioData['lineEdits'] } : {}
   const addedPoints = Array.isArray(current.addedPoints) ? { addedPoints: current.addedPoints.filter(isAddedPoint) } : {}
   const car = parseCarChoice(current.car)
-  return { track: current.track, ...lineEdits, ...addedPoints, ...inputEditsOf(current.inputEdits), ...(car ? { car } : {}), ...backgroundOf(current.background) }
+  return { track: current.track, ...lineEdits, ...addedPoints, ...inputEditsOf(current.inputEdits, current.inputDefaults), ...(car ? { car } : {}), ...backgroundOf(current.background) }
 }

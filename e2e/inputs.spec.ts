@@ -67,8 +67,9 @@ test('the marker card drags by its header and opens there next time (INP-1)', as
   const moved = Math.max(before.y - 60, mapTop)
   expect((await card.boundingBox())?.y).toBeCloseTo(moved, 0)
   // Step 3: the next card opens in the same place, and its close button still closes it.
+  // The brake's end: the throttle now comes back right where the brake ends, so its marker sits under the brake's.
   await page.getByRole('button', { name: 'Close marker' }).click()
-  await page.getByTestId('ribbon-t0-start').click()
+  await page.getByTestId('ribbon-b0-end').click()
   expect((await card.boundingBox())?.y).toBeCloseTo(moved, 0)
   await page.getByRole('button', { name: 'Close marker' }).click()
   await expect(card).toHaveCount(0)

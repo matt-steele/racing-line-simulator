@@ -1,6 +1,7 @@
 // The versioned save format reads every released version and rejects anything else (TRK-9).
 import { describe, expect, it } from 'vitest'
 import { decodeCar, decodeScenario, encodeCar, encodeScenario, SAVE_FORMAT, SAVE_FORMAT_VERSION } from '@storage'
+import { DEFAULT_INPUTS_VERSION } from '@core/solver'
 import { SAMPLE } from './storage.suite'
 import v1 from './__fixtures__/scenario-v1.json'
 
@@ -35,6 +36,14 @@ describe('save format (TRK-9)', () => {
     const added = { kind: 'throttle', startS: 30, endS: 40, startPct: 100, endPct: 70 }
     const inputEdits = { b0: { removed: true }, x1: { added, endShiftM: 2 }, x2: { added: { ...added, kind: 'clutch' } }, x3: { added: { ...added, endS: 'x' } }, b1: { removed: 'yes' } }
     expect(decodeScenario({ ...encodeScenario(SAMPLE), inputEdits })?.inputEdits).toEqual({ b0: { removed: true }, x1: { added, endShiftM: 2 } })
+  })
+
+  it('drops ribbon changes made on older default ribbons, whose ids now name other corners (Matt, Dec 14)', () => {
+    const { inputDefaults: _madeOn, ...older } = encodeScenario(SAMPLE)
+    expect(encodeScenario(SAMPLE).inputDefaults).toBe(DEFAULT_INPUTS_VERSION)
+    expect(decodeScenario(older)?.inputEdits).toBeUndefined()
+    expect(decodeScenario({ ...older, inputDefaults: DEFAULT_INPUTS_VERSION - 1 })?.track).toEqual(SAMPLE.track)
+    expect(decodeScenario({ ...older, inputDefaults: DEFAULT_INPUTS_VERSION - 1 })?.inputEdits).toBeUndefined()
   })
 
   it('still opens a save written by version 1', () => {

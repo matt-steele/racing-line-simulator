@@ -6,7 +6,7 @@
 export type * from './contract'
 export { BOUNDARY_MODES } from './contract'
 export { AIR_DENSITY, GRAVITY, MAX_SAMPLE_STEP_M } from './constants'
-export { defaultInputs, ON_LINE_TOLERANCE_M } from './default-inputs'
+export { DEFAULT_INPUTS_VERSION, defaultInputs, ON_LINE_TOLERANCE_M } from './default-inputs'
 export { OFF_TRACK_GRIP, RUNOFF_M } from './ghost-step'
 export { driverCap } from './driver-cap'
 export { ghostRun, ghostTime, prepareGhost, type GhostSetup } from './ghost-run'
