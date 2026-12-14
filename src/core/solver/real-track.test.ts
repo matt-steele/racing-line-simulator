@@ -1,6 +1,7 @@
-// Default inputs on a real circuit (Matt, Dec 14): a copy of a real kart track built from many short
-// elements, closed into a loop. The defaults are read from the whole lap, so the map gets about one
-// brake and one throttle ribbon per corner, with no empty brakes or idle lifts, not dozens of dabs.
+// Default inputs on a real circuit (Matt, Dec 14): his copy of the Perris kart track, built from many
+// short elements and closed into a loop, with his line. The defaults are read from the whole lap, so
+// the map gets about one brake or lift per corner, not dozens of dabs, and they brake where Matt
+// brakes in a KA100 there (his reference ribbons, below).
 import { describe, expect, it } from 'vitest'
 import { arcIntegratorGeometry, type TrackSpec } from '@core/geometry'
 import { widestArcLine } from '@core/line'
@@ -9,10 +10,12 @@ import { corner, straight } from '@test/track-arbitraries'
 import { defaultInputs } from './default-inputs'
 import { driverCap } from './driver-cap'
 import { ghostRun, prepareGhost } from './ghost-run'
-import { PRUNED_TOLERANCE_M } from './prune-inputs'
 import { quasiSteadySolver } from './qss-solver'
 
-/** Matt's copy of a real kart circuit: 8 m wide, about 800 m, 30 elements. */
+/** How far the ghost may stray from the line driven as the app drives it, metres: a few per cent of a kart track's width, under what is drawn. */
+const DRIVEN_TOLERANCE_M = 0.25
+
+/** Matt's copy of the Perris kart circuit: 8 m wide, about 800 m, 29 elements. */
 const REAL_TRACK: TrackSpec = {
   elements: [
     straight('e1', { lengthM: 119 }),
@@ -49,14 +52,37 @@ const REAL_TRACK: TrackSpec = {
   closed: true,
 }
 
-/** The line points Matt moved. */
-const LINE_EDITS = {"c0-exit": {alongM: 1.299999999999983, offsetM: 0.95}, "c0-apex-0": {alongM: 4.900000000000006, offsetM: -3.04999990026315}, "c2-entry": {alongM: 2.3999999999999773, offsetM: -2.85}}
+/** The line points Matt moved and the one he added, from his KA100 reference file (Dec 14). */
+const LINE_EDITS = {
+  'c0-exit': { alongM: -2.1, offsetM: 3.05 },
+  'c0-apex-0': { alongM: 4.9, offsetM: -3.05 },
+  'c2-entry': { alongM: 0.45, offsetM: -0.05 },
+  'c13-apex-0': { alongM: -6.25, offsetM: 3.05 },
+  'c10-apex-0': { alongM: 3.7, offsetM: -3.05 },
+  'c9-apex-0': { alongM: 1.45, offsetM: 3.05 },
+  'c7-entry': { alongM: 0, offsetM: -2.15 },
+  'c5-exit': { alongM: 0.65, offsetM: 1.95 },
+  'c1-exit': { alongM: 0, offsetM: 0, removed: true },
+}
+const ADDED_POINTS = [{ id: 'u1', trackS: 361.52, offsetM: -3.05, kind: 'entry' as const }]
+
+/**
+ * Where Matt brakes in a KA100 (100cc 2-stroke, about 23 hp, 168 kg with driver) on this layout,
+ * metres along his line: his file's brake ribbons, resolved against the defaults he edited. He
+ * lifts to a partial throttle everywhere else.
+ */
+const MATT_BRAKES = [
+  { startS: 89.4, endS: 123.3 },
+  { startS: 354.6, endS: 368.4 },
+  { startS: 466.2, endS: 475.8 },
+  { startS: 658.2, endS: 686.2 },
+]
 
 describe('default inputs on a real circuit (INP-5; Matt, Dec 14)', () => {
   // Same steps and car as the app: a 2-stroke kart with 125% power.
   const car = buildVehicle({ type: 'kart', tune: { aero: 0, power: 125 }, driveline: { power: 'twoCycle' } })
   const geometry = arcIntegratorGeometry.compute(REAL_TRACK)
-  const line = widestArcLine.compute({ geometry, edgeMarginM: car.widthM / 2 + 0.1, edits: LINE_EDITS })
+  const line = widestArcLine.compute({ geometry, edgeMarginM: car.widthM / 2 + 0.1, edits: LINE_EDITS, added: ADDED_POINTS })
   const fastest = quasiSteadySolver.compute({ line, track: geometry, vehicle: car, boundary: 'closedLap' })
   const setup = prepareGhost(line, geometry, car)
   const plan = defaultInputs(setup, fastest)
@@ -72,8 +98,17 @@ describe('default inputs on a real circuit (INP-5; Matt, Dec 14)', () => {
   })
 
   it('has no empty brakes and no lifts that do not lift', () => {
+    // Full throttle the moment a brake ends is fine: that throttle ribbon marks where the driver is back on it.
+    const brakeEnds = plan.brakes.map((b) => b.endS)
     for (const b of plan.brakes) expect(Math.max(b.startPct, b.endPct)).toBeGreaterThan(0)
-    for (const t of plan.throttles) expect(Math.min(t.startPct, t.endPct)).toBeLessThan(100)
+    for (const t of plan.throttles.filter((r) => !brakeEnds.includes(r.startS))) expect(Math.min(t.startPct, t.endPct)).toBeLessThan(100)
+  })
+
+  it("brakes for every corner Matt brakes for in his KA100, near where he does", () => {
+    // Within 15 m either side: his line and the defaults' grid differ a little, and his points are by hand.
+    for (const m of MATT_BRAKES) {
+      expect(plan.brakes.some((b) => b.startS <= m.endS + 15 && b.endS >= m.startS - 15 && Math.abs(b.startS - m.startS) <= 15)).toBe(true)
+    }
   })
 
   it('keeps the ribbons in driving order, inside the lap', () => {
@@ -88,7 +123,7 @@ describe('default inputs on a real circuit (INP-5; Matt, Dec 14)', () => {
 
   it('holds the line driven as the app drives untouched ribbons, within a few per cent of the fastest lap', () => {
     const run = ghostRun(setup, plan, fastest.samples[0]!.speed, driverCap(setup, plan, {}, fastest))
-    expect(run.maxDeviationM).toBeLessThanOrEqual(PRUNED_TOLERANCE_M)
+    expect(run.maxDeviationM).toBeLessThanOrEqual(DRIVEN_TOLERANCE_M)
     expect(run.totalTimeS).toBeLessThan(fastest.totalTimeS * 1.08)
   })
 })

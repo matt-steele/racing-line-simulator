@@ -9,9 +9,11 @@ import { defaultInputs } from './default-inputs'
 import { driverCap } from './driver-cap'
 import { ghostRun, prepareGhost } from './ghost-run'
 import { applyInputEdits } from './input-edits'
-import { PRUNED_TOLERANCE_M } from './prune-inputs'
 import { quasiSteadySolver } from './qss-solver'
 import { inputFor } from './solver-contract.suite'
+
+/** How far the ghost may stray from the line driven as the app drives it, metres: a few per cent of a kart track's width, under what is drawn. */
+const DRIVEN_TOLERANCE_M = 0.25
 
 /**
  * The fastest run, the ghost setup, the default ribbons and their ghost for a track.
@@ -36,9 +38,11 @@ describe('ghost run (INP-4)', () => {
   it('holds the planned line with the default ribbons, close to the fastest run', () => {
     const { fastest, plan, optimal } = driveTrack(HAIRPIN)
     expect(plan.brakes.length).toBeGreaterThan(0)
-    expect(optimal.maxDeviationM).toBeLessThanOrEqual(PRUNED_TOLERANCE_M)
+    expect(optimal.maxDeviationM).toBeLessThanOrEqual(DRIVEN_TOLERANCE_M)
     // Driven as the app drives untouched ribbons, held to the fastest run's speed, so it never gains time back.
-    expect(Math.abs(optimal.totalTimeS - fastest.totalTimeS) / fastest.totalTimeS).toBeLessThan(0.04)
+    // Within 5%: since the fastest run steers through the line's kinks (Dec 14) it is quicker, and the
+    // ghost, held within a hand's width of the drawn line, gives a little more of that back.
+    expect(Math.abs(optimal.totalTimeS - fastest.totalTimeS) / fastest.totalTimeS).toBeLessThan(0.05)
     expect(optimal.offTrack.every((v) => v === 0)).toBe(true)
   })
 
@@ -54,7 +58,7 @@ describe('ghost run (INP-4)', () => {
     const light = ghostRun(setup, applyInputEdits(plan, { b0: { startPct: 20, endPct: 20 } }), startSpeed)
     expect(light.maxDeviationM).toBeGreaterThan(0.5)
     const early = ghostRun(setup, applyInputEdits(plan, { b0: { startShiftM: -8 } }), startSpeed)
-    expect(early.maxDeviationM).toBeLessThanOrEqual(PRUNED_TOLERANCE_M)
+    expect(early.maxDeviationM).toBeLessThanOrEqual(DRIVEN_TOLERANCE_M)
     expect(early.totalTimeS).toBeGreaterThan(optimal.totalTimeS)
   })
 
@@ -63,7 +67,7 @@ describe('ghost run (INP-4)', () => {
     const { plan, optimal } = driveTrack(spec)
     expect(plan.brakes).toHaveLength(1)
     expect(plan.throttles).toHaveLength(1)
-    expect(optimal.maxDeviationM).toBeLessThanOrEqual(PRUNED_TOLERANCE_M)
+    expect(optimal.maxDeviationM).toBeLessThanOrEqual(DRIVEN_TOLERANCE_M)
   })
 
   it('reads one brake and one throttle ribbon per corner of a long track, braking hard first and trailing off', () => {
@@ -85,7 +89,7 @@ describe('ghost run (INP-4)', () => {
     expect(plan.brakes.length).toBeLessThanOrEqual(4)
     expect(plan.throttles.length).toBeLessThanOrEqual(4)
     for (const b of plan.brakes) expect(b.startPct).toBeGreaterThanOrEqual(b.endPct)
-    expect(optimal.maxDeviationM).toBeLessThanOrEqual(PRUNED_TOLERANCE_M)
+    expect(optimal.maxDeviationM).toBeLessThanOrEqual(DRIVEN_TOLERANCE_M)
     expect(optimal.totalTimeS).toBeLessThanOrEqual(fastest.totalTimeS * 1.03)
   })
 
@@ -99,7 +103,7 @@ describe('ghost run (INP-4)', () => {
     fc.assert(
       fc.property(trackArb, (spec) => {
         const { fastest, optimal } = driveTrack(spec)
-        expect(optimal.maxDeviationM).toBeLessThanOrEqual(PRUNED_TOLERANCE_M)
+        expect(optimal.maxDeviationM).toBeLessThanOrEqual(DRIVEN_TOLERANCE_M)
         expect(optimal.totalTimeS).toBeLessThanOrEqual(fastest.totalTimeS * 1.08)
       }),
       { numRuns: 8, seed: 112, endOnFailure: true },

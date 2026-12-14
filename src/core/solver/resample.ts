@@ -8,6 +8,7 @@ import { crossSlopeUnder, isFlatCrossSlope, type TrackGeometry, trackAt } from '
 import type { LinePoint, RacingLine } from '@core/line'
 import type { Meters } from '@core/units'
 import { MAX_SAMPLE_STEP_M } from './constants'
+import { drivableCurvature } from './drivable-curvature'
 
 /** The line on the solver grid, one entry per sample, in flat arrays for speed. */
 export interface SolverGrid {
@@ -101,5 +102,7 @@ export function resampleLine(line: RacingLine, track: TrackGeometry): SolverGrid
     grid.verticalCurvature[i] = under.verticalCurvature
     grid.gripFactor[i] = under.gripFactor
   }
+  // Step 4: kinks in the line are steered through, not braked for.
+  grid.curvature.set(drivableCurvature(grid.curvature, grid.stepM, track.closed === true))
   return grid
 }

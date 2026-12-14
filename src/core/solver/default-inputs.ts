@@ -2,14 +2,16 @@
  * The default brake and throttle ribbons for a line: the optimal spots, read from the fastest
  * run and then tuned on the ghost so it follows the planned line (INP-5).
  *
- * The corners are read from the whole lap's speed, never from the track's elements, so a real
- * circuit built from many short pieces gets one ribbon pair per corner a driver would brake or
- * lift for (Matt, Dec 14). Each corner's main braking stretch becomes a brake ribbon with the
- * lightest start and trail pressures that still keep the ghost on the line, and a throttle ribbon
- * from 0 after braking to 100 where the fastest run is flat out again, started no earlier than
- * the ghost can take. Where the fastest run only lifts, or a brake tunes to no pressure, a
- * throttle ribbon dips to the highest throttle that still holds the line and builds back to full;
- * a lift that need not dip at all is dropped.
+ * The corners are read from the whole lap's speed, never from the track's elements (see
+ * input-features), so a real circuit built from many short pieces gets a brake before each tight
+ * corner or complex and a lift wherever speed only needs scrubbing (Matt, Dec 14). Each brake
+ * ribbon gets the lightest start and trail pressures that still keep the ghost on the line. After
+ * braking, the throttle comes back at the brake's end, at a partial throttle if the line allows,
+ * and squeezes on to full as early as it can (Beckman, The Physics of Racing, parts 5, 17 and 18).
+ * A lift dips to the highest throttle that holds the line; a brake that needs no pressure is shown
+ * as a lift, or as a stretch with the throttle off; a lift that need not dip at all is dropped.
+ * Each corner is tuned with the rest of the lap driven at the fastest run's speed, as the app
+ * drives untouched ribbons, so one corner's slack is never spent in another.
  *
  * @module core/solver/default-inputs
  */
@@ -17,23 +19,17 @@ import type { InputPlan, InputRibbon, SolverResult, SolverSample } from './contr
 import type { PedalLevels } from './pedal-levels'
 import { ghostEnv, type GhostSetup } from './ghost-run'
 import { drive, type GhostState } from './ghost-step'
-import { featuresOf, type Feature } from './input-features'
-import { pruneInputs, PRUNED_TOLERANCE_M } from './prune-inputs'
-
-/** How far the ghost may stray from the line with default inputs, metres. */
-export const ON_LINE_TOLERANCE_M = 0.1
+import { lapFeatures, type Feature } from './input-features'
 
 /**
- * Speed swings that make a corner, as shares of the speed, coarsest first: the lap's speed must
- * fall by a tenth from a peak and rise by a tenth again. Read over the whole lap, so a corner
- * built from several short elements is one corner, and a kink the car takes with a dab is none.
- * The finer reading splits a run of corners the car barely speeds up between, and is used only
- * when the coarse one is too slow; the wobbles below it never make a corner.
+ * Which way of placing the default ribbons this is. The user's ribbon changes are saved against
+ * ribbon ids, which belong to the defaults they were made on; raise this whenever the defaults are
+ * placed differently, so changes saved against older defaults are not applied to the wrong corners.
  */
-const CORNER_SWINGS = [0.1, 0.05] as const
+export const DEFAULT_INPUTS_VERSION = 2
 
-/** The defaults may lose at most this share of the fastest run's time before the finer reading is tried. */
-const SLOWEST_DEFAULT = 0.03
+/** How far the ghost may stray from the line with default inputs, metres. */
+export const ON_LINE_TOLERANCE_M = 0.15
 
 /** The throttle's start and end are tuned in steps of this many samples (2 m on the solver grid). */
 const END_STEP = 8
@@ -195,8 +191,28 @@ function tuneFeature(tuning: Tuning, plan: InputPlan, feature: Feature): { plan:
       if (lift) return lift
     }
   }
-  // Step 2: then the throttle ribbon.
-  return { plan: tuneThrottle(tuning, next, feature), feature }
+  // Step 2: then the throttle ribbon; a brake that still needs no pressure is shown as what it is, the throttle off.
+  const tuned = tuneThrottle(tuning, next, feature)
+  const brake = next.brakes.find((r) => r.id === feature.brake?.id)
+  return { plan: brake && brake.startPct === 0 ? offThrottle(tuned, brake, feature.throttle.ribbon.id) : tuned, feature }
+}
+
+/**
+ * Turns an empty brake ribbon into the throttle-off stretch it really is: a throttle ribbon held at
+ * none from where the brake started to where the corner's throttle ribbon starts. The ghost drives
+ * it the same way, since a brake ribbon only lifts the throttle until the next throttle ribbon.
+ *
+ * @param plan - The tuned plan, with the empty brake ribbon.
+ * @param brake - The empty brake ribbon.
+ * @param throttleId - The corner's throttle ribbon.
+ * @returns The plan with the brake ribbon swapped for a throttle-off ribbon.
+ */
+function offThrottle(plan: InputPlan, brake: InputRibbon, throttleId: string): InputPlan {
+  // The off stretch ends where the throttle comes back on.
+  const on = plan.throttles.find((r) => r.id === throttleId)!
+  const off: InputRibbon = { id: brake.id.replace(/^b/, 'c'), kind: 'throttle', startS: brake.startS, endS: on.startS, startPct: 0, endPct: 0 }
+  const throttles = [...plan.throttles, off].sort((a, b) => a.startS - b.startS)
+  return { brakes: plan.brakes.filter((r) => r.id !== brake.id), throttles }
 }
 
 /**
@@ -256,7 +272,11 @@ function tuneThrottle(tuning: Tuning, plan: InputPlan, feature: Feature): InputP
   let ribbon = t.ribbon
   const span = Math.floor((t.toIndex - t.fromIndex) / END_STEP)
   const startAt = (k: number) => (k === span ? t.toIndex : t.fromIndex + k * END_STEP)
-  if (feature.brake) ribbon = { ...ribbon, startS: s(startAt(bisect({ lo: 0, hi: span, safe: 'hi' }, (k) => holds({ ...ribbon, startS: s(startAt(k)) })))) }
+  // After braking: back on a partial throttle where the brake ends, as much as the line allows; if even none is too
+  // much there, the throttle waits instead, as long as it must.
+  const partial = { ...ribbon, startS: s(t.fromIndex) }
+  if (feature.brake && holds(partial)) ribbon = { ...partial, startPct: PCT_STEP * bisect({ ...PCT_STEPS_UP, safe: 'lo' }, (p) => holds({ ...partial, startPct: PCT_STEP * p })) }
+  else if (feature.brake) ribbon = { ...ribbon, startS: s(startAt(bisect({ lo: 0, hi: span, safe: 'hi' }, (k) => holds({ ...ribbon, startS: s(startAt(k)) })))) }
   else ribbon = { ...ribbon, startPct: PCT_STEP * bisect({ ...PCT_STEPS_UP, safe: 'lo' }, (p) => holds({ ...ribbon, startPct: PCT_STEP * p })) }
   // Step 2: the end, in steps of a few samples: full throttle as soon as the line allows.
   const first = firstIndexFrom(ribbon.startS - s(0), tuning.setup.track.stepM, t)
@@ -308,30 +328,15 @@ function tuneAll(setup: GhostSetup, samples: readonly SolverSample[], features: 
 }
 
 /**
- * The default ribbons for a line: one brake and one throttle ribbon per corner, as a driver would use them.
- * The corners come from the fastest run's speed over the whole lap, not from the track's elements,
- * so a circuit built from many short pieces gets a ribbon pair wherever the car really slows, and
- * nothing for the kinks and wobbles between.
+ * The default ribbons for a line: a brake and a throttle ribbon for each corner that needs braking,
+ * and a lift for each that only needs speed scrubbed, as a driver would use them. The corners come
+ * from the fastest run's speed over the whole lap, not from the track's elements.
  *
  * @param setup - The prepared line and car.
  * @param fastest - The fastest run along the same line.
  * @returns Ribbons at the optimal spots, tuned so the ghost follows the line.
  */
 export function defaultInputs(setup: GhostSetup, fastest: SolverResult): InputPlan {
-  // Step 1: the lap's corners, each tuned in driving order: the coarse reading unless it is too slow or strays, then the better of the two.
-  const samples = fastest.samples
-  const startSpeed = samples[0]?.speed ?? 0
-  // A reading that strays from the line scores far worse than one that is only slow.
-  const limit = speedLimit(samples, setup.track.s.length)
-  let best: { plan: InputPlan; features: Feature[]; score: number } | null = null
-  for (const swing of CORNER_SWINGS) {
-    const tuned = tuneAll(setup, samples, featuresOf(samples, swing))
-    const lap = drive({ ...ghostEnv(setup, tuned.plan), cap: limit }, { from: 0, to: setup.track.s.length - 1 }, { n: 0, psi: 0, v: startSpeed, t: 0 })
-    const score = (lap.maxDev > PRUNED_TOLERANCE_M ? 1000 + lap.maxDev : 0) + lap.end.t / fastest.totalTimeS - 1
-    if (!best || score < best.score) best = { ...tuned, score }
-    if (score <= SLOWEST_DEFAULT) break
-  }
-  // Step 2: drop any light dabs the ghost can do without.
-  const pairs = best!.features.map((f) => ({ ...(f.brake ? { brakeId: f.brake.id } : {}), throttleId: f.throttle.ribbon.id }))
-  return pruneInputs(setup, { plan: best!.plan, pairs }, startSpeed, limit)
+  // The lap's corners, each tuned in driving order.
+  return tuneAll(setup, fastest.samples, lapFeatures(fastest.samples)).plan
 }

@@ -67,13 +67,24 @@ export function extendRows(rows: LineRows, pad: number): LineRows {
 /**
  * Copies the middle lap of extended values back into the lap's rows, the last row repeating the first exactly.
  *
+ * The extended values come from an open solve, so its copy of the lap's start (row `pad`) and its copy a
+ * lap on (row `pad + period`) need not agree, above all on a long straight, where any straight-line drift
+ * across the track bends nothing. Taking one copy would leave a step at the start line, a sharp kink the
+ * car must slow for (Matt, Dec 14). So the lap's first `pad` rows fade from the copy a lap on, which runs
+ * on smoothly from the lap's end, into the middle copy: both pass every pinned point and stay on the
+ * track, and so does a blend of them.
+ *
  * @param extended - The extended values.
  * @param pad - Rows that were added each side.
  * @param target - The lap's values to overwrite.
  */
 export function keepMiddleLap(extended: Float64Array, pad: number, target: Float64Array): void {
-  // Row j of the lap is extended row j + pad; the closing row copies the opening one.
+  // Row j of the lap is extended row j + pad, faded in from extended row j + pad + period over the first pad rows.
   const period = target.length - 1
-  for (let j = 0; j < period; j++) target[j] = extended[j + pad]!
+  for (let j = 0; j < period; j++) {
+    const middle = extended[j + pad]!
+    const late = j < pad ? 1 - j / pad : 0
+    target[j] = late > 0 ? (1 - late) * middle + late * extended[j + pad + period]! : middle
+  }
   target[period] = target[0]!
 }

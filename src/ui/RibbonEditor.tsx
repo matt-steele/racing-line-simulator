@@ -52,9 +52,11 @@ export function RibbonEditor({ ribbon, defaultRibbon, end, room, title, onClose 
   const show = (m: number) => toDisplayLength(m, units)
   // Step 2: the slider's full travel is the room, from one neighbouring marker to the other (Matt, Dec 13),
   // to the nearest whole step inside it, so the default place stays a stop.
+  // A whole number of steps, without float dust: a slider whose minimum is -38.400000000000006 puts every stop a hair off.
+  const steps = (k: number) => Number((k * step).toFixed(6))
   const now = show(at - unmoved)
-  const lo = Math.min(now, Math.ceil(show(from - unmoved) / step - 1e-9) * step)
-  const hi = Math.max(now, Math.floor(show(to - unmoved) / step + 1e-9) * step)
+  const lo = Math.min(now, steps(Math.ceil(show(from - unmoved) / step - 1e-9)))
+  const hi = Math.max(now, steps(Math.floor(show(to - unmoved) / step + 1e-9)))
   const move = (v: number) => editRibbon(ribbon.id, isStart ? { startShiftM: fromDisplayLength(v, units) } : { endShiftM: fromDisplayLength(v, units) })
   const setPct = (v: number) => editRibbon(ribbon.id, isStart ? { startPct: v } : { endPct: v })
   // Step 3: the card, which the user can drag by its header to anywhere on the map.
