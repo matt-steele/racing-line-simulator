@@ -9,6 +9,8 @@ import { createKeyValueStorage, memoryBackend } from './key-value-storage'
 import type { ScenarioStorage } from './contract'
 
 export { StorageError, type AssetStore, type NamedSave, type NamedStore, type SavedAddedPoint, type SavedBackground, type SavedCar, type SavedHandleEdit, type SavedRibbonEdit, type SavedScenario, type SaveSummary, type ScenarioData, type ScenarioStorage, type WorkingCopy } from './contract'
+export { APP_FILE_EXTENSION, APP_FILE_FORMAT, APP_FILE_MIME, APP_FILE_VERSION, appFileName, decodeAppFile, encodeAppFile, parseAppFile, withoutAssets, type AppFile, type AppFileAsset, type AppFileContents, type AppFileInput, type AppFileKind } from './app-file'
+export { BUILT_IN_PRESETS, readPresets, type Preset } from './presets'
 export { CAR_FORMAT, CAR_FORMAT_VERSION, decodeCar, encodeCar, type CarFile } from './car-format'
 export { assetIdOf } from './asset-store'
 export { pruneUnusedAssets } from './asset-usage'

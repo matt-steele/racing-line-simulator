@@ -1,11 +1,12 @@
 /**
  * Track saves (PREF-2): name and save the current scenario, and open,
- * rename or delete saved ones. Sits in the track editor's attributes pane, under the selected element.
+ * rename or delete saved ones, and export or import them as files (TRK-19). Sits in the track editor's attributes pane, under the selected element.
  *
  * @module ui/SavesPanel
  */
 import { useScenarioStore } from '@state'
 import { cleanName } from '@storage'
+import { FileButtons } from './FileButtons'
 import { NamedSaves } from './NamedSaves'
 import { useSaves } from './use-saves'
 
@@ -22,6 +23,7 @@ export function SavesPanel() {
     <section className="panel-section saves-inline" aria-label="Track saves">
       <h2 className="editor-title">Track saves</h2>
       <NamedSaves noun="track" saves={saves} openId={openSave?.id} initialName={openSave?.name} updates={(name) => openSave !== null && cleanName(name) === openSave.name} />
+      <FileButtons kinds={['scenario', 'track']} />
     </section>
   )
 }
