@@ -4,10 +4,12 @@
  * Export writes the current scenario, track or car as a `.rlsim` file and hands
  * it to the browser as a download. Import reads one back, whatever it holds,
  * and puts it in place of the matching part of the session as one undo step.
+ * A background photo travels inside the file (see `file-assets`).
  *
  * @module ui/use-app-files
  */
 import { useCallback, useState } from 'react'
+import { importBackground, withBackgroundAsset } from './file-assets'
 import { getVehiclePreset } from '@core/vehicle'
 import { scenarioOf, useScenarioStore } from '@state'
 import { APP_FILE_MIME, appFileName, encodeAppFile, parseAppFile, type AppFileContents, type AppFileInput, type AppFileKind } from '@storage'
@@ -17,11 +19,9 @@ export interface AppFiles {
   /** A short note on the last export or import, or an error. */
   readonly status: string
   /** Downloads the current scenario, track or car as a file. */
-  exportAs(kind: AppFileKind): void
+  exportAs(kind: AppFileKind): Promise<void>
   /** Reads a file the user picked and opens what it holds. */
   importFile(file: File): Promise<void>
-  /** Opens contents already read, such as a built-in preset, and returns the note to show. */
-  open(contents: AppFileContents): string
 }
 
 /**
@@ -35,7 +35,7 @@ export function exportInput(kind: AppFileKind): AppFileInput {
   const state = useScenarioStore.getState()
   const name = state.openSave?.name ?? 'Scenario'
   if (kind === 'car') return { kind, name: getVehiclePreset(state.car.type).label, car: state.car }
-  if (kind === 'track') return { kind, name, track: state.track }
+  if (kind === 'track') return { kind, name, track: state.track, ...(state.background ? { background: state.background } : {}) }
   return { kind, name, scenario: scenarioOf(state) }
 }
 
@@ -56,22 +56,24 @@ export function download(text: string, fileName: string): void {
 }
 
 /**
- * Opens file contents in the session as one undo step.
+ * Opens file contents in the session as one undo step. An embedded background photo is stored on this device first.
  *
  * @param contents - What the file holds.
  * @returns The note to show.
  */
-export function openContents(contents: AppFileContents): string {
+export async function openContents(contents: AppFileContents): Promise<string> {
   // Step 1: a car changes only the car.
-  const store = useScenarioStore.getState()
   const label = contents.name ? `“${contents.name}”` : 'the file'
   if (contents.kind === 'car') {
-    store.loadCar(contents.car)
+    useScenarioStore.getState().loadCar(contents.car)
     return `Opened car ${label}`
   }
-  // Step 2: a track or a scenario with no car keeps the current car; the line and inputs start fresh for a track.
-  const scenario = contents.kind === 'track' ? { track: contents.track } : contents.scenario
-  store.loadScenario({ ...scenario, car: scenario.car ?? store.car }, null)
+  // Step 2: store the photo, if the file brings one, under the id it gets here.
+  const { background: given, ...rest } = contents.kind === 'track' ? { track: contents.track, background: contents.background } : contents.scenario
+  const background = await importBackground(given, contents.assets)
+  // Step 3: a track, or a scenario with no car, keeps the current car; the line and inputs start fresh for a track.
+  const store = useScenarioStore.getState()
+  store.loadScenario({ ...rest, car: rest.car ?? store.car, ...(background ? { background } : {}) }, null)
   return `Opened ${label}`
 }
 
@@ -83,21 +85,16 @@ export function openContents(contents: AppFileContents): string {
 export function useAppFiles(): AppFiles {
   // Step 1: the status line.
   const [status, setStatus] = useState('')
-  // Step 2: export writes the file and says so.
-  const exportAs = useCallback((kind: AppFileKind) => {
-    const file = encodeAppFile(exportInput(kind))
+  // Step 2: export writes the file, with the background photo embedded, and says so.
+  const exportAs = useCallback(async (kind: AppFileKind) => {
+    const file = encodeAppFile(await withBackgroundAsset(exportInput(kind)))
     download(JSON.stringify(file, null, 2), appFileName(file.name, kind))
     setStatus(`Exported ${kind} “${file.name}”`)
   }, [])
   // Step 3: import reads the text; anything unreadable gets a plain note.
   const importFile = useCallback(async (file: File) => {
     const contents = parseAppFile(await file.text())
-    setStatus(contents ? openContents(contents) : `${file.name} is not a file this app can open.`)
+    setStatus(contents ? await openContents(contents) : `${file.name} is not a file this app can open.`)
   }, [])
-  const open = useCallback((contents: AppFileContents) => {
-    const note = openContents(contents)
-    setStatus(note)
-    return note
-  }, [])
-  return { status, exportAs, importFile, open }
+  return { status, exportAs, importFile }
 }

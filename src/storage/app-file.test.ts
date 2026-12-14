@@ -26,6 +26,12 @@ describe('app file (TRK-19)', () => {
     expect(roundTrip(file)).toMatchObject({ kind: 'track', track: SAMPLE.track })
   })
 
+  it('carries the background photo with a track, and leaves the line and car behind', () => {
+    const background = { assetId: 'a1', centreX: 1, centreY: 2, rotationRad: 0.1, widthM: 120, aspect: 0.75, opacity: 0.5, locked: false, hidden: false }
+    const file = encodeAppFile({ kind: 'track', name: 'T', track: SAMPLE.track, background, assets: { a1: IMAGE } }, WHEN)
+    expect(roundTrip(file)).toEqual({ kind: 'track', name: 'T', description: '', track: SAMPLE.track, background, assets: { a1: IMAGE } })
+  })
+
   it('round-trips a car', () => {
     expect(roundTrip(encodeAppFile({ kind: 'car', name: 'EV', car: CAR }, WHEN))).toMatchObject({ kind: 'car', name: 'EV', car: CAR })
   })
