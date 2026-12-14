@@ -58,7 +58,7 @@ describe('replay bar', () => {
   describe('playing', () => {
     afterEach(() => vi.unstubAllGlobals())
 
-    it('runs with the clock and stops at the finish; play there starts again', () => {
+    it('runs with the clock and loops at the finish', () => {
       // Step 1: a frame clock the test drives.
       const frames: FrameRequestCallback[] = []
       vi.stubGlobal('requestAnimationFrame', (cb: FrameRequestCallback) => frames.push(cb))
@@ -66,16 +66,21 @@ describe('replay bar', () => {
       const now = performance.now()
       render(<ReplayBar run={run} />)
       fireEvent.click(screen.getByRole('button', { name: 'Play' }))
-      // Step 2: 1.2 s, then far past the finish.
+      // Step 2: 1.2 s, then 1.3 s more wraps past the 2 s finish to 0.5 s, still playing.
       act(() => frames.shift()?.(now + 1200))
       expect(shownTime()).toBeCloseTo(1.2, 1)
-      act(() => frames.shift()?.(now + 9000))
-      expect(shownTime()).toBe(2)
-      expect(screen.getByRole('button', { name: 'Play' })).toBeInTheDocument()
-      // Step 3: play at the finish goes back to the start.
+      act(() => frames.shift()?.(now + 2500))
+      expect(shownTime()).toBeCloseTo(0.5, 1)
+      expect(screen.getByRole('button', { name: 'Pause' })).toBeInTheDocument()
+    })
+
+    it('starts again from the start when played at the finish', () => {
+      vi.stubGlobal('requestAnimationFrame', () => 0)
+      vi.stubGlobal('cancelAnimationFrame', () => {})
+      useUiStore.setState({ playheadT: 2 })
+      render(<ReplayBar run={run} />)
       fireEvent.click(screen.getByRole('button', { name: 'Play' }))
       expect(shownTime()).toBe(0)
-      expect(screen.getByRole('button', { name: 'Pause' })).toBeInTheDocument()
     })
   })
 })
@@ -92,6 +97,19 @@ describe('vehicle icon', () => {
     act(() => useScenarioStore.setState({ car: { ...INITIAL_STATE.car, type: 'openWheel' } }))
     rerender(<VehicleIcon run={run} projection={projection} />)
     expect(screen.getByTestId('vehicle-icon')).toHaveAttribute('data-type', 'openWheel')
+  })
+
+  it('is drawn to the real size of the car at the current zoom, and never too small to find', () => {
+    // Step 1: at 10 px a metre a 1.8 m kart is 18 px long and an open-wheeler 44 px.
+    const zoomed: Projection = { ...projection, toScreen: (p) => ({ x: 10 * p.x, y: -10 * p.y }) }
+    const { rerender } = render(<VehicleIcon run={run} projection={zoomed} />)
+    expect(Number(screen.getByTestId('vehicle-icon').getAttribute('width'))).toBeCloseTo(18)
+    act(() => useScenarioStore.setState({ car: { ...INITIAL_STATE.car, type: 'openWheel' } }))
+    rerender(<VehicleIcon run={run} projection={zoomed} />)
+    expect(Number(screen.getByTestId('vehicle-icon').getAttribute('width'))).toBeCloseTo(44)
+    // Step 2: zoomed far out, it holds a 10 px minimum length.
+    rerender(<VehicleIcon run={run} projection={projection} />)
+    expect(Number(screen.getByTestId('vehicle-icon').getAttribute('width'))).toBeCloseTo(10)
   })
 
   it('draws nothing for a run with no samples', () => {
