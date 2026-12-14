@@ -43,8 +43,7 @@ test('shows the car type the user picked (SCORE-1)', async ({ page }) => {
 
 test('hides in track editor mode', async ({ page }) => {
   // The editor pane takes the replay's place.
-  await page.getByRole('button', { name: 'Menu' }).click()
-  await page.getByRole('menuitemcheckbox', { name: 'Track editor' }).click()
+  await page.getByRole('button', { name: 'Edit track' }).click()
   await expect(page.getByRole('region', { name: 'Replay' })).toHaveCount(0)
   await expect(page.getByTestId('vehicle-icon')).toHaveCount(0)
 })

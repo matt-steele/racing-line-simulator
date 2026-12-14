@@ -11,7 +11,7 @@ import { summarizeRun, type RunSummary } from '@core/scoring'
 import type { SolverResult, SolverSample } from '@core/solver'
 import { TrackView, type Projection } from '@render'
 import { useDefaultLine, useDriverRun, useRacingLine, useScenarioStore, useTrackGeometry, useUiStore, type DriverRun } from '@state'
-import { AddInputMenu, AddLineMenu, AppMenu, CarPanel, CarSummary, EditorPanel, InputMarkers, LineHandles, MapEditControls, OutcomesStrip, ReplayBar, TimeDelta, ToolPill, TrackRotateControl, TrackSettings, UndoControls, useAdjustmentDelta, useInputTap, useLineTap, VehicleIcon } from '@ui'
+import { AddInputMenu, AddLineMenu, CarPanel, CarSummary, EditorPanel, InputMarkers, LineHandles, MapEditControls, ModeHeader, OutcomesStrip, ReplayBar, SettingsPanel, TimeDelta, ToolPill, TrackRotateControl, UndoControls, useAdjustmentDelta, useInputTap, useLineTap, VehicleIcon } from '@ui'
 
 /** How far the ghost must stray from the planned line before it is drawn, metres (INP-4). */
 const GHOST_SHOWN_M = 0.3
@@ -70,7 +70,7 @@ function DrivingTools({ geometry, line, driver, run, projection }: Omit<MapOverl
 }
 
 /**
- * Controls drawn over the map: outcomes, undo, the gear, and either the driving tools
+ * Controls drawn over the map: outcomes, undo, and either the driving tools
  * (editor mode off) or the track's edit controls (editor mode on).
  *
  * @param props - See {@link MapOverlayProps}.
@@ -101,8 +101,6 @@ function MapOverlay({ geometry, line, summary, driver, run, projection, pinView 
         {delta && <TimeDelta deltaS={delta.deltaS} shown={delta.shown} />}
       </div>
       <UndoControls reset={editorOn ? undefined : tool} />
-      {/* The gear stays in both modes; with editor mode off it holds only the units switch (PREF-1, PREF-5). */}
-      <TrackSettings key={editorOn ? 'edit' : 'units'} unitsOnly={!editorOn} />
       {!editorOn && <DrivingTools {...{ geometry, line, driver, run, projection }} />}
       {editorOn && (
         <>
@@ -116,7 +114,7 @@ function MapOverlay({ geometry, line, summary, driver, run, projection, pinView 
 
 /**
  * What sits beside or below the map: the replay with editor mode off (SCORE-1), the editor pane with it on,
- * and the vehicle editor sheet when open.
+ * and the Vehicle editor or Settings sheet when open.
  *
  * @param props - The mode and the run.
  * @param props.editorOn - Whether track editor mode is on.
@@ -126,11 +124,13 @@ function MapOverlay({ geometry, line, summary, driver, run, projection, pinView 
 function BelowMap({ editorOn, run }: { editorOn: boolean; run: SolverResult }) {
   // The replay sits below the map, so the fitted track and the map's controls stay clear of it.
   const carOpen = useUiStore((s) => s.carOpen)
+  const settingsOpen = useUiStore((s) => s.settingsOpen)
   return (
     <>
       {!editorOn && <ReplayBar run={run} />}
       {editorOn && <EditorPanel />}
       {carOpen && <CarPanel />}
+      {settingsOpen && <SettingsPanel />}
     </>
   )
 }
@@ -183,12 +183,11 @@ function App() {
   const onTap = (at: { x: number; y: number }, projection: Projection) => (lineTap(at, projection), inputTap(at, projection))
   return (
     <div className="app">
-      <header className="app-header">
-        <img src="/favicon.svg" width="32" height="32" alt="" />
-        <h1>Racing Line Simulator</h1>
-        <AppMenu />
+      {/* The header says which mode the app is in and how to leave it (PREF-5). */}
+      <header className={editorOn ? 'app-header app-header-editing' : 'app-header'}>
+        <ModeHeader />
       </header>
-      <main className={editorOn ? 'app-main' : 'app-main app-main-full'}>
+      <main className={editorOn ? 'app-main app-main-editing' : 'app-main app-main-full'}>
         <TrackView
           geometry={geometry}
           line={line}

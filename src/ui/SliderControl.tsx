@@ -18,6 +18,20 @@ export interface SliderExtra {
   readonly unit: string
   /** Decimal places in the readout. */
   readonly decimals?: number
+  /** Extra words after the readout, for example the name of a preset the value matches. */
+  readonly detail?: string
+  /** Marks under the slider, at values in the units it shows; `on` highlights one. */
+  readonly ticks?: readonly SliderTick[]
+}
+
+/** A mark under the slider. */
+export interface SliderTick {
+  /** Where, in the units the slider shows. */
+  readonly value: number
+  /** The text under the mark. */
+  readonly label: string
+  /** True highlights it, for example when the slider sits on it. */
+  readonly on?: boolean
 }
 
 /**
@@ -32,10 +46,12 @@ export interface SliderExtra {
  * @param props.step - Step between values.
  * @param props.unit - Unit text.
  * @param props.decimals - Decimal places in the readout.
+ * @param props.detail - Extra words after the readout.
+ * @param props.ticks - Marks under the slider.
  * @param props.disabled - Disables the slider.
  * @returns The labelled range input with its readout.
  */
-export function SliderControl({ value, onChange, label, min, max, step, unit, decimals = 0, disabled }: ControlProps<number> & SliderExtra) {
+export function SliderControl({ value, onChange, label, min, max, step, unit, decimals = 0, detail, ticks, disabled }: ControlProps<number> & SliderExtra) {
   // Show the value next to the label so it is readable while a thumb covers the track.
   const id = useId()
   const shown = Math.min(max, Math.max(min, value))
@@ -43,9 +59,12 @@ export function SliderControl({ value, onChange, label, min, max, step, unit, de
     <div className="control">
       <label htmlFor={id} className="control-label control-label-row">
         <span>{label}</span>
-        <output htmlFor={id} className="control-value">
-          {shown.toFixed(decimals)} {unit}
-        </output>
+        <span className="control-readout">
+          <output htmlFor={id} className="control-value">
+            {shown.toFixed(decimals)} {unit}
+          </output>
+          {detail && <span className="control-detail"> · {detail}</span>}
+        </span>
       </label>
       <input
         id={id}
@@ -58,6 +77,16 @@ export function SliderControl({ value, onChange, label, min, max, step, unit, de
         disabled={disabled}
         onChange={(e) => onChange(Number(e.currentTarget.value))}
       />
+      {ticks && (
+        // The marks sit under the thumb's centre, which travels half a thumb in from each end.
+        <div className="slider-ticks" aria-hidden="true">
+          {ticks.map((t) => (
+            <span key={t.value} className={t.on ? 'slider-tick slider-tick-on' : 'slider-tick'} style={{ left: `${((t.value - min) / (max - min)) * 100}%` }}>
+              {t.label}
+            </span>
+          ))}
+        </div>
+      )}
     </div>
   )
 }

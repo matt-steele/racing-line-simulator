@@ -3,9 +3,13 @@
  *
  * @module ui/DimensionFields
  */
-import { defaultLengthM, effectiveLengthM, lengthRangeM, WIDTH_LIMITS, type ChicaneSpec, type StraightSpec, type TrackElementSpec } from '@core/geometry'
+import { useState } from 'react'
+import { defaultLengthM, effectiveLengthM, lengthRangeM, WIDTH_LIMITS, WIDTH_PRESETS, type ChicaneSpec, type StraightSpec, type TrackElementSpec, type WidthPreset } from '@core/geometry'
 import { formatLength, fromDisplayLength, lengthUnit, toDisplayLength, type DisplayUnits } from '@render'
+import { useScenarioStore } from '@state'
+import { SegmentedControl } from './SegmentedControl'
 import { SliderControl } from './SliderControl'
+import { snapWidth } from './width-snap'
 
 /** Props shared by the dimension fields. */
 export interface DimensionFieldProps {
@@ -17,8 +21,24 @@ export interface DimensionFieldProps {
   readonly onPatch: (patch: Partial<TrackElementSpec>) => void
 }
 
+/** Who a width change reaches: the selected element, or every element. */
+type WidthScope = 'one' | 'all'
+
 /**
- * Width slider for one element (TRK-2). Track-wide width and presets live in the Track menu.
+ * The preset a width matches, if any.
+ *
+ * @param widthM - Width in metres.
+ * @returns The matching preset, or undefined.
+ */
+function presetAt(widthM: number): WidthPreset | undefined {
+  // Widths come from sliders and saves, so allow for rounding.
+  return WIDTH_PRESETS.find((p) => Math.abs(p.widthM - widthM) < 1e-6)
+}
+
+/**
+ * Width slider (TRK-2; Matt, Dec 13, option 3A). The circuit presets are marks on the slider that
+ * it snaps to, and the readout names the one it sits on. Apply to picks whether a drag
+ * changes this element or the whole track; it starts on Whole track while every element shares one width.
  *
  * @param props - See {@link DimensionFieldProps}.
  * @param props.spec - The element being edited.
@@ -27,19 +47,43 @@ export interface DimensionFieldProps {
  * @returns The width controls.
  */
 export function WidthField({ spec, units, onPatch }: DimensionFieldProps) {
-  // The slider works in display units; the store always holds metres.
+  // Step 1: the scope starts from whether the track has one width.
+  const elements = useScenarioStore((s) => s.track.elements)
+  const setAllWidths = useScenarioStore((s) => s.setAllWidths)
+  const [scope, setScope] = useState<WidthScope>(() => (elements.every((e) => e.widthM === spec.widthM) ? 'all' : 'one'))
+  // Step 2: the slider works in display units; the store always holds metres.
   const imperial = units === 'imperial'
+  const preset = presetAt(spec.widthM)
+  const ticks = WIDTH_PRESETS.map((p) => ({ value: toDisplayLength(p.widthM, units), label: String(Number(toDisplayLength(p.widthM, units).toFixed(imperial ? 0 : 1))), on: p === preset }))
+  const onChange = (v: number) => {
+    const widthM = snapWidth(v, units)
+    if (scope === 'all') setAllWidths(widthM)
+    else onPatch({ widthM })
+  }
   return (
-    <SliderControl
+    <div className="width-field">
+      <SliderControl
         label="Width"
         value={toDisplayLength(spec.widthM, units)}
-        onChange={(v) => onPatch({ widthM: fromDisplayLength(v, units) })}
+        onChange={onChange}
         min={toDisplayLength(WIDTH_LIMITS.min, units)}
         max={toDisplayLength(WIDTH_LIMITS.max, units)}
         step={imperial ? 1 : 0.5}
         decimals={imperial ? 0 : 1}
         unit={lengthUnit(units)}
+        detail={preset?.label}
+        ticks={ticks}
       />
+      <SegmentedControl<WidthScope>
+        label="Apply to"
+        value={scope}
+        onChange={setScope}
+        options={[
+          { value: 'one', label: `This ${spec.kind}` },
+          { value: 'all', label: 'Whole track' },
+        ]}
+      />
+    </div>
   )
 }
 
