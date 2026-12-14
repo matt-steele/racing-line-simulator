@@ -15,6 +15,7 @@ export { CAR_FORMAT, CAR_FORMAT_VERSION, decodeCar, encodeCar, type CarFile } fr
 export { assetIdOf } from './asset-store'
 export { pruneUnusedAssets } from './asset-usage'
 export { decodeScenario, encodeScenario, SAVE_FORMAT, SAVE_FORMAT_VERSION, type SaveFile } from './format'
+export { dropWorkingInputs, rawWorkingCopy, setWorkingAside, workingCopyFile, WORKING_BACKUP_PREFIX, WORKING_KEY } from './working-recovery'
 export { cleanName, createKeyValueStorage, DEFAULT_NAME, MAX_NAME_LENGTH, memoryBackend, type KeyValueBackend } from './key-value-storage'
 
 /**
