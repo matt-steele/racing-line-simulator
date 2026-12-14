@@ -8,8 +8,10 @@
 import { createKeyValueStorage, memoryBackend } from './key-value-storage'
 import type { ScenarioStorage } from './contract'
 
-export { StorageError, type NamedSave, type NamedStore, type SavedAddedPoint, type SavedCar, type SavedHandleEdit, type SavedRibbonEdit, type SavedScenario, type SaveSummary, type ScenarioData, type ScenarioStorage, type WorkingCopy } from './contract'
+export { StorageError, type AssetStore, type NamedSave, type NamedStore, type SavedAddedPoint, type SavedBackground, type SavedCar, type SavedHandleEdit, type SavedRibbonEdit, type SavedScenario, type SaveSummary, type ScenarioData, type ScenarioStorage, type WorkingCopy } from './contract'
 export { CAR_FORMAT, CAR_FORMAT_VERSION, decodeCar, encodeCar, type CarFile } from './car-format'
+export { assetIdOf } from './asset-store'
+export { pruneUnusedAssets } from './asset-usage'
 export { decodeScenario, encodeScenario, SAVE_FORMAT, SAVE_FORMAT_VERSION, type SaveFile } from './format'
 export { cleanName, createKeyValueStorage, DEFAULT_NAME, MAX_NAME_LENGTH, memoryBackend, type KeyValueBackend } from './key-value-storage'
 

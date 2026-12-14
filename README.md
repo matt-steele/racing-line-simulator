@@ -25,7 +25,7 @@ The code is split by category (NFR-11). Each category has one entry point (`inde
 | `src/core/scoring` | `@core/scoring` | Run summary for the outcomes strip (SCORE-1); run versus optimal from M4 | `RunSummary`, `Scorer` |
 | `src/render` | `@render` | SVG drawing layers for the track view, and the one projection every tap, drag and on-map button converts through (VIZ, VIZ-9) | `LayerProps<Data>`, `Projection` |
 | `src/ui` | `@ui` | Editor controls and panels | `ControlProps<Value>` |
-| `src/storage` | `@storage` | The one storage interface every save goes through, the versioned save format, and the on-device implementation (PREF-2, PREF-8, TRK-9) | `ScenarioStorage` |
+| `src/storage` | `@storage` | The one storage interface every save goes through, the versioned save format, the on-device implementation, and stored images such as background photos, referenced from saves by asset id (PREF-2, PREF-8, TRK-9, TRK-13) | `ScenarioStorage` |
 | `src/state` | `@state` | The single serializable scenario store (track, selection, units) and hooks that derive geometry and the line | `ScenarioState` |
 
 Rules of the road:

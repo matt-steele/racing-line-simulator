@@ -5,6 +5,7 @@
  */
 export type { Control, ControlProps } from './contract'
 export { AppMenu } from './AppMenu'
+export { BackgroundControl } from './BackgroundControl'
 export { CarPanel } from './CarPanel'
 export { CarSummary } from './CarSummary'
 export { ChipGroup } from './ChipGroup'
