@@ -46,12 +46,13 @@ function without(plan: InputPlan, drop: readonly RibbonPair[]): InputPlan {
  * @param setup - The prepared line and car.
  * @param plan - The ribbons.
  * @param startSpeed - Speed at the start, m/s.
+ * @param cap - The driver's speed limit at each sample, as untouched ribbons are driven; none when absent.
  * @returns The largest distance from the line, metres.
  */
-export function strayOf(setup: GhostSetup, plan: InputPlan, startSpeed: number): number {
+export function strayOf(setup: GhostSetup, plan: InputPlan, startSpeed: number, cap?: Float64Array): number {
   // A drive without recording, stopping once it is past the tolerance.
   const to = setup.track.s.length - 1
-  return drive(ghostEnv(setup, plan), { from: 0, to, limit: PRUNED_TOLERANCE_M }, { n: 0, psi: 0, v: startSpeed, t: 0 }).maxDev
+  return drive({ ...ghostEnv(setup, plan), cap }, { from: 0, to, limit: PRUNED_TOLERANCE_M }, { n: 0, psi: 0, v: startSpeed, t: 0 }).maxDev
 }
 
 /**
@@ -64,9 +65,10 @@ export function strayOf(setup: GhostSetup, plan: InputPlan, startSpeed: number):
  * @param tuned.plan - The tuned plan.
  * @param tuned.pairs - Its ribbon pairs.
  * @param startSpeed - Speed at the start, m/s.
+ * @param cap - The driver's speed limit, as for {@link strayOf}.
  * @returns The plan and pairs, with the empty brake ribbons turned into lifts where that works.
  */
-function liftEmpty(setup: GhostSetup, tuned: { plan: InputPlan; pairs: readonly RibbonPair[] }, startSpeed: number): { plan: InputPlan; pairs: readonly RibbonPair[] } {
+function liftEmpty(setup: GhostSetup, tuned: { plan: InputPlan; pairs: readonly RibbonPair[] }, startSpeed: number, cap?: Float64Array): { plan: InputPlan; pairs: readonly RibbonPair[] } {
   // Step 1: the empty brake ribbons and where each one's throttle ribbon should now start.
   const empty = new Map(tuned.plan.brakes.filter((r) => r.startPct === 0 && r.endPct === 0).map((r) => [r.id, r.startS]))
   if (empty.size === 0) return tuned
@@ -74,7 +76,7 @@ function liftEmpty(setup: GhostSetup, tuned: { plan: InputPlan; pairs: readonly 
   // Step 2: the plan without them, if the ghost still holds the line.
   const throttles = tuned.plan.throttles.map((r) => (liftAt.has(r.id) ? { ...r, startS: Math.min(r.startS, liftAt.get(r.id)!) } : r))
   const plan = { brakes: tuned.plan.brakes.filter((r) => !empty.has(r.id)), throttles }
-  if (strayOf(setup, plan, startSpeed) > PRUNED_TOLERANCE_M) return tuned
+  if (strayOf(setup, plan, startSpeed, cap) > PRUNED_TOLERANCE_M) return tuned
   return { plan, pairs: tuned.pairs.map((p) => (p.brakeId && empty.has(p.brakeId) ? { throttleId: p.throttleId } : p)) }
 }
 
@@ -88,11 +90,12 @@ function liftEmpty(setup: GhostSetup, tuned: { plan: InputPlan; pairs: readonly 
  * @param given.plan - The tuned plan.
  * @param given.pairs - Its ribbon pairs.
  * @param startSpeed - Speed at the start, m/s.
+ * @param cap - The driver's speed limit, as for {@link strayOf}.
  * @returns The plan with the unneeded ribbons dropped.
  */
-export function pruneInputs(setup: GhostSetup, given: { plan: InputPlan; pairs: readonly RibbonPair[] }, startSpeed: number): InputPlan {
+export function pruneInputs(setup: GhostSetup, given: { plan: InputPlan; pairs: readonly RibbonPair[] }, startSpeed: number, cap?: Float64Array): InputPlan {
   // Step 1: brake ribbons tuned to no pressure become lifts; then the light dabs and the empty ones, past the first braking zone.
-  const tuned = liftEmpty(setup, given, startSpeed)
+  const tuned = liftEmpty(setup, given, startSpeed, cap)
   const byId = new Map(tuned.plan.brakes.map((r) => [r.id, r]))
   const first = tuned.pairs.find((p) => p.brakeId)
   const dabs = tuned.pairs.filter((p) => p !== first && p.brakeId)
@@ -102,7 +105,7 @@ export function pruneInputs(setup: GhostSetup, given: { plan: InputPlan; pairs: 
   for (const drop of [light, empty]) {
     if (drop.length === 0) continue
     const plan = without(tuned.plan, drop)
-    if (strayOf(setup, plan, startSpeed) <= PRUNED_TOLERANCE_M) return plan
+    if (strayOf(setup, plan, startSpeed, cap) <= PRUNED_TOLERANCE_M) return plan
   }
   return tuned.plan
 }

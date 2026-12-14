@@ -6,6 +6,7 @@ import { arcIntegratorGeometry, type TrackSpec } from '@core/geometry'
 import { getVehiclePreset } from '@core/vehicle'
 import { chicane, corner, straight, trackArb } from '@test/track-arbitraries'
 import { defaultInputs } from './default-inputs'
+import { driverCap } from './driver-cap'
 import { ghostRun, prepareGhost } from './ghost-run'
 import { applyInputEdits } from './input-edits'
 import { PRUNED_TOLERANCE_M } from './prune-inputs'
@@ -19,13 +20,13 @@ import { inputFor } from './solver-contract.suite'
  * @returns Everything a test drives with.
  */
 function driveTrack(spec: TrackSpec) {
-  // Same steps as the app: solve, place the defaults, drive them.
+  // Same steps as the app: solve, place the defaults, drive them as untouched ribbons are driven.
   const input = inputFor(spec)
   const fastest = quasiSteadySolver.compute(input)
   const setup = prepareGhost(input.line, arcIntegratorGeometry.compute(spec), getVehiclePreset('kart'))
   const plan = defaultInputs(setup, fastest)
   const startSpeed = fastest.samples[0]?.speed ?? 0
-  return { fastest, setup, plan, startSpeed, optimal: ghostRun(setup, plan, startSpeed) }
+  return { fastest, setup, plan, startSpeed, optimal: ghostRun(setup, plan, startSpeed, driverCap(setup, plan, {}, fastest)) }
 }
 
 /** A straight into a tight hairpin and out onto a straight. */
@@ -36,7 +37,8 @@ describe('ghost run (INP-4)', () => {
     const { fastest, plan, optimal } = driveTrack(HAIRPIN)
     expect(plan.brakes.length).toBeGreaterThan(0)
     expect(optimal.maxDeviationM).toBeLessThanOrEqual(PRUNED_TOLERANCE_M)
-    expect(Math.abs(optimal.totalTimeS - fastest.totalTimeS) / fastest.totalTimeS).toBeLessThan(0.03)
+    // Driven as the app drives untouched ribbons, held to the fastest run's speed, so it never gains time back.
+    expect(Math.abs(optimal.totalTimeS - fastest.totalTimeS) / fastest.totalTimeS).toBeLessThan(0.04)
     expect(optimal.offTrack.every((v) => v === 0)).toBe(true)
   })
 

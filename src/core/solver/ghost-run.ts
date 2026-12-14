@@ -12,7 +12,6 @@ import { GRAVITY } from './constants'
 import type { GhostRun, InputPlan, SolverSample } from './contract'
 import { drive, emptyTrace, record, step, type GhostEnv, type GhostTrace } from './ghost-step'
 import { ghostTrack, type GhostTrack } from './ghost-track'
-import { lineComplexes, type LineComplex } from './line-corners'
 import { pedalLevels, type PedalLevels, type SampleRange } from './pedal-levels'
 
 /** Everything about a line and car that the ghost reuses between runs. */
@@ -21,8 +20,6 @@ export interface GhostSetup {
   readonly track: GhostTrack
   /** The car. */
   readonly car: VehicleParams
-  /** The line's corner complexes, for the default inputs. */
-  readonly complexes: readonly LineComplex[]
 }
 
 /**
@@ -35,7 +32,7 @@ export interface GhostSetup {
  */
 export function prepareGhost(line: RacingLine, track: TrackGeometry, car: VehicleParams): GhostSetup {
   // The grid and the line's surroundings depend only on the line and track.
-  return { track: ghostTrack(line, track), car, complexes: lineComplexes(line) }
+  return { track: ghostTrack(line, track), car }
 }
 
 /**
