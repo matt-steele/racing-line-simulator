@@ -88,4 +88,26 @@ describe('background image (TRK-13)', () => {
     act(() => useScenarioStore.getState().undo())
     expect(useScenarioStore.getState().background!.centreX).toBe(start.centreX)
   })
+
+  it('still takes the picked file after the card closes while the picker is open', async () => {
+    render(<App />)
+    fireEvent.click(screen.getByRole('button', { name: 'Background image' }))
+    fireEvent.click(screen.getByRole('button', { name: 'Add image' }))
+    // The device's picker takes focus from the page; the card may close before the file arrives.
+    fireEvent.click(screen.getByRole('button', { name: 'Background image' }))
+    expect(screen.queryByRole('button', { name: 'Add image' })).not.toBeInTheDocument()
+    fireEvent.change(screen.getByTestId('background-file'), { target: { files: [new File(['x'], 'track.png', { type: 'image/png' })] } })
+    await waitFor(() => expect(useScenarioStore.getState().background).not.toBeNull())
+    expect(await screen.findByTestId('background-image')).toBeInTheDocument()
+  })
+
+  it('keeps the card open when focus leaves the page for the picker', () => {
+    render(<App />)
+    fireEvent.click(screen.getByRole('button', { name: 'Background image' }))
+    const add = screen.getByRole('button', { name: 'Add image' })
+    const hasFocus = vi.spyOn(document, 'hasFocus').mockReturnValue(false)
+    fireEvent.blur(add, { relatedTarget: null })
+    expect(screen.getByRole('button', { name: 'Add image' })).toBeInTheDocument()
+    hasFocus.mockRestore()
+  })
 })
