@@ -121,7 +121,7 @@ test('corner attributes redraw the track (TRK-4)', async ({ page }) => {
 })
 
 test('switches between metric and imperial (PREF-1)', async ({ page }) => {
-  const widthReadout = page.locator('label', { hasText: 'Width' }).first().locator('output')
+  const widthReadout = page.locator('label', { hasText: 'Width' }).first().locator('.control-value')
   await expect(widthReadout).toHaveText('8.0 m')
   await page.getByRole('button', { name: 'Menu' }).click()
   await page.getByRole('menuitem', { name: /Settings/ }).click()

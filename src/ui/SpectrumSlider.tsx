@@ -7,6 +7,7 @@
 import { useId } from 'react'
 import type { ControlProps } from './contract'
 import { snapToMiddle } from './slider-math'
+import { TypedValue, type TypedEntry } from './TypedValue'
 
 /** Extra props for the spectrum slider. */
 export interface SpectrumExtra {
@@ -22,6 +23,8 @@ export interface SpectrumExtra {
   readonly middleLabel?: string
   /** Plain-words readout of the current value, shown beside the label. */
   readonly readout: string
+  /** When given, the readout can be tapped to type an exact figure, such as a corner's radius in metres (Matt, Dec 14). */
+  readonly typed?: TypedEntry
 }
 
 /** Slider resolution as a fraction of the range: fine enough to feel continuous. */
@@ -40,10 +43,11 @@ const STEPS = 100
  * @param props.endLabel - Word under the right end, if any.
  * @param props.middleLabel - Word under the middle, if the middle is special.
  * @param props.readout - Plain-words readout of the current value.
+ * @param props.typed - Makes the readout tappable to type an exact figure.
  * @param props.disabled - Disables the slider.
  * @returns The labelled range input with its end labels.
  */
-export function SpectrumSlider({ value, onChange, label, min, max, startLabel, endLabel, middleLabel, readout, disabled }: ControlProps<number> & SpectrumExtra) {
+export function SpectrumSlider({ value, onChange, label, min, max, startLabel, endLabel, middleLabel, readout, typed, disabled }: ControlProps<number> & SpectrumExtra) {
   // Step 1: keep the thumb inside the range even if the stored value is not.
   const id = useId()
   const shown = Math.min(max, Math.max(min, value))
@@ -53,9 +57,13 @@ export function SpectrumSlider({ value, onChange, label, min, max, startLabel, e
     <div className="control spectrum">
       <label htmlFor={id} className="control-label control-label-row">
         <span>{label}</span>
-        <output htmlFor={id} className="control-value">
-          {readout}
-        </output>
+        {typed ? (
+          <TypedValue {...typed} label={label} />
+        ) : (
+          <output htmlFor={id} className="control-value">
+            {readout}
+          </output>
+        )}
       </label>
       <input
         id={id}

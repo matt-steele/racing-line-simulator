@@ -3,10 +3,10 @@
  *
  * @module ui/ShapeFields
  */
-import { degToRad } from '@core/units'
 import type { ReactNode } from 'react'
-import { effectiveLengthM, MAX_TURN_DEG, type ChicaneSpec, type CornerSpec } from '@core/geometry'
-import { formatLength, type DisplayUnits } from '@render'
+import { MAX_TURN_DEG, type ChicaneSpec, type CornerSpec } from '@core/geometry'
+import type { DisplayUnits } from '@render'
+import { radiusEntry, radiusReadout } from './corner-radius'
 import { changeLabel, restrictionLabel } from './describe'
 import { SegmentedControl } from './SegmentedControl'
 import { SliderControl } from './SliderControl'
@@ -17,24 +17,6 @@ const RADIUS_WORDS = { down: 'Decreasing', middle: 'Constant', up: 'Increasing' 
 
 /** Words for the width change slider. */
 const WIDTH_WORDS = { down: 'Narrows', middle: 'Constant', up: 'Widens' } as const
-
-/** Readout for a corner that does not turn, so has no radius to show. */
-const NO_RADIUS = '—'
-
-/**
- * Readout for the corner Radius slider: just the average inside (apex-side) edge
- * radius it gives, the figure drivers use for a corner (TRK-4).
- *
- * @param spec - The corner.
- * @param units - Display units.
- * @returns For example "21.0 m", or a dash for a 0° corner.
- */
-function radiusReadout(spec: CornerSpec, units: DisplayUnits): string {
-  // Average centreline radius is length over turn, less half the width for the inside edge; a 0° corner has no radius worth showing.
-  const turn = degToRad(spec.turnDeg)
-  if (turn <= 0) return NO_RADIUS
-  return formatLength(effectiveLengthM(spec) / turn - spec.widthM / 2, units)
-}
 
 /** Props for the corner fields. */
 export interface CornerFieldsProps {
@@ -66,7 +48,7 @@ export function CornerFields({ spec, units, onPatch, widthField }: CornerFieldsP
     <>
       <SegmentedControl label="Direction" value={spec.direction} onChange={(direction) => onPatch({ direction })} options={[{ value: 'left', label: 'Left' }, { value: 'right', label: 'Right' }]} />
       <SegmentedControl label="Apex" value={spec.apexType} onChange={(apexType) => onPatch({ apexType })} options={[{ value: 'single', label: 'Single' }, { value: 'multi', label: 'Double' }]} />
-      <SliderControl label="Degrees" value={spec.turnDeg} onChange={(turnDeg) => onPatch({ turnDeg })} min={0} max={MAX_TURN_DEG} step={1} unit="°" typeable />
+      <SliderControl label="Degrees" value={spec.turnDeg} onChange={(turnDeg) => onPatch({ turnDeg })} min={0} max={MAX_TURN_DEG} step={1} unit="°" />
       <SpectrumSlider
         label="Radius"
         value={spec.tightness}
@@ -74,6 +56,7 @@ export function CornerFields({ spec, units, onPatch, widthField }: CornerFieldsP
         min={0}
         max={1}
         readout={radiusReadout(spec, units)}
+        typed={radiusEntry(spec, units, onPatch)}
       />
       <SpectrumSlider
         label="Radius Change"
