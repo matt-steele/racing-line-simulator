@@ -36,7 +36,8 @@ function chicaneDrop(restriction: ChicaneRestriction, widthM: number, direction:
 describe('chicane speed drop (TRK-5)', () => {
   for (const widthM of KART_WIDTHS) {
     it(`open is threaded with little or no slowing at ${widthM} m`, () => {
-      expect(chicaneDrop(CHICANE_RESTRICTION.open, widthM).drop).toBeLessThan(0.05)
+      // Under 8%: the kart scrubs a little speed through any bend (cornering drag, Matt, Dec 14).
+      expect(chicaneDrop(CHICANE_RESTRICTION.open, widthM).drop).toBeLessThan(0.08)
     })
 
     it(`tight needs heavy braking at ${widthM} m`, () => {

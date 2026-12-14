@@ -12,7 +12,7 @@ const arc = pieceLine([{ lengthM: 80, curvature: 1 / 20 }])
 
 /** Speed in the middle of the arc on a given surface, for a car with no drag or downforce. */
 const midSpeed = (surface?: SurfaceAt, line: RacingLine = arc) => {
-  const result = quasiSteadySolver.compute(pieceInput(line, testCar({ dragCdA: 0, downforceClA: 0 }), surface))
+  const result = quasiSteadySolver.compute(pieceInput(line, testCar({ dragCdA: 0, rollingResistance: 0, corneringDrag: 0, downforceClA: 0 }), surface))
   return result.samples[Math.floor(result.samples.length / 2)]!.speed
 }
 

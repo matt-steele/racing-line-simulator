@@ -51,9 +51,12 @@ describe.each([
 ])('brake end sliding through a hairpin (tightness %s, %s°)', (tightness, turnDeg) => {
   const laps = sweep(hairpin(tightness, turnDeg))
 
-  it('changes the lap by under 2 s for each metre the brake end moves', () => {
+  it('changes the lap by under 4 s for each metre the brake end moves', () => {
+    // Not tens of seconds. About 3.3 s where one more metre of too little braking first slides the kart
+    // along the barrier in the tight hairpin, which since the 2-stroke's grip was calibrated (Dec 14)
+    // happens inside this sweep; the slide costs speed by design.
     const steps = laps.slice(1).map((l, k) => Math.abs(l.timeS - laps[k]!.timeS))
-    expect(Math.max(...steps)).toBeLessThan(2)
+    expect(Math.max(...steps)).toBeLessThan(4)
   })
 
   it('never leaves the kart crawling: it is back on the throttle below the recovery speed', () => {

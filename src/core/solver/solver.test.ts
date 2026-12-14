@@ -21,7 +21,7 @@ const at = (result: ReturnType<typeof solve>, s: number) =>
 describe('known answers (SIM-1)', () => {
   it("holds v = sqrt(mu g R) on a constant radius with no aero (no drag or downforce), within 0.5%", () => {
     for (const radius of [5, 15, 40]) {
-      const car = testCar({ downforceClA: 0, dragCdA: 0 })
+      const car = testCar({ downforceClA: 0, dragCdA: 0, rollingResistance: 0, corneringDrag: 0 })
       const result = solve(pieceLine([{ lengthM: 3 * radius, curvature: 1 / radius }]), car)
       const mid = at(result, 1.5 * radius)
       expect(Math.abs(mid.speed / Math.sqrt(car.gripMu * GRAVITY * radius) - 1)).toBeLessThan(0.005)
@@ -31,7 +31,7 @@ describe('known answers (SIM-1)', () => {
   })
 
   it('corners faster with downforce, matching v² = mu g / (1/R - mu c)', () => {
-    const car = testCar({ downforceClA: 3, massKg: 650 })
+    const car = testCar({ downforceClA: 3, massKg: 650, rollingResistance: 0, corneringDrag: 0 })
     const radius = 30
     const c = (0.5 * AIR_DENSITY * car.downforceClA) / car.massKg
     const expected = Math.sqrt((car.gripMu * GRAVITY) / (1 / radius - car.gripMu * c))
@@ -40,10 +40,10 @@ describe('known answers (SIM-1)', () => {
     expect(mid.speed).toBeGreaterThan(Math.sqrt(car.gripMu * GRAVITY * radius))
   })
 
-  it('reaches the straight-line top speed where power balances drag, within 1%', () => {
+  it('reaches the straight-line top speed where power balances drag and rolling resistance, within 1%', () => {
     const car = testCar()
     const vTop = topSpeed(car)
-    expect(car.powerW).toBeCloseTo(0.5 * AIR_DENSITY * car.dragCdA * vTop ** 3, 6)
+    expect(car.powerW).toBeCloseTo((0.5 * AIR_DENSITY * car.dragCdA * vTop ** 2 + car.massKg * GRAVITY * car.rollingResistance!) * vTop, 6)
     // Out of a slow hairpin and down a very long straight.
     const result = solve(pieceLine([{ lengthM: 15, curvature: 1 / 5 }, { lengthM: 3000, curvature: 0 }]), car)
     const end = result.samples[result.samples.length - 1]!
@@ -52,7 +52,7 @@ describe('known answers (SIM-1)', () => {
   })
 
   it('brakes over v² / 2a on a straight with no drag, within 1%', () => {
-    const car = testCar({ dragCdA: 0, downforceClA: 0, powerW: 1e9 })
+    const car = testCar({ dragCdA: 0, rollingResistance: 0, corneringDrag: 0, downforceClA: 0, powerW: 1e9 })
     const radius = 10
     const result = solve(pieceLine([{ lengthM: 200, curvature: 0 }, { lengthM: 40, curvature: 1 / radius }]), car)
     // The whole straight is braking zone: the car arrives as fast as it can still make the bend.
@@ -71,7 +71,7 @@ describe('known answers (SIM-1)', () => {
   })
 
   it('runs flat out through a gentle bend when downforce outgrows the curvature', () => {
-    const car = testCar({ downforceClA: 8, massKg: 100, dragCdA: 1 })
+    const car = testCar({ downforceClA: 8, massKg: 100, dragCdA: 1, rollingResistance: 0, corneringDrag: 0 })
     const result = solve(pieceLine([{ lengthM: 400, curvature: 0.001 }]), car)
     expect(Math.min(...result.samples.map((p) => p.speed))).toBeCloseTo(topSpeed(car), 6)
   })
@@ -79,7 +79,7 @@ describe('known answers (SIM-1)', () => {
 
 describe('channels (SIM-2)', () => {
   it('times a constant-speed arc as length over speed', () => {
-    const car = testCar({ downforceClA: 0, dragCdA: 0 })
+    const car = testCar({ downforceClA: 0, dragCdA: 0, rollingResistance: 0, corneringDrag: 0 })
     const result = solve(pieceLine([{ lengthM: 60, curvature: 1 / 20 }]), car)
     expect(result.totalTimeS).toBeCloseTo(60 / Math.sqrt(car.gripMu * GRAVITY * 20), 6)
     expect(result.lengthM).toBeCloseTo(60, 9)
