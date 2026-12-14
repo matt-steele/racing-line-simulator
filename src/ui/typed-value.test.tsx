@@ -20,7 +20,7 @@ describe('typed slider values', () => {
   })
 
   it('opens a field on tap and commits on Enter; Escape keeps the old value', () => {
-    const onChange = vi.fn()
+    const onChange = vi.fn<(value: number) => void>()
     render(<SliderControl label="Degrees" value={90} onChange={onChange} min={0} max={270} step={1} unit="°" typeable />)
     fireEvent.click(screen.getByRole('button', { name: /Degrees: 90 °/ }))
     const field = screen.getByRole('textbox', { name: 'Type degrees' })
