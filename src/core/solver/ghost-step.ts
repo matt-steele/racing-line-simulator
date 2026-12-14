@@ -22,11 +22,28 @@ const STEER_GAIN = 0.2
 /** How hard it damps its heading toward the line's, 1/m (critically damped with {@link STEER_GAIN}). */
 const STEER_DAMPING = 2 * Math.sqrt(STEER_GAIN)
 /** Grip off the track, relative to the track's: grass or gravel. */
-export const OFF_TRACK_GRIP = 0.5
+export const OFF_TRACK_GRIP = 0.35
+/**
+ * How hard grass or gravel drags the car back while it is off the track at speed, m/s² (about a sixth of a g):
+ * running wide costs real time, not just a wider line (Matt, Dec 14).
+ */
+export const OFF_TRACK_DRAG = 1.5
+/**
+ * Speed at which the grass drags with all of {@link OFF_TRACK_DRAG}, m/s. Slower, it drags in proportion:
+ * the drag is the tyres ploughing through the grass, which eases as the car slows. A flat drag left a
+ * kart on the grass at a walking pace with its little off-track traction all spent against it.
+ */
+const OFF_TRACK_DRAG_SPEED = 10
 /** How far past the track edge the car can go before the barrier stops it running wider, metres. */
 export const RUNOFF_M = 2.5
 /** Share of its speed the car loses per metre while sliding along the barrier: hard at speed, gentle at a crawl. */
-const BARRIER_SCRUB = 0.1
+const BARRIER_SCRUB = 0.05
+/**
+ * Largest road-wheel angle, radians (30°): with the wheelbase, the tightest turn the car can make.
+ * Without it, a ghost crawling back from the grass asked the tyres for full grip sideways at walking
+ * pace, and cornering scrub held it there (Dec 14).
+ */
+const MAX_WHEEL_ANGLE_RAD = Math.PI / 6
 /** Slowest the car ever goes, m/s, so time stays finite. */
 const MIN_SPEED = 1
 /**
@@ -104,39 +121,40 @@ export function emptyTrace(count: number): GhostTrace {
  *
  * @param env - The ghost's world.
  * @param i - Sample index.
- * @param at - Speed, the car's curvature and whether it is off the track.
+ * @param at - Speed, the car's curvature and how much of it is off the track.
  * @param at.v - Speed, m/s.
  * @param at.kc - The car's path curvature, 1/m.
- * @param at.off - True when off the track.
+ * @param at.off - Share of the car off the track, 0 to 1.
  * @returns The grip state, with the tyres' sideways share as its lateral acceleration.
  */
-function gripState(env: GhostEnv, i: number, at: { v: number; kc: number; off: boolean }): GripState {
+function gripState(env: GhostEnv, i: number, at: { v: number; kc: number; off: number }): GripState {
   // Off the track the surface grips less.
   const g = env.track
   const bank = g.crossSlope[i]!
   const v2 = at.v * at.v
   const loadAccel = GRAVITY * Math.cos(g.slope[i]!) * Math.cos(bank) + v2 * (g.verticalCurvature[i]! + at.kc * Math.sin(bank))
   const lateralAccel = v2 * at.kc * Math.cos(bank) - GRAVITY * Math.sin(bank)
-  return { car: env.car, speed: at.v, loadAccel, gripFactor: g.gripFactor[i]! * (at.off ? OFF_TRACK_GRIP : 1), lateralAccel }
+  return { car: env.car, speed: at.v, loadAccel, gripFactor: g.gripFactor[i]! * (1 - at.off * (1 - OFF_TRACK_GRIP)), lateralAccel }
 }
 
 /**
  * Shares the tyres between turning and braking (Matt, Dec 13). When the two together ask for more
- * than the friction circle holds, both are scaled back along the asked-for direction, as a tyre does:
+ * than the friction circle (an ellipse, for a car that brakes harder than it turns) holds, both are scaled back along the asked-for direction, as a tyre does:
  * the car runs a little wide and still slows. Giving turning all of it instead left nothing for the
  * brake at the limit, so a car that arrived a fraction too fast could not slow at all, and one a
  * fraction slower braked to a crawl: a 1 m change to a brake marker could cost seconds.
  *
  * @param lateral - Sideways grip the line asks for, m/s², signed.
  * @param brake - Braking asked for, m/s².
- * @param most - The friction circle's radius, m/s².
+ * @param most - The friction circle's radius sideways, m/s².
+ * @param brakeMost - Its reach along the car for braking, m/s²: further when the car brakes harder than it turns.
  * @returns The sideways and braking grip the car gets, m/s².
  */
-function shareGrip(lateral: number, brake: number, most: number): { lateral: number; brake: number } {
-  // Inside the circle both are met; outside, both shrink by the same factor.
-  const asked = Math.hypot(lateral, brake)
-  if (asked <= most || asked === 0) return { lateral, brake }
-  const f = most / asked
+function shareGrip(lateral: number, brake: number, most: number, brakeMost: number): { lateral: number; brake: number } {
+  // Inside the ellipse both are met; outside, both shrink by the same factor.
+  const asked = Math.hypot(lateral / most, brakeMost > 0 ? brake / brakeMost : 0)
+  if (asked <= 1 || asked === 0 || most === 0) return { lateral, brake }
+  const f = 1 / asked
   return { lateral: lateral * f, brake: brake * f }
 }
 
@@ -146,10 +164,10 @@ function shareGrip(lateral: number, brake: number, most: number): { lateral: num
  * @param env - The ghost's world.
  * @param i - Sample index.
  * @param s - The car now.
- * @param off - True when off the track.
+ * @param off - Share of the car off the track, 0 to 1: the grass takes hold wheel by wheel.
  * @returns The car's curvature (1/m) and acceleration (m/s²).
  */
-function controls(env: GhostEnv, i: number, s: GhostState, off: boolean): { kc: number; a: number } {
+function controls(env: GhostEnv, i: number, s: GhostState, off: number): { kc: number; a: number } {
   // Step 1: the curvature that holds the line, plus a pull back toward it.
   const g = env.track
   const k = g.curvature[i]!
@@ -166,18 +184,33 @@ function controls(env: GhostEnv, i: number, s: GhostState, off: boolean): { kc: 
   const most = env.grip.lateralLimit(here)
   const lean = GRAVITY * Math.sin(bank)
   const asked = pressure > 0 ? pressure * env.grip.brakeLimit({ ...here, lateralAccel: 0 }) : 0
-  const shared = shareGrip(v2c * wanted - lean, asked, most)
-  const kc = Math.max((lean - most) / v2c, Math.min((lean + most) / v2c, (shared.lateral + lean) / v2c))
+  const shared = shareGrip(v2c * wanted - lean, asked, most, env.grip.brakeLimit({ ...here, lateralAccel: 0 }))
+  // The steering lock caps the turn too: at a crawl the tyres could turn the car on the spot, the wheels cannot.
+  const lock = Math.tan(MAX_WHEEL_ANGLE_RAD) / env.car.wheelbaseM
+  const kc = Math.max(-lock, (lean - most) / v2c, Math.min(lock, (lean + most) / v2c, (shared.lateral + lean) / v2c))
   // Step 4: the throttle gets what turning leaves.
   const left = gripState(env, i, { v: s.v, kc, off })
   const brake = shared.brake
   const drive = throttle > 0 ? throttle * Math.min(tractionAccel(env.car, env.grip.driveLimit(left)), powerAccel(env.car, s.v)) : 0
-  const resist = resistAccel(env.car, s.v, s.v * s.v * kc) + GRAVITY * Math.sin(g.slope[i]!)
+  const resist = resistAccel(env.car, s.v, s.v * s.v * kc) + GRAVITY * Math.sin(g.slope[i]!) + (off * OFF_TRACK_DRAG * Math.min(s.v, OFF_TRACK_DRAG_SPEED)) / OFF_TRACK_DRAG_SPEED
   // Step 5: over the driver's limit, off the throttle and onto the brake as hard as it takes.
   const cap = env.cap?.[i + 1] ?? Infinity
   if (s.v <= cap) return { kc, a: drive - brake - resist }
   const need = (s.v * s.v - cap * cap) / (2 * g.stepM) - resist
   return { kc, a: -Math.min(Math.max(brake, need), env.grip.brakeLimit(left)) - resist }
+}
+
+/**
+ * How much of the car is off the track: none while its outer wheels are on, half with its centre on
+ * the edge, all once its inner wheels are off. A hard switch at the edge made a 1 m change to a brake
+ * marker the difference between holding the corner and sliding into the barrier.
+ *
+ * @param past - How far the car's centre is past the track edge, metres (negative inside it).
+ * @param widthM - The car's width, metres.
+ * @returns Share of the car off the track, 0 to 1.
+ */
+function offShare(past: number, widthM: number): number {
+  return Math.min(1, Math.max(0, past / widthM + 0.5))
 }
 
 /**
@@ -192,8 +225,9 @@ function controls(env: GhostEnv, i: number, s: GhostState, off: boolean): { kc: 
 export function step(env: GhostEnv, i: number, s: GhostState, trace?: GhostTrace): GhostState {
   // Step 1: where it is, and what it can do there.
   const g = env.track
-  const off = Math.abs(g.lineOffset[i]! + s.n) > g.halfWidth[i]!
-  const { kc, a } = controls(env, i, s, off)
+  const past = Math.abs(g.lineOffset[i]! + s.n) - g.halfWidth[i]!
+  const off = past > 0
+  const { kc, a } = controls(env, i, s, offShare(past, env.car.widthM))
   // Step 2: move along: path length, speed, time, heading and offset.
   const k = g.curvature[i]!
   const scale = Math.max(0.2, 1 - k * s.n)

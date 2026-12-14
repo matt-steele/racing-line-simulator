@@ -15,7 +15,8 @@
       "wheelbase": { "value": 1.05, "unit": "m", "note": "Front axle to rear axle, for the steering estimate." },
       "steeringRatio": { "value": 1.5, "unit": "ratio", "note": "Steering wheel degrees per road wheel degree. Karts are very direct." },
       "rolling": { "value": 0.025, "unit": "ratio", "note": "Rolling resistance coefficient: tyre drag as a share of weight. Kart tyres are small and soft." },
-      "corneringDrag": { "value": 0.15, "unit": "ratio", "note": "Speed lost to cornering, as a share of sideways acceleration. A kart scrubs speed in every corner: its solid rear axle drags the inside wheel." }
+      "corneringDrag": { "value": 0.15, "unit": "ratio", "note": "Speed lost to cornering, as a share of sideways acceleration. A kart scrubs speed in every corner: its solid rear axle drags the inside wheel." },
+      "brakeGrip": { "value": 1.25, "unit": "ratio", "note": "Braking grip as a share of cornering grip. A kart stops harder than it turns: sticky rear tyres loaded up under braking." }
     },
     "coupe": {
       "label": "Coupe",
@@ -30,7 +31,8 @@
       "wheelbase": { "value": 2.7, "unit": "m", "note": "Front axle to rear axle, for the steering estimate." },
       "steeringRatio": { "value": 14, "unit": "ratio", "note": "Steering wheel degrees per road wheel degree." },
       "rolling": { "value": 0.012, "unit": "ratio", "note": "Rolling resistance coefficient: tyre drag as a share of weight. Road-going tyres." },
-      "corneringDrag": { "value": 0.03, "unit": "ratio", "note": "Speed lost to cornering, as a share of sideways acceleration. Tyres drag a little as they turn at a slip angle." }
+      "corneringDrag": { "value": 0.03, "unit": "ratio", "note": "Speed lost to cornering, as a share of sideways acceleration. Tyres drag a little as they turn at a slip angle." },
+      "brakeGrip": { "value": 1, "unit": "ratio", "note": "Braking grip as a share of cornering grip. Brakes and turns on the same grip." }
     },
     "openWheel": {
       "label": "Open-wheel",
@@ -45,7 +47,8 @@
       "wheelbase": { "value": 3.0, "unit": "m", "note": "Front axle to rear axle, for the steering estimate." },
       "steeringRatio": { "value": 10, "unit": "ratio", "note": "Steering wheel degrees per road wheel degree." },
       "rolling": { "value": 0.015, "unit": "ratio", "note": "Rolling resistance coefficient: tyre drag as a share of weight. Racing slicks." },
-      "corneringDrag": { "value": 0.03, "unit": "ratio", "note": "Speed lost to cornering, as a share of sideways acceleration. Tyres drag a little as they turn at a slip angle." }
+      "corneringDrag": { "value": 0.03, "unit": "ratio", "note": "Speed lost to cornering, as a share of sideways acceleration. Tyres drag a little as they turn at a slip angle." },
+      "brakeGrip": { "value": 1, "unit": "ratio", "note": "Braking grip as a share of cornering grip. Brakes and turns on the same grip." }
     }
   }
 }
