@@ -6,10 +6,11 @@
  *
  * @module ui/TrackSettings
  */
-import { useState } from 'react'
+import { useRef, useState, type FocusEvent } from 'react'
 import type { Bounds } from '@core/geometry'
 import { useScenarioStore } from '@state'
 import { BackgroundSettings } from './BackgroundSettings'
+import { useImagePicker } from './use-image-picker'
 
 /** Props for {@link TrackSettings}. */
 export interface TrackSettingsProps {
@@ -42,10 +43,19 @@ function BackgroundLock() {
  * @returns The button, the lock, and the card while it is open.
  */
 export function TrackSettings({ bounds }: TrackSettingsProps) {
-  // The card stays open until the button is tapped again or focus leaves it.
+  // Step 1: the card stays open until the button is tapped again or focus moves elsewhere on the page.
   const [open, setOpen] = useState(false)
+  // Step 2: the file input lives outside the card. Opening the device's picker takes focus from the page,
+  // which can close the card; an input inside it would then be gone before the picked file arrived.
+  const input = useRef<HTMLInputElement>(null)
+  const { onPick, status } = useImagePicker(bounds)
+  const onBlur = (e: FocusEvent<HTMLDivElement>) => {
+    if (e.currentTarget.contains(e.relatedTarget) || !document.hasFocus()) return
+    setOpen(false)
+  }
   return (
-    <div className="track-settings" onBlur={(e) => !e.currentTarget.contains(e.relatedTarget) && setOpen(false)}>
+    <div className="track-settings" onBlur={onBlur}>
+      <input ref={input} type="file" accept="image/*" hidden data-testid="background-file" onChange={(e) => void onPick(e)} />
       <button type="button" className="map-button" aria-label="Background image" aria-expanded={open} aria-controls="track-settings-card" onClick={() => setOpen(!open)}>
         <span aria-hidden="true">🖼</span>
       </button>
@@ -53,7 +63,7 @@ export function TrackSettings({ bounds }: TrackSettingsProps) {
       {open && (
         // tabIndex lets taps on the card's background keep focus inside it.
         <section id="track-settings-card" className="track-settings-card" aria-label="Background image settings" tabIndex={-1}>
-          <BackgroundSettings bounds={bounds} />
+          <BackgroundSettings onAdd={() => input.current?.click()} status={status} />
         </section>
       )}
     </div>
