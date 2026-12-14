@@ -55,7 +55,8 @@ describe('input ribbons on the map', () => {
     useUiStore.setState({ tool: 'inputs' })
     render(<App />)
     const optimal = lapTime()
-    act(() => useScenarioStore.getState().editRibbon('b0', { startShiftM: 12, endShiftM: 12 }))
+    // 30 m: the defaults keep grip in hand (Dec 14), so a brake a little late can even gain time.
+    act(() => useScenarioStore.getState().editRibbon('b0', { startShiftM: 30, endShiftM: 30 }))
     expect(screen.getByTestId('ghost-line')).toBeInTheDocument()
     expect(Number(lapTime())).toBeGreaterThan(Number(optimal))
     expect(screen.getByTestId('time-delta')).toHaveTextContent(/^\+\d+\.\d\ds$/)
@@ -71,7 +72,7 @@ describe('input ribbons on the map', () => {
       useUiStore.setState({ tool: 'inputs' })
       render(<App />)
       // Step 1: a late brake fades the delta in, red; undoing it straight away is the same adjustment, back to 0.00.
-      act(() => useScenarioStore.getState().editRibbon('b0', { startShiftM: 12, endShiftM: 12 }))
+      act(() => useScenarioStore.getState().editRibbon('b0', { startShiftM: 30, endShiftM: 30 }))
       expect(screen.getByTestId('time-delta')).toHaveClass('time-delta-added')
       fireEvent.click(screen.getByRole('button', { name: 'Reset inputs' }))
       expect(screen.getByTestId('time-delta')).toHaveTextContent(/^0\.00s$/)
@@ -81,7 +82,7 @@ describe('input ribbons on the map', () => {
       act(() => vi.advanceTimersByTime(DELTA_FADE_MS))
       expect(screen.queryByTestId('time-delta')).not.toBeInTheDocument()
       // Step 3: the next adjustment starts from the lap time then, not from the optimal inputs.
-      act(() => useScenarioStore.getState().editRibbon('b0', { startShiftM: 12, endShiftM: 12 }))
+      act(() => useScenarioStore.getState().editRibbon('b0', { startShiftM: 30, endShiftM: 30 }))
       act(() => vi.advanceTimersByTime(DELTA_HOLD_MS + DELTA_FADE_MS))
       act(() => useScenarioStore.getState().editRibbon('b0', { startShiftM: 0, endShiftM: 0 }))
       expect(screen.getByTestId('time-delta')).toHaveClass('time-delta-saved')

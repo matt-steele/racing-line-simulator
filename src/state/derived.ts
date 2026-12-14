@@ -7,7 +7,7 @@
 import { useDeferredValue, useMemo } from 'react'
 import { arcIntegratorGeometry, type TrackGeometry } from '@core/geometry'
 import { widestArcLine, type RacingLine } from '@core/line'
-import { applyInputEdits, defaultInputs, driverCap, ghostRun, ghostTime, prepareGhost, quasiSteadySolver, withAddedRibbons, type GhostRun, type InputPlan, type SolverResult } from '@core/solver'
+import { applyInputEdits, defaultInputs, driverCap, ghostRun, ghostTime, plannerCar, prepareGhost, quasiSteadySolver, withAddedRibbons, type GhostRun, type InputPlan, type SolverResult } from '@core/solver'
 import { buildVehicle, type VehicleParams } from '@core/vehicle'
 import { useScenarioStore } from './scenario-store'
 
@@ -126,22 +126,25 @@ export function useDriverRun(geometry: TrackGeometry, line: RacingLine, inPlay: 
   const edited = Object.keys(edits).length > 0
   const needed = inPlay || edited
   const vehicle = useVehicle()
-  const now = useMemo(() => ({ geometry, line, fastest, vehicle }), [geometry, line, fastest, vehicle])
+  // The defaults are planned on the run of a driver who keeps some grip in hand (Matt, Dec 14): a sensible lap, not the limit.
+  const boundary = geometry.closed ? 'closedLap' : 'flyingStartFreeFinish'
+  const planned = useMemo(() => (needed ? quasiSteadySolver.compute({ line, track: geometry, vehicle: plannerCar(vehicle), boundary }) : null), [needed, line, geometry, vehicle, boundary])
+  const now = useMemo(() => ({ geometry, line, planned, vehicle }), [geometry, line, planned, vehicle])
   const settled = useDeferredValue(now)
-  const defaultPlan = useMemo(() => (needed ? defaultInputs(prepareGhost(settled.line, settled.geometry, settled.vehicle), settled.fastest) : null), [settled, needed])
+  const defaultPlan = useMemo(() => (settled.planned ? defaultInputs(prepareGhost(settled.line, settled.geometry, settled.vehicle), settled.planned) : null), [settled])
   // Step 2: per line: the ghost setup and the default ribbons' time on it.
   const base = useMemo(() => {
-    if (!defaultPlan) return null
+    if (!defaultPlan || !planned) return null
     const setup = prepareGhost(line, geometry, vehicle)
-    const startSpeed = fastest.samples[0]?.speed ?? 0
-    // The optimal time drives every ribbon the way untouched ribbons are driven.
-    return { setup, defaultPlan, startSpeed, optimalTimeS: ghostTime(setup, defaultPlan, startSpeed, driverCap(setup, defaultPlan, {}, fastest)) }
-  }, [geometry, line, fastest, defaultPlan, vehicle])
+    const startSpeed = planned.samples[0]?.speed ?? 0
+    // The default time drives every ribbon the way untouched ribbons are driven: no faster than the planned run.
+    return { setup, defaultPlan, planned, startSpeed, optimalTimeS: ghostTime(setup, defaultPlan, startSpeed, driverCap(setup, defaultPlan, {}, planned)) }
+  }, [geometry, line, planned, defaultPlan, vehicle])
   // Step 3: per change of inputs: the ghost with the user's ribbons.
   return useMemo(() => {
     if (!base) return { fastest, inputs: null }
     const plan = applyInputEdits(base.defaultPlan, edits)
-    const ghost = ghostRun(base.setup, plan, base.startSpeed, driverCap(base.setup, base.defaultPlan, edits, fastest))
+    const ghost = ghostRun(base.setup, plan, base.startSpeed, driverCap(base.setup, base.defaultPlan, edits, base.planned))
     return { fastest, inputs: { ghost, gapS: ghost.totalTimeS - base.optimalTimeS, plan, basePlan: withAddedRibbons(base.defaultPlan, edits), edited } }
   }, [base, edits, edited, fastest])
 }

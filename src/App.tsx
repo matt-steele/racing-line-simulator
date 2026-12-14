@@ -139,19 +139,18 @@ function BelowMap({ editorOn, run }: { editorOn: boolean; run: SolverResult }) {
 }
 
 /**
- * What the map and the outcomes strip show. With the optimal inputs that is the fastest run along the
- * planned line. Once a ribbon is changed it is the ghost, with its time put on the same footing as the
- * fastest run: the fastest time plus what the changed ribbons lose (INP-4).
+ * What the map and the outcomes strip show. On the line alone, the fastest run along the planned line.
+ * Once the inputs are in play, the ghost driving them, with its own lap time: the default inputs keep
+ * grip in hand, so they lap slower than the fastest run, as a sensible real lap does (INP-4; Matt, Dec 14).
  *
  * @param driver - The runs from useDriverRun.
  * @returns The run to colour and score, and the ghost line's samples when the car strays from the line.
  */
 function shownRuns(driver: DriverRun): { run: SolverResult; ghost?: readonly SolverSample[] } {
-  // Unchanged ribbons hold the line, so the planned run stands.
+  // No inputs in play: the fastest run stands.
   const inputs = driver.inputs
-  if (!inputs?.edited) return { run: driver.fastest }
-  const run = { ...inputs.ghost, totalTimeS: driver.fastest.totalTimeS + inputs.gapS }
-  return { run, ...(inputs.ghost.maxDeviationM >= GHOST_SHOWN_M ? { ghost: inputs.ghost.samples } : {}) }
+  if (!inputs) return { run: driver.fastest }
+  return { run: inputs.ghost, ...(inputs.ghost.maxDeviationM >= GHOST_SHOWN_M ? { ghost: inputs.ghost.samples } : {}) }
 }
 
 /**

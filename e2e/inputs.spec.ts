@@ -12,16 +12,21 @@ test.beforeEach(async ({ page }) => {
 
 test('braking well past the brake spot runs the ghost wide and costs time (INP-4)', async ({ page }) => {
   // Step 1: the optimal time, then the input ribbons, each circle showing its value.
+  // The Inputs view shows the lap on the default inputs, slower than the fastest run on the Line view (Dec 14).
   const time = page.getByTestId('outcome-time')
-  const optimal = Number(await time.textContent())
+  const fastest = Number(await time.textContent())
   await page.getByRole('radio', { name: 'Inputs' }).click()
+  await expect(time).not.toHaveText(fastest.toFixed(2))
+  const optimal = Number(await time.textContent())
+  expect(optimal).toBeGreaterThan(fastest)
   await expect(page.getByTestId('ribbon-b0-start')).toHaveText(/^\d+$/)
   await expect(page.getByTestId('ribbon-t0-end')).toHaveText('100')
   await expect(page.getByTestId('ghost-line')).toHaveCount(0)
-  // Step 2: slide the brake's end 10 m later, then its start, which stops at the end (Matt, Dec 13).
+  // Step 2: slide the brake's end 30 m later, then its start, which stops at the end (Matt, Dec 13). Well past
+  // it: the defaults keep grip in hand (Dec 14), so a few metres late can even gain time.
   for (const end of ['end', 'start']) {
     await page.getByTestId(`ribbon-b0-${end}`).click()
-    await page.getByRole('slider', { name: /Earlier/ }).fill('10')
+    await page.getByRole('slider', { name: /Earlier/ }).fill('30')
     await page.getByRole('button', { name: 'Close marker' }).click()
   }
   await expect(page.getByTestId('ghost-line')).toBeVisible()
