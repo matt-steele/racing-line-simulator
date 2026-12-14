@@ -5,7 +5,7 @@
  * @module ui/UndoControls
  */
 import { useEffect } from 'react'
-import { isEdited, useScenarioStore } from '@state'
+import { inputsEdited, isEdited, useScenarioStore } from '@state'
 
 /**
  * True when a key press is the undo or redo shortcut and not typing in a text field.
@@ -36,10 +36,10 @@ export type ResetTarget = 'line' | 'inputs'
 function useReset(target: ResetTarget) {
   // The line counts moved and added points; the inputs count edited ribbons.
   const lineEdited = useScenarioStore(isEdited)
-  const inputsEdited = useScenarioStore((s) => Object.keys(s.inputEdits).length > 0)
+  const inputsChanged = useScenarioStore(inputsEdited)
   const resetLine = useScenarioStore((s) => s.resetLine)
   const resetInputs = useScenarioStore((s) => s.resetInputs)
-  return target === 'line' ? { edited: lineEdited, reset: resetLine, label: 'Reset line' } : { edited: inputsEdited, reset: resetInputs, label: 'Reset inputs' }
+  return target === 'line' ? { edited: lineEdited, reset: resetLine, label: 'Reset line' } : { edited: inputsChanged, reset: resetInputs, label: 'Reset inputs' }
 }
 
 /**

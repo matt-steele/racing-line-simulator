@@ -129,7 +129,7 @@ describe('App', () => {
   it('switches units from Settings in the header menu in either mode, with no gear on the map (PREF-1)', () => {
     act(() => useUiStore.getState().setEditorOn(false))
     render(<App />)
-    expect(screen.queryByRole('button', { name: /Units|Track settings/ })).not.toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: /Units|Track settings|Background image/ })).not.toBeInTheDocument()
     fireEvent.click(screen.getByRole('button', { name: 'Menu' }))
     fireEvent.click(screen.getByRole('menuitem', { name: /Settings/ }))
     const sheet = screen.getByRole('dialog', { name: 'Settings' })

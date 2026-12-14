@@ -1,0 +1,39 @@
+{
+  "format": "rls-file",
+  "version": 1,
+  "kind": "scenario",
+  "name": "Double-apex corner",
+  "description": "A long 160° corner with two apexes. Should you hug the inside between them or drift out?",
+  "createdAt": "2026-12-14T00:00:00.000Z",
+  "scenario": {
+    "format": "rls-scenario",
+    "version": 1,
+    "track": {
+      "elements": [
+        {
+          "id": "e1",
+          "kind": "straight",
+          "widthM": 8,
+          "lengthM": 60
+        },
+        {
+          "id": "e2",
+          "kind": "corner",
+          "widthM": 8,
+          "direction": "right",
+          "tightness": 0.5,
+          "turnDeg": 160,
+          "radiusChange": 0,
+          "widthChange": 0,
+          "apexType": "multi"
+        },
+        {
+          "id": "e3",
+          "kind": "straight",
+          "widthM": 8,
+          "lengthM": 80
+        }
+      ]
+    }
+  }
+}

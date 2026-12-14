@@ -262,6 +262,19 @@ button {
   font-weight: 400;
 }
 
+/* Presets (TRK-6): each one shows its name with its description underneath. */
+.app-menu-list .preset-item button {
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 0.1rem;
+  max-width: 300px;
+  padding: 0.4rem 0.7rem 0.4rem 1.4rem;
+}
+
+.app-menu-list .preset-item small {
+  color: var(--muted);
+}
+
 .switch {
   position: relative;
   flex: none;
@@ -616,6 +629,32 @@ button {
 .map-button[aria-expanded='true'] {
   border-color: var(--accent);
   color: var(--accent);
+}
+
+/* The background image button (TRK-13), top right of the map in track editor mode, with its lock under it. */
+.track-settings {
+  position: absolute;
+  z-index: 5;
+  top: 0.75rem;
+  right: 0.75rem;
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end;
+  gap: 0.5rem;
+  max-width: calc(100% - 1.5rem);
+  max-height: calc(100% - 1.5rem);
+}
+
+.track-settings-card {
+  width: min(340px, calc(100vw - 1.5rem));
+  min-height: 0;
+  overflow-y: auto;
+  padding: 0.75rem 0.9rem 0.25rem;
+  border: 1px solid var(--line-soft);
+  border-radius: var(--radius);
+  background: rgb(22 33 58 / 0.96);
+  box-shadow: 0 12px 30px rgb(0 0 0 / 0.45);
+  outline: none;
 }
 
 /* On-map editing (PREF-6): each anchor is the button's centre. */
@@ -1269,6 +1308,32 @@ button:disabled {
   margin: 0;
 }
 
+/* Export and import buttons under a saves section (TRK-19): outlined, so Save stays the main action. */
+.file-buttons {
+  display: flex;
+  flex-direction: column;
+  gap: 0.35rem;
+}
+
+.file-buttons-row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+}
+
+.file-button {
+  flex: 1 1 auto;
+  min-height: var(--tap);
+  padding: 0 0.8rem;
+  border: 1px solid var(--line-soft);
+  border-radius: 10px;
+  background: transparent;
+  color: inherit;
+  font: inherit;
+  font-weight: 600;
+  cursor: pointer;
+}
+
 /* Vehicle editor sheet (CAR-1): a bottom sheet on a phone, a card at the top right on wider screens. */
 .saves-panel {
   position: fixed;
@@ -1636,6 +1701,24 @@ button:disabled {
   color: var(--muted);
 }
 
+.reset-inputs {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 0.75rem;
+  margin-top: 0.75rem;
+  padding-top: 0.75rem;
+  border-top: 1px solid var(--line-soft);
+}
+
+.reset-inputs small {
+  color: var(--muted);
+}
+
+.reset-inputs .saves-save {
+  flex: none;
+}
+
 .car-panel .control {
   margin-bottom: 0.25rem;
 }
@@ -1775,4 +1858,121 @@ button:disabled {
   .replay-scrub {
     flex-basis: 100%;
   }
+}
+
+/* Close or open the loop, beside the start line (TRK-12). */
+.map-loop {
+  position: absolute;
+  z-index: 4;
+  min-height: 2.5rem;
+  padding: 0 0.9rem;
+  border: 2px dashed var(--accent);
+  border-radius: 999px;
+  background: rgb(15 23 42 / 0.9);
+  color: var(--accent);
+  font-size: 0.85rem;
+  font-weight: 600;
+  white-space: nowrap;
+  transform: translate(-50%, -50%);
+  backdrop-filter: blur(6px);
+  cursor: pointer;
+}
+
+.map-loop[aria-pressed='true'] {
+  border-style: solid;
+}
+
+.map-loop-broken {
+  border-color: #fbbf24;
+  color: #fbbf24;
+}
+
+/* ---------- Background image (TRK-13) ---------- */
+
+.background-frame {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  z-index: 1;
+  overflow: visible;
+  pointer-events: none;
+}
+
+.background-frame polygon {
+  fill: none;
+  stroke: #fbbf24;
+  stroke-opacity: 0.7;
+  stroke-width: 1.5;
+  stroke-dasharray: 3 4;
+}
+
+.background-handle {
+  position: absolute;
+  z-index: 4;
+  display: grid;
+  place-items: center;
+  color: #fbbf24;
+  border-color: rgb(251 191 36 / 0.6);
+  transform: translate(-50%, -50%);
+  touch-action: none;
+}
+
+.background-readout {
+  position: absolute;
+  bottom: calc(100% + 6px);
+  left: 50%;
+  transform: translateX(-50%);
+  padding: 0.15rem 0.45rem;
+  border-radius: 999px;
+  background: var(--panel-raised);
+  color: var(--text, inherit);
+  font-size: 0.8rem;
+  white-space: nowrap;
+}
+
+.background-lock {
+  font-size: 1.1rem;
+}
+
+.background-lock[aria-pressed='false'] {
+  border-color: rgb(251 191 36 / 0.6);
+}
+
+.background-settings {
+  margin-top: 0.75rem;
+  padding-top: 0.6rem;
+  border-top: 1px solid var(--line-soft);
+}
+
+.background-settings h3 {
+  margin: 0 0 0.4rem;
+}
+
+.background-actions {
+  display: flex;
+  gap: 0.5rem;
+  margin-bottom: 0.5rem;
+}
+
+.background-button {
+  flex: 1;
+  min-height: 2.5rem;
+  border: 1px solid var(--line-soft);
+  border-radius: 999px;
+  background: var(--panel-raised);
+  color: inherit;
+  cursor: pointer;
+}
+
+.background-remove {
+  flex: 0 0 auto;
+  padding: 0 1rem;
+  color: #f87171;
+}
+
+.background-status {
+  margin: 0 0 0.5rem;
+  color: var(--muted);
+  font-size: 0.8rem;
 }

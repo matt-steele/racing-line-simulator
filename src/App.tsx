@@ -9,9 +9,9 @@ import type { TrackGeometry } from '@core/geometry'
 import type { RacingLine } from '@core/line'
 import { summarizeRun, type RunSummary } from '@core/scoring'
 import type { SolverResult, SolverSample } from '@core/solver'
-import { TrackView, type Projection } from '@render'
-import { useDefaultLine, useDriverRun, useRacingLine, useScenarioStore, useTrackGeometry, useUiStore, type DriverRun } from '@state'
-import { AddInputMenu, AddLineMenu, CarPanel, CarSummary, EditorPanel, InputMarkers, LineHandles, MapEditControls, ModeHeader, OutcomesStrip, ReplayBar, SettingsPanel, TimeDelta, ToolPill, TrackRotateControl, UndoControls, useAdjustmentDelta, useInputTap, useLineTap, VehicleIcon } from '@ui'
+import { TrackView, type BackgroundLayerData, type Projection } from '@render'
+import { useBackgroundImage, useDefaultLine, useDriverRun, useRacingLine, useScenarioStore, useTrackGeometry, useUiStore, type DriverRun } from '@state'
+import { AddInputMenu, AddLineMenu, BackgroundControl, CarPanel, CarSummary, EditorPanel, InputMarkers, LineHandles, MapEditControls, ModeHeader, OutcomesStrip, ReplayBar, SettingsPanel, TimeDelta, ToolPill, TrackRotateControl, TrackSettings, UndoControls, useAdjustmentDelta, useInputTap, useLineTap, VehicleIcon } from '@ui'
 
 /** How far the ghost must stray from the planned line before it is drawn, metres (INP-4). */
 const GHOST_SHOWN_M = 0.3
@@ -101,9 +101,12 @@ function MapOverlay({ geometry, line, summary, driver, run, projection, pinView 
         {delta && <TimeDelta deltaS={delta.deltaS} shown={delta.shown} />}
       </div>
       <UndoControls reset={editorOn ? undefined : tool} />
+      {/* While editing, the gear holds the background image (TRK-13); units live in Settings and width presets on the Width slider. */}
+      {editorOn && <TrackSettings bounds={geometry.bounds} />}
       {!editorOn && <DrivingTools {...{ geometry, line, driver, run, projection }} />}
       {editorOn && (
         <>
+          <BackgroundControl projection={projection} />
           <TrackRotateControl geometry={geometry} projection={projection} pinView={pinView} />
           <MapEditControls geometry={geometry} projection={projection} />
         </>
@@ -152,6 +155,18 @@ function shownRuns(driver: DriverRun): { run: SolverResult; ghost?: readonly Sol
 }
 
 /**
+ * The background image to draw under the track, once its pixels have loaded (TRK-13).
+ *
+ * @returns The image and its placement, or undefined for none, hidden or still loading.
+ */
+function useBackdrop(): BackgroundLayerData | undefined {
+  // The scenario holds the placement; the pixels come from storage by asset id.
+  const background = useScenarioStore((s) => s.background)
+  const href = useBackgroundImage(background?.assetId ?? null)
+  return background && href && !background.hidden ? { ...background, href } : undefined
+}
+
+/**
  * Root component of the app.
  *
  * Wires the scenario store to the track view and builder panels. Geometry, the
@@ -174,6 +189,7 @@ function App() {
   const selectedId = useScenarioStore((s) => s.selectedId)
   const units = useScenarioStore((s) => s.units)
   const select = useScenarioStore((s) => s.select)
+  const background = useBackdrop()
   // Step 3: with editor mode off, the map shows no selection and taps do nothing.
   const selectedIndex = editorOn ? elements.findIndex((e) => e.id === selectedId) : -1
   const onSelect = (i: number) => editorOn && select(elements[i]?.id ?? null)
@@ -199,6 +215,7 @@ function App() {
           onSelect={onSelect}
           onTap={onTap}
           showHandles={false}
+          background={background}
           overlay={(projection, pinView) => <MapOverlay {...{ geometry, line, summary, driver, run, projection, pinView }} />}
         />
         <BelowMap editorOn={editorOn} run={run} />

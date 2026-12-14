@@ -8,6 +8,8 @@ import { useMemo, useRef, type PointerEvent as ReactPointerEvent, type ReactNode
 import type { TrackGeometry } from '@core/geometry'
 import type { RacingLine } from '@core/line'
 import type { SolverResult, SolverSample } from '@core/solver'
+import { BackgroundLayer } from './BackgroundLayer'
+import type { BackgroundLayerData } from './background-math'
 import type { Projection } from './contract'
 import { DirectionLayer } from './DirectionLayer'
 import { GhostLineLayer } from './GhostLineLayer'
@@ -34,6 +36,8 @@ export interface TrackViewProps {
   readonly run?: SolverResult
   /** The ghost's positions, drawn as a dashed line where the driver's inputs take the car off the line (INP-4). */
   readonly ghost?: readonly SolverSample[]
+  /** A photo or plan drawn under the track, for tracing (TRK-13). */
+  readonly background?: BackgroundLayerData
   /** False hides the line's handle dots, when draggable handles are drawn in the overlay (LINE-3). Defaults to true. */
   readonly showHandles?: boolean
   /** Index of the selected element, or -1. */
@@ -98,9 +102,10 @@ function useTapDetection(base: ReturnType<typeof usePanZoom>['handlers'], onTap:
  * @param props.onTap - Called with every tap's map position and the projection.
  * @param props.overlay - Extra controls drawn over the map.
  * @param props.showHandles - False hides the line's handle dots.
+ * @param props.background - A photo or plan drawn under the track.
  * @returns The interactive SVG view with its fit button, scale bar and any overlay.
  */
-export function TrackView({ geometry, line, kerbLine, run, ghost, selectedIndex, units, onSelect, onTap, overlay, showHandles = true }: TrackViewProps) {
+export function TrackView({ geometry, line, kerbLine, run, ghost, selectedIndex, units, onSelect, onTap, overlay, background, showHandles = true }: TrackViewProps) {
   // Step 1: pan and zoom, fitted to the track until the user takes over.
   const svgRef = useRef<SVGSVGElement>(null)
   const { view, fit, pin, handlers, outerHandlers } = usePanZoom(svgRef, geometry.bounds)
@@ -116,6 +121,7 @@ export function TrackView({ geometry, line, kerbLine, run, ghost, selectedIndex,
     <div className="track-view" {...outerHandlers}>
       <svg ref={svgRef} className="track-svg" role="img" aria-label="Track map" data-testid="track-svg" {...tap} onPointerCancel={handlers.onPointerUp}>
         <g data-testid="world" transform={svgTransform(view)}>
+          {background && <BackgroundLayer data={background} pxPerMeter={px} />}
           <TrackSurfaceLayer data={geometry} pxPerMeter={px} />
           <DirectionLayer data={geometry} pxPerMeter={px} />
           <KerbLayer data={{ geometry, line: kerbLine ?? line }} pxPerMeter={px} />

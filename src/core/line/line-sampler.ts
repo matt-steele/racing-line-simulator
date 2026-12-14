@@ -20,7 +20,7 @@ export interface LineRows {
 }
 
 /** Dense evaluations per spline segment when measuring arc length. */
-const SUBSTEPS = 8
+export const SUBSTEPS = 8
 
 /**
  * Cumulative arc length at evenly spaced spline parameters.
@@ -28,7 +28,7 @@ const SUBSTEPS = 8
  * @param rows - Control rows.
  * @returns Arc length at u = k / SUBSTEPS for every k.
  */
-function arcLengthTable(rows: LineRows): Float64Array {
+export function arcLengthTable(rows: LineRows): Float64Array {
   // Sum chord lengths between dense evaluations; chords this short match the arc closely.
   const count = (rows.x.length - 1) * SUBSTEPS
   const lengths = new Float64Array(count + 1)
@@ -53,7 +53,7 @@ function arcLengthTable(rows: LineRows): Float64Array {
  * @param hint - Table index to start searching from (keeps the walk linear overall).
  * @returns The parameter u and the table index reached.
  */
-function parameterAt(lengths: Float64Array, target: Meters, hint: number): { u: number; index: number } {
+export function parameterAt(lengths: Float64Array, target: Meters, hint: number): { u: number; index: number } {
   // Walk forward until the interval containing the target is found, then interpolate inside it.
   let k = hint
   while (k < lengths.length - 2 && lengths[k + 1]! < target) k++
@@ -71,7 +71,7 @@ function parameterAt(lengths: Float64Array, target: Meters, hint: number): { u: 
  * @param previousHeading - Heading of the previous point, to keep heading continuous; NaN for the first.
  * @returns The line point.
  */
-function pointAt(rows: LineRows, u: number, s: Meters, previousHeading: number): LinePoint {
+export function pointAt(rows: LineRows, u: number, s: Meters, previousHeading: number): LinePoint {
   // Step 1: position and its derivatives.
   const x = evaluateBSpline(rows.x, u)
   const y = evaluateBSpline(rows.y, u)

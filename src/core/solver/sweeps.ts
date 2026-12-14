@@ -8,6 +8,7 @@ import type { VehicleParams } from '@core/vehicle'
 import type { BoundaryMode } from './contract'
 import type { SampleLimits } from './limits'
 import { dragAccel, powerAccel, topSpeed, tractionAccel } from './vehicle-model'
+import { backwardLap, forwardLap } from './closed-lap'
 
 /** Everything a sweep needs: the car, the per-sample limits, the grid size and spacing. */
 export interface SweepContext {
@@ -94,13 +95,16 @@ export function backwardSweep(ctx: SweepContext, limit: Float64Array): Float64Ar
  * @returns Speed at each sample, m/s.
  */
 export function speedProfile(ctx: SweepContext, boundary: BoundaryMode): Float64Array {
-  // Step 1: the braking sweep sets the fastest possible arrival at every point, including the start.
+  // Step 1: the cornering limit everywhere; a circuit wraps both sweeps round the lap (TRK-12).
   const limit = limitProfile(ctx)
+  if (boundary === 'closedLap' && limit.length > 2) return forwardLap(ctx, backwardLap(ctx, limit))
+  // Step 2: the braking sweep sets the fastest possible arrival at every point, including the start.
   const braking = backwardSweep(ctx, limit)
-  // Step 2: flying start and free finish: begin at the fastest arrival braking allows (at most top
+  // Step 3: flying start and free finish: begin at the fastest arrival braking allows (at most top
   // speed) and accelerate forward; braking points pull the trace down where needed.
   switch (boundary) {
     case 'flyingStartFreeFinish':
+    case 'closedLap':
       return forwardSweep(ctx, braking, braking[0]!)
   }
 }

@@ -20,7 +20,8 @@ function StartFinish({ data }: LayerProps<TrackGeometry>) {
   const [c, d] = crossLine(data, data.totalLengthM)
   return (
     <g>
-      <line className="start-line" x1={a.x} y1={a.y} x2={b.x} y2={b.y} strokeWidth={0.6} />
+      {/* On a circuit the finish is the start, so only the chequered line is drawn (TRK-12). */}
+      {!data.closed && <line className="start-line" x1={a.x} y1={a.y} x2={b.x} y2={b.y} strokeWidth={0.6} />}
       <line className="finish-line-base" x1={c.x} y1={c.y} x2={d.x} y2={d.y} strokeWidth={1.2} />
       <line className="finish-line" x1={c.x} y1={c.y} x2={d.x} y2={d.y} strokeWidth={1.2} strokeDasharray="0.6 0.6" />
     </g>

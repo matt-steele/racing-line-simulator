@@ -1,16 +1,17 @@
 /**
  * The header menu in the upper-right corner: opens the Vehicle editor and Settings
- * (CAR-1, PREF-1). The mode switch lives in the header itself (PREF-5).
+ * (CAR-1, PREF-1) and lists the built-in presets (TRK-6). The mode switch lives in the header itself (PREF-5).
  *
  * @module ui/AppMenu
  */
 import { useState } from 'react'
 import { useUiStore } from '@state'
+import { PresetItems } from './PresetItems'
 
 /**
  * The header menu.
  *
- * @returns A menu button that drops down the Vehicle editor and Settings.
+ * @returns A menu button that drops down the Vehicle editor, Settings and the presets.
  */
 export function AppMenu() {
   // Step 1: the list is open only while the user is choosing.
@@ -35,6 +36,7 @@ export function AppMenu() {
               Settings <span aria-hidden="true">⚙</span>
             </button>
           </li>
+          <PresetItems onOpened={() => setOpen(false)} />
         </ul>
       )}
     </div>

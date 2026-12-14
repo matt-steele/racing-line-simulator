@@ -65,6 +65,14 @@ export function withPointMoved(line: LineFields, point: AddedPoint): readonly Ad
 export const isEdited = (line: LineFields): boolean => Object.keys(line.lineEdits).length > 0 || line.addedPoints.length > 0
 
 /**
+ * True when the driver has changed, added or removed any brake or throttle ribbon.
+ *
+ * @param line - Current line fields.
+ * @returns Whether reset inputs has anything to put back.
+ */
+export const inputsEdited = (line: Pick<LineFields, 'inputEdits'>): boolean => Object.keys(line.inputEdits).length > 0
+
+/**
  * Changes one brake or throttle ribbon (INP-1, INP-2).
  *
  * @param line - Current line fields.

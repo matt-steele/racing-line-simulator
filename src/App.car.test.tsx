@@ -84,3 +84,21 @@ describe('vehicle editor', () => {
     expect(useScenarioStore.getState().car.driveline).toEqual({ drive: 'fwd', power: 'ev' })
   })
 })
+
+describe('reset inputs from the vehicle editor', () => {
+  it('is off until a ribbon changes, then puts every ribbon back at the new car\'s defaults in one undo step', () => {
+    render(<App />)
+    openCar()
+    const reset = screen.getByRole('button', { name: 'Reset inputs' })
+    expect(reset).toBeDisabled()
+    act(() => useScenarioStore.getState().editRibbon('b0', { startShiftM: 12, endShiftM: 12 }))
+    fireEvent.click(screen.getByRole('radio', { name: 'Coupe' }))
+    expect(reset).toBeEnabled()
+    fireEvent.click(reset)
+    expect(useScenarioStore.getState().inputEdits).toEqual({})
+    expect(useScenarioStore.getState().car.type).toBe('coupe')
+    expect(reset).toBeDisabled()
+    act(() => useScenarioStore.getState().undo())
+    expect(useScenarioStore.getState().inputEdits).toHaveProperty('b0')
+  })
+})

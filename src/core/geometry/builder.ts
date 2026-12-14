@@ -10,6 +10,7 @@ import { buildElementTable, type ElementTable } from './element-table'
 import { elementCornerFeatures } from './features'
 import { resampleTrack, type PlacedTable } from './sampler'
 import { blendWidthJoins } from './width-blend'
+import { canClose, closeSamples, loopGap } from './loop'
 import { rotatePose, TRACK_ORIGIN } from './prepend'
 import type { TrackSpec } from './spec'
 
@@ -54,8 +55,12 @@ function computeGeometry(spec: TrackSpec): TrackGeometry {
   })
   // Step 3: fade width changes across joins, then resample evenly and measure the bounds.
   blendWidthJoins(placed)
-  const { samples, stepM } = resampleTrack(placed, SAMPLE_STEP_M)
-  return { samples, sampleStepM: stepM, elements, corners, totalLengthM: startS, bounds: computeBounds(samples) }
+  const { samples: open, stepM } = resampleTrack(placed, SAMPLE_STEP_M)
+  // Step 4: a closed track whose ends line up is joined exactly (TRK-12); otherwise it stays open.
+  const gap = loopGap(elements)
+  const closed = spec.closed === true && canClose(gap)
+  const samples = closed ? closeSamples(open, gap!) : open
+  return { samples, sampleStepM: stepM, elements, corners, totalLengthM: startS, bounds: computeBounds(samples), ...(closed ? { closed } : {}) }
 }
 
 /** The default geometry builder. */

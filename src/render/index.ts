@@ -4,6 +4,8 @@
  * @module render
  */
 export type { Layer, LayerProps, Projection } from './contract'
+export { BackgroundLayer } from './BackgroundLayer'
+export { backgroundTransform, type BackgroundLayerData, type BackgroundPlacement } from './background-math'
 export { TrackView, type TrackViewProps } from './TrackView'
 export { isMultiPointer } from './use-pan-zoom'
 export { formatLength, formatSpeed, fromDisplayLength, lengthUnit, speedUnit, toDisplayLength, toDisplaySpeed, type DisplayUnits } from './units'

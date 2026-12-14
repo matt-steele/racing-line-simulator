@@ -74,3 +74,26 @@ describe('car save format (PREF-2, TRK-9)', () => {
     expect(decodeCar(null)).toBeNull()
   })
 })
+
+describe('closed circuits (TRK-12)', () => {
+  it('keeps a closed track closed through a save', () => {
+    const closed = { ...SAMPLE, track: { ...SAMPLE.track, closed: true } }
+    expect(decodeScenario(JSON.parse(JSON.stringify(encodeScenario(closed))))?.track.closed).toBe(true)
+  })
+})
+
+describe('background image (TRK-13)', () => {
+  const background = { assetId: 'img-1', centreX: 1, centreY: 2, rotationRad: 0.5, widthM: 80, aspect: 0.5, opacity: 0.7, locked: false, hidden: true }
+
+  it('writes only when there is one, and reads it back', () => {
+    expect(encodeScenario(SAMPLE)).not.toHaveProperty('background')
+    expect(decodeScenario(encodeScenario({ ...SAMPLE, background }))?.background).toEqual(background)
+  })
+
+  it('drops a damaged background but keeps the save, and holds opacity to 0 to 1', () => {
+    const file = encodeScenario(SAMPLE)
+    expect(decodeScenario({ ...file, background: { ...background, widthM: -3 } })).not.toHaveProperty('background')
+    expect(decodeScenario({ ...file, background: { ...background, assetId: 7 } })).not.toHaveProperty('background')
+    expect(decodeScenario({ ...file, background: { ...background, opacity: 4, locked: 'yes' } })?.background).toMatchObject({ opacity: 1, locked: false })
+  })
+})
