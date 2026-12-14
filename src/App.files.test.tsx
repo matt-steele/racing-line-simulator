@@ -1,7 +1,7 @@
 // App files (TRK-19) and built-in presets (TRK-6): export, import and one-tap presets from the app.
 import { act, fireEvent, render, screen, waitFor } from '@testing-library/react'
 import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest'
-import { INITIAL_STATE, INITIAL_UI, startPersistence, useScenarioStore, useUiStore } from '@state'
+import { activeStorage, INITIAL_STATE, INITIAL_UI, startPersistence, storeBackgroundImage, useScenarioStore, useUiStore } from '@state'
 import { BUILT_IN_PRESETS, createKeyValueStorage, encodeAppFile, memoryBackend } from '@storage'
 import App from './App'
 
@@ -40,7 +40,7 @@ describe('app files (TRK-19)', () => {
     })
     render(<App />)
     fireEvent.click(screen.getByRole('button', { name: 'Export scenario' }))
-    expect(clicked).toHaveBeenCalledOnce()
+    await waitFor(() => expect(clicked).toHaveBeenCalledOnce())
     const file = JSON.parse(await blob!.text())
     expect(file).toMatchObject({ format: 'rls-file', kind: 'scenario', scenario: { track: { elements: [{ id: 'e1' }, { id: 'e2' }, { id: 'e3' }] } } })
     expect(screen.getByText('Exported scenario “Scenario”')).toBeInTheDocument()
@@ -56,6 +56,30 @@ describe('app files (TRK-19)', () => {
     expect(useScenarioStore.getState().car.type).toBe('coupe')
     act(() => useScenarioStore.getState().undo())
     expect(useScenarioStore.getState().track.elements).toHaveLength(3)
+  })
+
+  it('embeds the background photo on export and stores it again on import (TRK-13)', async () => {
+    // Step 1: a scenario with a photo behind it.
+    const photo = 'data:image/jpeg;base64,/9j/AAAA'
+    const assetId = await storeBackgroundImage(photo)
+    const background = { assetId, centreX: 0, centreY: 0, rotationRad: 0, widthM: 100, aspect: 0.5, opacity: 0.6, locked: false, hidden: false }
+    act(() => useScenarioStore.getState().setBackground(background))
+    let blob: Blob | undefined
+    URL.createObjectURL = vi.fn<(b: Blob) => string>((b) => ((blob = b), 'blob:x'))
+    URL.revokeObjectURL = vi.fn<(url: string) => void>()
+    vi.spyOn(HTMLAnchorElement.prototype, 'click').mockImplementation(() => {})
+    render(<App />)
+    // Step 2: the export carries the pixels under the background's id.
+    fireEvent.click(screen.getByRole('button', { name: 'Export track' }))
+    await waitFor(() => expect(blob).toBeDefined())
+    const text = await blob!.text()
+    expect(JSON.parse(text)).toMatchObject({ kind: 'track', scenario: { background: { assetId } }, assets: { [assetId]: { dataUrl: photo } } })
+    // Step 3: on a device without the photo, import stores it and points the background at it.
+    await activeStorage().assets.prune(new Set())
+    act(() => useScenarioStore.getState().setBackground(null))
+    pick(text.replaceAll(assetId, 'from-elsewhere'))
+    await waitFor(() => expect(useScenarioStore.getState().background).toMatchObject({ assetId, widthM: 100 }))
+    expect(await activeStorage().assets.load(assetId)).toBe(photo)
   })
 
   it('says so when a file cannot be opened', async () => {

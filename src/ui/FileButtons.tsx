@@ -33,7 +33,7 @@ export function FileButtons({ kinds }: FileButtonsProps) {
     <div className="file-buttons">
       <div className="file-buttons-row">
         {kinds.map((kind) => (
-          <button key={kind} type="button" className="file-button" onClick={() => files.exportAs(kind)}>
+          <button key={kind} type="button" className="file-button" onClick={() => void files.exportAs(kind)}>
             {LABELS[kind]}
           </button>
         ))}

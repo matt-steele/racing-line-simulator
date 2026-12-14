@@ -35,7 +35,7 @@ export function PresetItems({ onOpened }: PresetItemsProps) {
       {expanded &&
         BUILT_IN_PRESETS.map((p) => (
           <li role="none" key={p.id} className="preset-item">
-            <button type="button" role="menuitem" onClick={() => { openContents(p.contents); onOpened() }}>
+            <button type="button" role="menuitem" onClick={() => { void openContents(p.contents); onOpened() }}>
               <span className="preset-name">{p.contents.name}</span>
               {p.contents.description && <small>{p.contents.description}</small>}
             </button>

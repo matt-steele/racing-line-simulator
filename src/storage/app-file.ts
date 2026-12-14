@@ -14,7 +14,7 @@
 import type { TrackSpec } from '@core/geometry'
 import type { CarChoice } from '@core/vehicle'
 import { decodeCar, encodeCar, type CarFile } from './car-format'
-import type { ScenarioData } from './contract'
+import type { SavedBackground, ScenarioData } from './contract'
 import { decodeScenario, encodeScenario, type SaveFile } from './format'
 import { cleanName } from './named-store'
 
@@ -74,13 +74,13 @@ interface ContentsBase {
 /** What an app file holds once read and upgraded to the current shapes. */
 export type AppFileContents =
   | (ContentsBase & { readonly kind: 'scenario'; readonly scenario: ScenarioData })
-  | (ContentsBase & { readonly kind: 'track'; readonly track: TrackSpec })
+  | (ContentsBase & { readonly kind: 'track'; readonly track: TrackSpec; readonly background?: SavedBackground })
   | (ContentsBase & { readonly kind: 'car'; readonly car: CarChoice })
 
 /** What to write into a file: the contents, without the bookkeeping the encoder adds. */
 export type AppFileInput =
   | { readonly kind: 'scenario'; readonly name: string; readonly description?: string; readonly scenario: ScenarioData; readonly assets?: Readonly<Record<string, AppFileAsset>> }
-  | { readonly kind: 'track'; readonly name: string; readonly description?: string; readonly track: TrackSpec; readonly assets?: Readonly<Record<string, AppFileAsset>> }
+  | { readonly kind: 'track'; readonly name: string; readonly description?: string; readonly track: TrackSpec; readonly background?: SavedBackground; readonly assets?: Readonly<Record<string, AppFileAsset>> }
   | { readonly kind: 'car'; readonly name: string; readonly description?: string; readonly car: CarChoice }
 
 /**
@@ -100,9 +100,9 @@ const UPGRADES: Readonly<Record<number, (old: Record<string, unknown>) => Record
 export function encodeAppFile(input: AppFileInput, createdAt: Date = new Date()): AppFile {
   // Step 1: the envelope.
   const head = { format: APP_FILE_FORMAT, version: APP_FILE_VERSION, kind: input.kind, name: cleanName(input.name), ...(input.description ? { description: input.description } : {}), createdAt: createdAt.toISOString() } as const
-  // Step 2: the body through the existing save formats; a track file is a scenario with only its track.
+  // Step 2: the body through the existing save formats; a track file is a scenario with only its track and the photo it was traced over.
   if (input.kind === 'car') return { ...head, car: encodeCar(input.car) }
-  const scenario = input.kind === 'scenario' ? encodeScenario(input.scenario) : encodeScenario({ track: input.track })
+  const scenario = input.kind === 'scenario' ? encodeScenario(input.scenario) : encodeScenario({ track: input.track, ...(input.background ? { background: input.background } : {}) })
   const assets = input.assets && Object.keys(input.assets).length > 0 ? { assets: input.assets } : {}
   return { ...head, scenario, ...assets }
 }
@@ -163,10 +163,11 @@ function bodyOf(file: Record<string, unknown>, base: ContentsBase): AppFileConte
     const car = decodeCar(file.car)
     return car ? { ...base, kind: 'car', car } : null
   }
-  // Step 2: a scenario or track file holds a scenario save; a track file keeps only its track.
+  // Step 2: a scenario or track file holds a scenario save; a track file keeps only its track and background.
   const scenario = decodeScenario(file.scenario)
   if (!scenario) return null
-  return file.kind === 'track' ? { ...base, kind: 'track', track: scenario.track } : { ...base, kind: 'scenario', scenario }
+  if (file.kind === 'scenario') return { ...base, kind: 'scenario', scenario }
+  return { ...base, kind: 'track', track: scenario.track, ...(scenario.background ? { background: scenario.background } : {}) }
 }
 
 /**
