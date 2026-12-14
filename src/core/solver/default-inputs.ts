@@ -15,6 +15,7 @@
  *
  * @module core/solver/default-inputs
  */
+import type { VehicleParams } from '@core/vehicle'
 import type { InputPlan, InputRibbon, SolverResult, SolverSample } from './contract'
 import type { PedalLevels } from './pedal-levels'
 import { ghostEnv, type GhostSetup } from './ghost-run'
@@ -26,7 +27,25 @@ import { lapFeatures, type Feature } from './input-features'
  * ribbon ids, which belong to the defaults they were made on; raise this whenever the defaults are
  * placed differently, so changes saved against older defaults are not applied to the wrong corners.
  */
-export const DEFAULT_INPUTS_VERSION = 2
+export const DEFAULT_INPUTS_VERSION = 3
+
+/**
+ * Share of the tyres' grip the default inputs are planned for. They are a sensible lap, not the
+ * limit: braking a little early, turning in and squeezing the throttle with grip in hand, so the
+ * user has time to find. At three quarters, a KA100-like kart on Matt's Perris layout laps in about
+ * 47 s on the defaults against a 42.4 s fastest run, as a real one would (Matt, Dec 14).
+ */
+export const DEFAULT_GRIP_SHARE = 0.75
+
+/**
+ * The car the default inputs are planned for: the real car with {@link DEFAULT_GRIP_SHARE} of its
+ * grip. Its fastest run sets where the defaults brake and lift and how fast untouched ribbons are
+ * driven; the ghost itself still has the real car's grip.
+ *
+ * @param car - The real car.
+ * @returns The car to plan with.
+ */
+export const plannerCar = (car: VehicleParams): VehicleParams => ({ ...car, gripMu: car.gripMu * DEFAULT_GRIP_SHARE })
 
 /** How far the ghost may stray from the line with default inputs, metres. */
 export const ON_LINE_TOLERANCE_M = 0.15

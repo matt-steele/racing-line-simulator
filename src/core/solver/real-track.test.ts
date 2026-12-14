@@ -7,7 +7,7 @@ import { arcIntegratorGeometry, type TrackSpec } from '@core/geometry'
 import { widestArcLine } from '@core/line'
 import { buildVehicle } from '@core/vehicle'
 import { corner, straight } from '@test/track-arbitraries'
-import { defaultInputs } from './default-inputs'
+import { defaultInputs, plannerCar } from './default-inputs'
 import { driverCap } from './driver-cap'
 import { ghostRun, prepareGhost } from './ghost-run'
 import { quasiSteadySolver } from './qss-solver'
@@ -125,5 +125,29 @@ describe('default inputs on a real circuit (INP-5; Matt, Dec 14)', () => {
     const run = ghostRun(setup, plan, fastest.samples[0]!.speed, driverCap(setup, plan, {}, fastest))
     expect(run.maxDeviationM).toBeLessThanOrEqual(DRIVEN_TOLERANCE_M)
     expect(run.totalTimeS).toBeLessThan(fastest.totalTimeS * 1.08)
+  })
+})
+
+describe('lap times of a KA100 on Perris (Matt, Dec 14)', () => {
+  // A KA100: the 2-stroke kart at 23 hp (92% power). A real one's best is 42 to 43 s; a sensible lap on
+  // the default inputs, which keep grip in hand, about 47 s.
+  const car = buildVehicle({ type: 'kart', tune: { aero: 0, power: 92 }, driveline: { power: 'twoCycle' } })
+  const geometry = arcIntegratorGeometry.compute(REAL_TRACK)
+  const line = widestArcLine.compute({ geometry, edgeMarginM: car.widthM / 2 + 0.1, edits: LINE_EDITS, added: ADDED_POINTS })
+  const fastest = quasiSteadySolver.compute({ line, track: geometry, vehicle: car, boundary: 'closedLap' })
+  const planned = quasiSteadySolver.compute({ line, track: geometry, vehicle: plannerCar(car), boundary: 'closedLap' })
+  const setup = prepareGhost(line, geometry, car)
+  const plan = defaultInputs(setup, planned)
+  const run = ghostRun(setup, plan, planned.samples[0]!.speed, driverCap(setup, plan, {}, planned))
+
+  it('has a fastest lap like a real KA100 best, 42 to 43 s', () => {
+    expect(fastest.totalTimeS).toBeGreaterThan(42)
+    expect(fastest.totalTimeS).toBeLessThan(43)
+  })
+
+  it('drives the default inputs in about 47 s, on the line', () => {
+    expect(run.totalTimeS).toBeGreaterThan(46)
+    expect(run.totalTimeS).toBeLessThan(48)
+    expect(run.maxDeviationM).toBeLessThanOrEqual(DRIVEN_TOLERANCE_M)
   })
 })
