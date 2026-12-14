@@ -1,6 +1,6 @@
 /**
  * The background image's frame on the map in track editor mode (TRK-13): while the image is
- * unlocked, a move handle in its centre, a turn handle and a scale handle on its left corners.
+ * unlocked, a move handle on its right edge, a turn handle and a scale handle on its left corners.
  * The image keeps its own place in the world, so this never moves the track (TRK-18).
  *
  * @module ui/BackgroundControl
@@ -99,6 +99,18 @@ function useFrameDrag(projection: Projection, background: SavedBackground) {
 }
 
 /**
+ * The point halfway between two screen points.
+ *
+ * @param a - One point, pixels.
+ * @param b - The other, pixels.
+ * @returns The midpoint.
+ */
+function midpoint(a: Vec2, b: Vec2): Vec2 {
+  // Average each coordinate.
+  return { x: (a.x + b.x) / 2, y: (a.y + b.y) / 2 }
+}
+
+/**
  * Inline position for a handle, kept inside the map.
  *
  * @param at - The handle's ideal centre, pixels.
@@ -123,12 +135,12 @@ export function BackgroundControl({ projection }: { projection: Projection }) {
   const units = useScenarioStore((s) => s.units)
   const { handlers, active } = useFrameDrag(projection, background ?? ({} as SavedBackground))
   if (!background || background.locked || background.hidden) return null
-  // Step 2: the frame on screen, with handles on its centre, top-left and bottom-left (the track's own rotate handle sits top-right).
+  // Step 2: the frame on screen, with the move handle just outside the middle of its right edge, so it never covers the track (Matt, Dec 14), and the turn and scale handles on its top-left and bottom-left corners.
   const screen = backgroundCorners(background).map((c) => projection.toScreen(c))
   const centre = projection.toScreen({ x: background.centreX, y: background.centreY })
   const deg = ((background.rotationRad * 180) / Math.PI).toFixed(1)
   const handles: { mode: HandleMode; at: Vec2; icon: string; label: string; readout: string }[] = [
-    { mode: 'move', at: centre, icon: '✥', label: 'Move background image', readout: '' },
+    { mode: 'move', at: handleAnchor(midpoint(screen[1]!, screen[2]!), centre, HANDLE_GAP_PX), icon: '✥', label: 'Move background image', readout: '' },
     { mode: 'turn', at: handleAnchor(screen[3]!, centre, HANDLE_GAP_PX), icon: '⟲', label: `Turn background image, now ${deg}°`, readout: `${deg}°` },
     { mode: 'scale', at: handleAnchor(screen[0]!, centre, HANDLE_GAP_PX), icon: '⤢', label: `Scale background image, now ${formatLength(background.widthM, units)} wide`, readout: formatLength(background.widthM, units) },
   ]
