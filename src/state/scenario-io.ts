@@ -5,7 +5,7 @@
  */
 import type { TrackSpec } from '@core/geometry'
 import type { CarChoice } from '@core/vehicle'
-import type { ScenarioData } from '@storage'
+import type { SavedBackground, ScenarioData } from '@storage'
 import type { LineFields } from './line-edits'
 
 /** The named save the scenario came from or was last saved as, so Save can update it. */
@@ -22,6 +22,8 @@ export interface ScenarioFields extends LineFields {
   readonly track: TrackSpec
   /** The car and its slider settings (CAR-1, CAR-2). */
   readonly car: CarChoice
+  /** The image behind the track, or null (TRK-13). */
+  readonly background: SavedBackground | null
 }
 
 /**
@@ -31,8 +33,8 @@ export interface ScenarioFields extends LineFields {
  * @returns The scenario to save.
  */
 export function scenarioOf(state: ScenarioFields): ScenarioData {
-  // The track, the user's line, the driver's pedal markers and the car.
-  return { track: state.track, lineEdits: state.lineEdits, addedPoints: state.addedPoints, inputEdits: state.inputEdits, car: state.car }
+  // The track, the user's line, the driver's pedal markers, the car and the background image's place.
+  return { track: state.track, lineEdits: state.lineEdits, addedPoints: state.addedPoints, inputEdits: state.inputEdits, car: state.car, ...(state.background ? { background: state.background } : {}) }
 }
 
 /**

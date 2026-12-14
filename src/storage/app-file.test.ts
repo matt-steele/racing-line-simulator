@@ -1,0 +1,91 @@
+// The app file format (TRK-19): export and import round trips, damaged files, and the shipped presets (TRK-6).
+import { describe, expect, it } from 'vitest'
+import { arcIntegratorGeometry } from '@core/geometry'
+import { APP_FILE_FORMAT, APP_FILE_VERSION, appFileName, BUILT_IN_PRESETS, decodeAppFile, encodeAppFile, encodeCar, encodeScenario, parseAppFile, readPresets, withoutAssets } from '@storage'
+import { PRESET_FILES } from './presets'
+import { SAMPLE } from './storage.suite'
+import fixtureV1 from './__fixtures__/app-file-v1.rlsim?raw'
+
+const WHEN = new Date('2026-12-14T00:00:00Z')
+const CAR = { type: 'coupe', tune: { power: 120 }, driveline: { power: 'ev', drive: 'awd' } } as const
+const IMAGE = { dataUrl: 'data:image/jpeg;base64,AAAA' }
+
+/** Writes a file to JSON and reads it back, as a download and an import would. */
+const roundTrip = (file: unknown) => parseAppFile(JSON.stringify(file))
+
+describe('app file (TRK-19)', () => {
+  it('round-trips a whole scenario with its name, description and images', () => {
+    const file = encodeAppFile({ kind: 'scenario', name: '  Kart   hairpin ', description: 'Late apex', scenario: { ...SAMPLE, car: CAR }, assets: { a1: IMAGE } }, WHEN)
+    expect(file).toMatchObject({ format: APP_FILE_FORMAT, version: APP_FILE_VERSION, kind: 'scenario', name: 'Kart hairpin', createdAt: '2026-12-14T00:00:00.000Z' })
+    expect(roundTrip(file)).toEqual({ kind: 'scenario', name: 'Kart hairpin', description: 'Late apex', assets: { a1: IMAGE }, scenario: { ...SAMPLE, car: CAR } })
+  })
+
+  it('writes a track file with only the track, and reads it as a track', () => {
+    const file = encodeAppFile({ kind: 'track', name: 'T', track: SAMPLE.track }, WHEN)
+    expect(file.scenario).toEqual({ format: 'rls-scenario', version: 1, track: SAMPLE.track })
+    expect(roundTrip(file)).toMatchObject({ kind: 'track', track: SAMPLE.track })
+  })
+
+  it('round-trips a car', () => {
+    expect(roundTrip(encodeAppFile({ kind: 'car', name: 'EV', car: CAR }, WHEN))).toMatchObject({ kind: 'car', name: 'EV', car: CAR })
+  })
+
+  it('drops embedded images for share links and cloud saves, keeping the rest', () => {
+    const file = encodeAppFile({ kind: 'scenario', name: 'S', scenario: SAMPLE, assets: { a1: IMAGE } }, WHEN)
+    const slim = withoutAssets(file)
+    expect(slim).not.toHaveProperty('assets')
+    expect(decodeAppFile(slim)).toMatchObject({ kind: 'scenario', scenario: SAMPLE, assets: {} })
+  })
+
+  it('drops damaged images but still opens the scenario', () => {
+    const file = { ...encodeAppFile({ kind: 'scenario', name: 'S', scenario: SAMPLE }, WHEN), assets: { bad: { dataUrl: 'javascript:alert(1)' }, worse: null, ok: IMAGE } }
+    expect(decodeAppFile(file)?.assets).toEqual({ ok: IMAGE })
+  })
+
+  it('opens a bare scenario or car save as the device storage writes it', () => {
+    expect(decodeAppFile(encodeScenario(SAMPLE))).toMatchObject({ kind: 'scenario', scenario: SAMPLE, name: '' })
+    expect(decodeAppFile(encodeCar(CAR))).toMatchObject({ kind: 'car', car: CAR })
+  })
+
+  it('rejects files from a newer app, unknown kinds, damaged bodies and text that is not JSON', () => {
+    const good = encodeAppFile({ kind: 'scenario', name: 'S', scenario: SAMPLE }, WHEN)
+    expect(decodeAppFile({ ...good, version: APP_FILE_VERSION + 1 })).toBeNull()
+    expect(decodeAppFile({ ...good, version: 0 })).toBeNull()
+    expect(decodeAppFile({ ...good, kind: 'lap' })).toBeNull()
+    expect(decodeAppFile({ ...good, scenario: { format: 'rls-scenario', version: 1, track: { elements: [] } } })).toBeNull()
+    expect(decodeAppFile({ ...good, kind: 'car' })).toBeNull()
+    expect(decodeAppFile({ hello: 'world' })).toBeNull()
+    expect(parseAppFile('not json')).toBeNull()
+  })
+
+  it('reads the frozen version 1 file', () => {
+    const contents = parseAppFile(fixtureV1)
+    expect(contents).toMatchObject({ kind: 'scenario', name: 'Fixture hairpin', assets: { a1: { dataUrl: 'data:image/png;base64,iVBORw0KGgo=' } } })
+    expect(contents?.kind === 'scenario' && contents.scenario).toMatchObject({ track: { rotationRad: 0.25 }, lineEdits: { 'c0-apex-0': { alongM: 2 } }, car: { type: 'kart', driveline: { power: 'twoCycle' } } })
+  })
+
+  it('makes safe file names with the extension', () => {
+    expect(appFileName('Kart: hairpin / wet?', 'scenario')).toBe('Kart hairpin wet.rlsim')
+    expect(appFileName('  ', 'car')).toBe('car.rlsim')
+  })
+})
+
+describe('built-in presets (TRK-6)', () => {
+  it('ships at least 6, and every preset file reads, has a name and description, and builds a track', () => {
+    expect(BUILT_IN_PRESETS.length).toBeGreaterThanOrEqual(6)
+    expect(BUILT_IN_PRESETS).toHaveLength(Object.keys(PRESET_FILES).length)
+    for (const { id, contents } of BUILT_IN_PRESETS) {
+      expect(`${id}: ${contents.name}`).not.toBe(`${id}: `)
+      expect(`${id}: ${contents.description}`).not.toBe(`${id}: `)
+      if (contents.kind === 'car') continue
+      const track = contents.kind === 'track' ? contents.track : contents.scenario.track
+      expect({ id, length: arcIntegratorGeometry.compute(track).totalLengthM }).toEqual({ id, length: expect.any(Number) })
+    }
+  })
+
+  it('orders by file name, uses it as the id, and leaves out unreadable files', () => {
+    const file = JSON.stringify(encodeAppFile({ kind: 'track', name: 'B', track: SAMPLE.track }, WHEN))
+    const presets = readPresets({ '/presets/scenarios/02-b.rlsim': file, '/presets/scenarios/01-a.rlsim': file.replace('"B"', '"A"'), '/presets/scenarios/03-bad.rlsim': '{' })
+    expect(presets.map((p) => [p.id, p.contents.name])).toEqual([['01-a', 'A'], ['02-b', 'B']])
+  })
+})

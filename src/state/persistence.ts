@@ -5,7 +5,7 @@
  *
  * @module state/persistence
  */
-import { createKeyValueStorage, memoryBackend, type ScenarioStorage } from '@storage'
+import { createKeyValueStorage, memoryBackend, pruneUnusedAssets, type ScenarioStorage } from '@storage'
 import { useScenarioStore, type ScenarioState } from './scenario-store'
 import { scenarioOf } from './scenario-io'
 
@@ -47,7 +47,7 @@ async function restoreWorking(storage: ScenarioStorage): Promise<void> {
  * @returns Whether to schedule a save.
  */
 const changed = (next: ScenarioState, prev: ScenarioState): boolean =>
-  next.track !== prev.track || next.lineEdits !== prev.lineEdits || next.addedPoints !== prev.addedPoints || next.inputEdits !== prev.inputEdits || next.car !== prev.car || next.openSave !== prev.openSave
+  next.track !== prev.track || next.lineEdits !== prev.lineEdits || next.addedPoints !== prev.addedPoints || next.inputEdits !== prev.inputEdits || next.car !== prev.car || next.background !== prev.background || next.openSave !== prev.openSave
 
 /**
  * Starts keeping the scenario on the device: restores the last working copy, then autosaves after each edit.
@@ -59,6 +59,8 @@ export async function startPersistence(storage: ScenarioStorage): Promise<() => 
   // Step 1: use this storage from now on, and put back the last visit's work.
   active = storage
   await restoreWorking(storage).catch(() => undefined)
+  // No undo history exists yet, so images no save uses can go safely (TRK-13).
+  await pruneUnusedAssets(storage).catch(() => undefined)
   // Step 2: after each edit, wait for a pause, then save the working copy. A failed autosave is retried on the next edit.
   let timer: ReturnType<typeof setTimeout> | undefined
   const unsubscribe = useScenarioStore.subscribe((next, prev) => {
