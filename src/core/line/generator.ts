@@ -10,6 +10,7 @@ import { smoothChicanes } from './chicane-spans'
 import { placeHandles, type DefaultHandle, type PlacedHandle } from './handle-edits'
 import { defaultControlPoints, type ControlPoint } from './control-points'
 import { sampleLine, type LineRows } from './line-sampler'
+import { sampleLoop } from './loop-sampler'
 import { sideAt, usableHalfWidth } from './offset-profile'
 import { usableEnvelope } from './usable-envelope'
 import { solvePath } from './path-solver'
@@ -171,7 +172,8 @@ function computeLine(input: LineInput): RacingLine {
   // Step 3: the path solver finds the least-bend path through the points (LINE-2).
   solvePath(input.geometry, rows, usable, handles)
   // Step 4: resample the solved path evenly by its own length, with smooth curvature for the speed solver.
-  const { points: linePoints, lengthM } = sampleLine(rows, OUTPUT_STEP_M)
+  // A circuit's line meets itself at the start and finish (TRK-12).
+  const { points: linePoints, lengthM } = input.geometry.closed ? sampleLoop(rows, OUTPUT_STEP_M) : sampleLine(rows, OUTPUT_STEP_M)
   return { points: linePoints, lengthM, handles }
 }
 

@@ -74,3 +74,10 @@ describe('car save format (PREF-2, TRK-9)', () => {
     expect(decodeCar(null)).toBeNull()
   })
 })
+
+describe('closed circuits (TRK-12)', () => {
+  it('keeps a closed track closed through a save', () => {
+    const closed = { ...SAMPLE, track: { ...SAMPLE.track, closed: true } }
+    expect(decodeScenario(JSON.parse(JSON.stringify(encodeScenario(closed))))?.track.closed).toBe(true)
+  })
+})

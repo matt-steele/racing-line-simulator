@@ -16,7 +16,8 @@ export interface PathPoint {
   readonly offsetM: number
 }
 import type { LineRows } from './line-sampler'
-import { minimumCurvature } from './min-curvature'
+import { minimumCurvature, type CurvatureProblem } from './min-curvature'
+import { keepMiddleLap, loopPad, wrapValues } from './loop-rows'
 
 /** Rows each side averaged into a row's spacing, so its weight changes smoothly along the line. */
 const WEIGHT_WINDOW = 4
@@ -55,20 +56,43 @@ function spacingWeights(p: { cx: Float64Array; cy: Float64Array; nx: Float64Arra
  *
  * @param rows - Evenly spaced rows.
  * @param s - Centreline distance, metres.
+ * @param closed - True on a circuit, where the last row is the first.
  * @returns The row index, or -1.
  */
-function rowOf(rows: LineRows, s: number): number {
-  // Rows are evenly spaced, so a distance maps straight to an index.
+function rowOf(rows: LineRows, s: number, closed: boolean): number {
+  // Rows are evenly spaced, so a distance maps straight to an index. Points past either end are not pinned, even
+  // on a circuit: there they belong to a corner running across the start line, whose own points on the far side
+  // already shape it (TRK-12). On a circuit the closing row is the opening row.
   const last = rows.trackS.length - 1
   const j = Math.round((s / rows.trackS[last]!) * last)
-  return j >= 0 && j <= last ? j : -1
+  if (j < 0 || j > last) return -1
+  return closed && j === last ? 0 : j
+}
+
+/**
+ * Solves a circuit's offsets: the problem is extended past both ends with copies from the other
+ * end of the lap, solved as an open line, and the middle lap kept, so the line meets itself
+ * smoothly at the start and finish (TRK-12).
+ *
+ * @param base - The lap's problem; its last row repeats the first.
+ * @returns The lap's offsets, the last equal to the first.
+ */
+function solveLoop(base: Omit<CurvatureProblem, 'weight'> & { pins: Float64Array }): Float64Array {
+  // Step 1: extend every per-row array; the ends of the extension keep their default offsets.
+  const pad = loopPad(base.cx.length)
+  const wide = { cx: wrapValues(base.cx, pad), cy: wrapValues(base.cy, pad), nx: wrapValues(base.nx, pad), ny: wrapValues(base.ny, pad), bound: wrapValues(base.bound, pad), start: wrapValues(base.start, pad), pins: wrapValues(base.pins, pad) }
+  // Step 2: solve the open problem, then keep the middle lap.
+  const { offsets } = minimumCurvature({ ...wide, weight: spacingWeights(wide, wide.start) })
+  const lap = new Float64Array(base.cx.length)
+  keepMiddleLap(offsets, pad, lap)
+  return lap
 }
 
 /**
  * Replaces the rows with the minimum-curvature path through the placement points (LINE-2).
  *
- * The two rows at each end of the track keep their current offsets, so the line
- * starts and finishes where the default line does.
+ * On an open track the two rows at each end keep their current offsets, so the line
+ * starts and finishes where the default line does. On a circuit the line has no ends (TRK-12).
  *
  * @param geometry - The track.
  * @param rows - Rows every metre along the centreline, changed in place. Their current offsets are the starting guess.
@@ -80,11 +104,13 @@ export function solvePath(geometry: TrackGeometry, rows: LineRows, usable: Float
   const n = rows.trackS.length
   if (n < 5) return
   // Step 2: pin the row under every placement point on the track at that point's offset.
+  const closed = geometry.closed === true
   const pins = new Float64Array(n).fill(Number.NaN)
   for (const p of points) {
-    const j = rowOf(rows, p.trackS)
+    const j = rowOf(rows, p.trackS, closed)
     if (j >= 0) pins[j] = p.offsetM
   }
+  if (closed) pins[n - 1] = pins[0]!
   // Step 3: solve the least-bend offsets over the whole track, with each row's bend scaled by the
   // line's own row spacing, so the bend measured is true curvature (LINE-2). The default rows
   // already lie close to the answer, so their spacing sets the weights.
@@ -98,7 +124,7 @@ export function solvePath(geometry: TrackGeometry, rows: LineRows, usable: Float
     start: rows.offset,
     pins,
   }
-  const { offsets } = minimumCurvature({ ...base, weight: spacingWeights(base, rows.offset) })
+  const offsets = closed ? solveLoop(base) : minimumCurvature({ ...base, weight: spacingWeights(base, rows.offset) }).offsets
   // Step 4: write the solved offsets and positions back.
   for (let j = 0; j < n; j++) {
     const p = offsetPoint(poses[j]!, offsets[j]!)

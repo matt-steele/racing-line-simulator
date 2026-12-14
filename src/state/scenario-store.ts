@@ -106,6 +106,8 @@ export interface ScenarioActions {
   loadCar(car: CarChoice): void
   /** Turns the whole track to a rotation, radians, about a world pivot that stays put (TRK-18). One drag is one undo step. */
   rotateTrack(rotationRad: number, pivot: { x: number; y: number }): void
+  /** Closes the track into a circuit, or opens it again (TRK-12). Undoable. */
+  setClosed(closed: boolean): void
   /** Opens a saved scenario in place of the current one (PREF-2). Undoable, so a mistaken load costs nothing. */
   loadScenario(data: ScenarioData, openSave: OpenSave | null): void
   /** Puts back the autosaved scenario at startup (PREF-2), with no undo step. */
@@ -191,6 +193,19 @@ function rotated(track: TrackSpec, rotationRad: number, pivot: { x: number; y: n
   // Slide the unrotated start so the pivot lands back in place after the new rotation.
   const start = startForRotation(track.start ?? TRACK_ORIGIN, track.rotationRad ?? 0, rotationRad, pivot)
   return { ...track, start, rotationRad }
+}
+
+/**
+ * A track closed into a circuit or opened again (TRK-12).
+ *
+ * @param track - The track.
+ * @param closed - True to close it.
+ * @returns The track with the flag set; an open track carries no flag at all, so its saves are unchanged.
+ */
+function withLoop(track: TrackSpec, closed: boolean): TrackSpec {
+  // Drop any old flag, then add it back only when closing.
+  const { closed: _was, ...rest } = track
+  return closed ? { ...rest, closed: true } : rest
 }
 
 /**
@@ -323,6 +338,7 @@ export const useScenarioStore = create<ScenarioState & ScenarioActions>()((set, 
   resetTune: () => set((state) => (Object.keys(state.car.tune).length > 0 ? commit(state, { car: { ...state.car, tune: {} } }) : state)),
   loadCar: (car) => set((state) => commit(state, { car })),
   rotateTrack: (rotationRad, pivot) => set((state) => commit(state, { track: rotated(state.track, rotationRad, pivot) }, 'rotate')),
+  setClosed: (closed) => set((state) => commit(state, { track: withLoop(state.track, closed) })),
   loadScenario: (data, openSave) => set((state) => commit(state, loaded(data, openSave))),
   restoreScenario: (data, openSave) => set({ ...loaded(data, openSave), history: EMPTY_HISTORY }),
   setOpenSave: (openSave) => set({ openSave }),

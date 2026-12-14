@@ -102,6 +102,11 @@ export interface TrackGeometry {
   readonly totalLengthM: Meters
   /** Box around the track including its edges. */
   readonly bounds: Bounds
+  /**
+   * True for a closed circuit (TRK-12): the last sample is the first one again, and distances
+   * wrap around the lap. Absent or false for a point-to-point track.
+   */
+  readonly closed?: boolean
 }
 
 /** A geometry implementation: track spec in, track geometry out. */

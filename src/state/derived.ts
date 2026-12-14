@@ -80,9 +80,10 @@ export function useDefaultLine(geometry: TrackGeometry): RacingLine {
  * @returns Speed, time and every other channel along the line.
  */
 export function useSolvedRun(geometry: TrackGeometry, line: RacingLine): SolverResult {
-  // v1 runs are flying start, free finish (SIM-8). The solver is pure, so memoising is safe.
+  // A circuit is a closed lap; any other track a flying start and free finish (SIM-8, TRK-12). The solver is pure, so memoising is safe.
   const vehicle = useVehicle()
-  return useMemo(() => quasiSteadySolver.compute({ line, track: geometry, vehicle, boundary: 'flyingStartFreeFinish' }), [geometry, line, vehicle])
+  const boundary = geometry.closed ? 'closedLap' : 'flyingStartFreeFinish'
+  return useMemo(() => quasiSteadySolver.compute({ line, track: geometry, vehicle, boundary }), [geometry, line, vehicle, boundary])
 }
 
 /** The ghost and the ribbons it drives, worked out only while the inputs are in play. */
