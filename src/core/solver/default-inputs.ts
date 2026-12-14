@@ -184,6 +184,24 @@ function tuneFeature(tuning: Tuning, plan: InputPlan, feature: Feature): InputPl
 }
 
 /**
+ * The first sample at or after a distance, kept within a throttle ribbon's samples. Sample distances
+ * are whole steps, but dividing one by the step can come out a hair above the whole number, which
+ * once pointed past the last sample and crashed the app on Matt's closed track (Dec 14).
+ *
+ * @param alongM - Distance from the first sample, metres.
+ * @param stepM - Spacing between samples, metres.
+ * @param range - The ribbon's first and last sample indexes.
+ * @param range.fromIndex - First sample index.
+ * @param range.toIndex - Last sample index.
+ * @returns The sample index, between fromIndex and toIndex.
+ */
+export function firstIndexFrom(alongM: number, stepM: number, range: { readonly fromIndex: number; readonly toIndex: number }): number {
+  // Allow for rounding before taking the next whole sample, then stay within the ribbon.
+  const index = Math.ceil(alongM / stepM - 1e-6)
+  return Math.min(range.toIndex, Math.max(range.fromIndex, index))
+}
+
+/**
  * Tunes a feature's throttle ribbon: after braking it starts as early as the line allows, a lift
  * dips as little as it can, and then either reaches full as soon as the line allows.
  *
@@ -204,7 +222,7 @@ function tuneThrottle(tuning: Tuning, plan: InputPlan, feature: Feature): InputP
   if (feature.brake) ribbon = { ...ribbon, startS: s(startAt(bisect({ lo: 0, hi: span, safe: 'hi' }, (k) => holds({ ...ribbon, startS: s(startAt(k)) })))) }
   else ribbon = { ...ribbon, startPct: PCT_STEP * bisect({ ...PCT_STEPS_UP, safe: 'lo' }, (p) => holds({ ...ribbon, startPct: PCT_STEP * p })) }
   // Step 2: the end, in steps of a few samples: full throttle as soon as the line allows.
-  const first = Math.max(t.fromIndex, Math.ceil((ribbon.startS - s(0)) / tuning.setup.track.stepM))
+  const first = firstIndexFrom(ribbon.startS - s(0), tuning.setup.track.stepM, t)
   const steps = Math.floor((t.toIndex - first) / END_STEP)
   const end = bisect({ lo: 0, hi: steps, safe: 'hi' }, (k) => holds({ ...ribbon, endS: k === steps ? ribbon.endS : s(first + k * END_STEP) }))
   return withRibbon(plan, end === steps ? ribbon : { ...ribbon, endS: s(first + end * END_STEP) })
