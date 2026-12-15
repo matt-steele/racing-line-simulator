@@ -27,25 +27,26 @@ import { lapFeatures, type Feature } from './input-features'
  * ribbon ids, which belong to the defaults they were made on; raise this whenever the defaults are
  * placed differently, so changes saved against older defaults are not applied to the wrong corners.
  */
-export const DEFAULT_INPUTS_VERSION = 3
+export const DEFAULT_INPUTS_VERSION = 4
 
 /**
  * Share of the tyres' grip the default inputs are planned for. They are a sensible lap, not the
  * limit: braking a little early, turning in and squeezing the throttle with grip in hand, so the
- * user has time to find. At three quarters, a KA100-like kart on Matt's Perris layout laps in about
- * 47 s on the defaults against a 42.4 s fastest run, as a real one would (Matt, Dec 14).
+ * user has time to find. At four fifths, a KA100-like kart on Matt's Perris layout laps in about
+ * 47 s on the defaults against a 42.3 s fastest run, as a real one would (Matt, Dec 14).
  */
-export const DEFAULT_GRIP_SHARE = 0.75
+export const DEFAULT_GRIP_SHARE = 0.8
 
 /**
  * The car the default inputs are planned for: the real car with {@link DEFAULT_GRIP_SHARE} of its
- * grip. Its fastest run sets where the defaults brake and lift and how fast untouched ribbons are
+ * grip for turning and accelerating, but all of its braking: a driver keeps grip in hand through a
+ * corner, yet brakes hard and short in a straight line before it (Matt, Dec 14). Its fastest run sets where the defaults brake and lift and how fast untouched ribbons are
  * driven; the ghost itself still has the real car's grip.
  *
  * @param car - The real car.
  * @returns The car to plan with.
  */
-export const plannerCar = (car: VehicleParams): VehicleParams => ({ ...car, gripMu: car.gripMu * DEFAULT_GRIP_SHARE })
+export const plannerCar = (car: VehicleParams): VehicleParams => ({ ...car, gripMu: car.gripMu * DEFAULT_GRIP_SHARE, brakeGrip: (car.brakeGrip ?? 1) / DEFAULT_GRIP_SHARE })
 
 /** How far the ghost may stray from the line with default inputs, metres. */
 export const ON_LINE_TOLERANCE_M = 0.15
@@ -203,11 +204,14 @@ function tuneFeature(tuning: Tuning, plan: InputPlan, feature: Feature): { plan:
     // Hard first, trailing off: the lightest trail with full pressure at the start, then the lightest start no lighter than the trail.
     const endPct = PCT_STEP * bisect(PCT_STEPS_UP, (p) => holdsLine(tuning, withRibbon(next, { ...base, endPct: PCT_STEP * p }), feature, at))
     const startPct = PCT_STEP * bisect({ ...PCT_STEPS_UP, lo: endPct / PCT_STEP }, (p) => holdsLine(tuning, withRibbon(next, { ...base, startPct: PCT_STEP * p, endPct }), feature, at))
-    next = withRibbon(next, { ...base, startPct, endPct })
     // A brake tuned to no pressure only lifts the throttle: try it as a lift, which reads as what it is.
     if (startPct === 0) {
+      next = withRibbon(next, { ...base, startPct, endPct })
       const lift = asLift(tuning, next, { ...feature, brake: { ...base, startPct, endPct } })
       if (lift) return lift
+    } else {
+      // A brake that is needed at all is a stab: full pressure at the start, trailing off (Matt, Dec 14: kart brakes bite).
+      next = withRibbon(next, { ...base, startPct: 100, endPct })
     }
   }
   // Step 2: then the throttle ribbon; a brake that still needs no pressure is shown as what it is, the throttle off.

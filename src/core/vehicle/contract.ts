@@ -45,6 +45,12 @@ export interface VehicleParams {
    * turning at a slip angle drags; a kart's solid rear axle also scrubs its inside wheel. Missing means none.
    */
   readonly corneringDrag?: number
+  /**
+   * Braking grip as a share of the tyres' grip: above 1 when the brakes stop the car harder in a
+   * straight line than the tyres can turn it (a kart's sticky rears under load; Matt, Dec 14). The
+   * tyres' limit is then an ellipse, longer along the car. Missing means 1.
+   */
+  readonly brakeGrip?: number
   /** Share of the tyres' grip the driven wheels can use to push the car, 0 to 1 (CAR-3). Missing means all of it. */
   readonly driveShare?: number
   /** How power builds with speed (CAR-3). Missing means full power at any speed. */

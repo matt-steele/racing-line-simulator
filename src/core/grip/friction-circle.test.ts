@@ -16,7 +16,7 @@ describe('friction circle', () => {
 
   it('shares the circle: cornering at 60% leaves 80% for the pedals', () => {
     const total = kart.gripMu * 9.81
-    expect(frictionCircleGrip.brakeLimit({ ...flat, lateralAccel: 0.6 * total })).toBeCloseTo(0.8 * total, 9)
+    expect(frictionCircleGrip.brakeLimit({ ...flat, lateralAccel: 0.6 * total })).toBeCloseTo(0.8 * total * (kart.brakeGrip ?? 1), 9)
   })
 
   it('scales with the surface grip factor (SIM-6)', () => {

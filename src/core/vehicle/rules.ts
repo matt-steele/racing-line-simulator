@@ -37,4 +37,5 @@ export const FIELD_RULES: Readonly<Record<NumericField, FieldRule>> = {
   steeringRatio: { fileKey: 'steeringRatio', unit: 'ratio', min: 0.5, max: 25, toSi: 1 },
   rollingResistance: { fileKey: 'rolling', unit: 'ratio', min: 0, max: 0.1, toSi: 1 },
   corneringDrag: { fileKey: 'corneringDrag', unit: 'ratio', min: 0, max: 0.3, toSi: 1 },
+  brakeGrip: { fileKey: 'brakeGrip', unit: 'ratio', min: 0.5, max: 2, toSi: 1 },
 }

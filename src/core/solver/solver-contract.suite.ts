@@ -44,11 +44,13 @@ function expectWellFormed(result: SolverResult, lengthM: number, car: VehiclePar
     expect(Number.isFinite(p.speed) && p.speed > 0).toBe(true)
     expect(p.throttle >= 0 && p.throttle <= 1 && p.brake >= 0 && p.brake <= 1).toBe(true)
     expect(p.throttle > 0 && p.brake > 0).toBe(false)
-    // The tyres never give more than the friction circle allows (1% for the finite step).
+    // The tyres never give more than the friction circle allows (1% for the finite step); it reaches
+    // further along the car under braking when the car brakes harder than it turns.
     // Drag, rolling and scrub slow the car on top of the tyres, so they are added back to get the tyres' share.
     const tyreLong = p.longG * GRAVITY + resistAccel(car, p.speed, p.latG * GRAVITY)
-    const used = Math.hypot(p.latG * GRAVITY, tyreLong)
-    expect(used).toBeLessThanOrEqual(flatGrip(car, p.speed) * 1.01 + 1e-9)
+    const grip = flatGrip(car, p.speed)
+    const along = tyreLong < 0 ? grip * (car.brakeGrip ?? 1) : grip
+    expect(Math.hypot(p.latG * GRAVITY / grip, tyreLong / along)).toBeLessThanOrEqual(1.01 + 1e-9)
     if (i === 0) continue
     const gap = p.s - samples[i - 1]!.s
     expect(gap).toBeGreaterThan(0)

@@ -57,11 +57,13 @@ describe('known answers (SIM-1)', () => {
     const result = solve(pieceLine([{ lengthM: 200, curvature: 0 }, { lengthM: 40, curvature: 1 / radius }]), car)
     // The whole straight is braking zone: the car arrives as fast as it can still make the bend.
     const vArc = Math.sqrt(car.gripMu * GRAVITY * radius)
-    const expectedStart = Math.sqrt(vArc ** 2 + 2 * car.gripMu * GRAVITY * 200)
+    // The kart brakes harder than it turns (brakeGrip).
+    const brakeMu = car.gripMu * (car.brakeGrip ?? 1)
+    const expectedStart = Math.sqrt(vArc ** 2 + 2 * brakeMu * GRAVITY * 200)
     expect(Math.abs(result.samples[0]!.speed / expectedStart - 1)).toBeLessThan(0.01)
     const braking = at(result, 100)
     expect(braking.brake).toBeCloseTo(1, 6)
-    expect(braking.longG).toBeCloseTo(-car.gripMu, 2)
+    expect(braking.longG).toBeCloseTo(-brakeMu, 2)
   })
 
   it('starts on a flying lap at top speed when the first bend is far away', () => {

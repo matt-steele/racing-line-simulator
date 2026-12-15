@@ -46,7 +46,7 @@ export function describeGripContract(model: GripModel): void {
         fc.property(stateArb, (s) => {
           const straight = { ...s, lateralAccel: 0 }
           expect(model.driveLimit(straight)).toBeCloseTo(model.lateralLimit(straight), 9)
-          expect(model.brakeLimit(straight)).toBeCloseTo(model.lateralLimit(straight), 9)
+          expect(model.brakeLimit(straight)).toBeCloseTo((s.car.brakeGrip ?? 1) * model.lateralLimit(straight), 9)
         }),
       )
     })

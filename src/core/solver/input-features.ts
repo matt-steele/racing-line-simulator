@@ -22,8 +22,6 @@ export const BRAKING = 0.02
 export const LIFTING = 0.98
 /** After the last feature the tuning drive runs this far past the flat-out point, so the car can settle, metres. */
 const SETTLE_M = 10
-/** The brake ribbon runs until this share of the stop's speed loss is shed; the last dab of trail is the tuning's to drop. */
-const BRAKE_SHED = 0.95
 /**
  * Braking pauses shorter than this stay one stop, metres: the fastest run brakes in dabs wherever
  * the line's curvature wobbles from one short element to the next, and a driver brakes once for the lot.
@@ -56,7 +54,9 @@ export interface Feature {
 export interface Corner {
   /** Where the driver first brakes or lifts for it. */
   readonly from: number
-  /** Where the brake ribbon ends, for a braking corner: once most of the speed is shed. */
+  /** Where the brake ribbon starts, for a braking corner: the stop's hardest burst of braking. */
+  readonly brakeFrom?: number
+  /** Where the brake ribbon ends, for a braking corner. */
   readonly brakeTo?: number
   /** Where the throttle is full again: the start of the next straight, or just before the next corner's brake. */
   readonly full: number
@@ -163,19 +163,30 @@ function heavy(samples: readonly SolverSample[], stop: Span): boolean {
 }
 
 /**
- * Where a stop has shed most of its speed ({@link BRAKE_SHED}): the brake ribbon ends there, and the
- * trail and coasting do the rest.
+ * The burst of braking that sheds the most speed in a stop: the fastest run brakes in a few hard
+ * stabs through a complex, and the driver's one hard brake is the biggest of them (Matt, Dec 14:
+ * kart brakes bite, so they are short and hard, not a long gentle squeeze over the whole complex).
  *
  * @param samples - The samples.
  * @param stop - The stop.
- * @returns The sample.
+ * @returns The burst's first and last braking sample.
  */
-function shedAt(samples: readonly SolverSample[], stop: Span): number {
-  // The first sample at or below the shed speed.
-  const v0 = samples[stop.from]!.speed
-  const target = v0 - BRAKE_SHED * (v0 - samples[stop.to]!.speed)
-  for (let i = stop.from; i <= stop.to; i++) if (samples[i]!.speed <= target) return Math.max(stop.from, i)
-  return stop.to
+function hardestBurst(samples: readonly SolverSample[], stop: Span): Span {
+  // Walk the stop's braking runs, keeping the one that loses the most speed.
+  let best: Span = stop
+  let bestLoss = -1
+  for (let i = stop.from; i <= stop.to; i++) {
+    if (samples[i]!.brake <= BRAKING) continue
+    let end = i
+    while (end < stop.to && samples[end + 1]!.brake > BRAKING) end++
+    const loss = samples[i]!.speed - samples[end]!.speed
+    if (loss > bestLoss) {
+      best = { from: i, to: end }
+      bestLoss = loss
+    }
+    i = end
+  }
+  return best
 }
 
 /**
@@ -220,10 +231,13 @@ function liftStart(samples: readonly SolverSample[], at: number, from: number): 
  */
 function sectorCorners(samples: readonly SolverSample[], sector: Span): Corner[] {
   // Step 1: where each corner starts: a heavy stop, or a lighter stop after a while on full throttle (or the sector's start).
-  const starts: { from: number; brakeTo?: number }[] = []
+  const starts: { from: number; brakeFrom?: number; brakeTo?: number }[] = []
   for (const stop of stopsIn(samples, sector)) {
     const prev = starts[starts.length - 1]
-    if (heavy(samples, stop)) starts.push({ from: stop.from, brakeTo: shedAt(samples, stop) })
+    if (heavy(samples, stop)) {
+      const burst = hardestBurst(samples, stop)
+      starts.push({ from: stop.from, brakeFrom: burst.from, brakeTo: burst.to })
+    }
     else if (!prev) starts.push({ from: sector.from })
     else if (flatBefore(samples, stop.from, prev.from) >= FULL_AGAIN_M) starts.push({ from: liftStart(samples, stop.from, prev.from) })
   }
@@ -259,7 +273,7 @@ export function lapFeatures(samples: readonly SolverSample[]): Feature[] {
   return corners.map((c, k) => {
     const s = (i: number) => samples[i]!.s
     const braking = c.brakeTo !== undefined
-    const brake: InputRibbon | undefined = braking ? { id: `b${nb++}`, kind: 'brake', startS: s(c.from), endS: s(c.brakeTo!), startPct: 100, endPct: 100 } : undefined
+    const brake: InputRibbon | undefined = braking ? { id: `b${nb++}`, kind: 'brake', startS: s(c.brakeFrom ?? c.from), endS: s(c.brakeTo!), startPct: 100, endPct: 100 } : undefined
     // Untuned ribbons start safe: after braking the throttle waits for the flat-out point; a lift starts fully off.
     const ribbon: InputRibbon = { id: `t${k}`, kind: 'throttle', startS: s(braking ? c.full : c.from), endS: s(c.full), startPct: 0, endPct: 100 }
     const checkTo = checkEnd(samples, corners[k + 1] ?? null, c.full)
